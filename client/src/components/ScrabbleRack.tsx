@@ -152,11 +152,11 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
   const canUseBomb = !bombUsed && tiles.length - wordLength > 0;
 
   return (
-    <div className="arcade-card-sm rounded-3xl p-2.5 sm:p-5 space-y-3 sm:space-y-4">
+    <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 sm:p-5 space-y-2.5 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase">
-            Adivina la palabra ({wordLength} letras)
+            Adivina ({wordLength} letras)
           </span>
           {wordCategory && (
             <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
@@ -165,7 +165,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
           <button
             type="button"
             disabled={!canUseBomb}
@@ -173,16 +173,16 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               soundFX.playBomb();
               onUseBomb();
             }}
-            className="arcade-btn px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Bomb className="w-4 h-4" />
-            {bombUsed ? 'Bomba usada' : 'Bomba (-25% pts)'}
+            <Bomb className="w-4 h-4 shrink-0" />
+            {bombUsed ? 'Bomba usada' : 'Bomba (-25%)'}
           </button>
           <button
             type="button"
             onClick={clearSlots}
             title="Limpiar letras"
-            className="arcade-btn px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            className="arcade-btn px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Limpiar</span>
@@ -193,9 +193,9 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               soundFX.playGiveUp();
               onGiveUp();
             }}
-            className="arcade-btn px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn px-2.5 py-2 sm:py-1.5 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
-            <Flag className="w-3.5 h-3.5" />
+            <Flag className="w-3.5 h-3.5 shrink-0" />
             Rendirse
           </button>
         </div>
@@ -245,7 +245,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             return (
               <div
                 key={tile.id}
-                className="h-11 sm:h-13 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 flex items-center justify-center text-rose-300 font-display text-lg sm:text-xl line-through select-none"
+                className="h-12 sm:h-13 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 flex items-center justify-center text-rose-300 font-display text-lg sm:text-xl line-through select-none"
               >
                 {tile.letter}
               </div>
@@ -256,7 +256,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             return (
               <div
                 key={tile.id}
-                className="h-11 sm:h-13 rounded-xl border-[2.5px] border-indigo-200 bg-indigo-50/70"
+                className="h-12 sm:h-13 rounded-xl border-[2.5px] border-indigo-200 bg-indigo-50/70"
               />
             );
           }
@@ -266,7 +266,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               key={tile.id}
               type="button"
               onClick={() => placeTile(tile.id)}
-              className="scrabble-tile h-11 sm:h-13 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl cursor-pointer select-none"
+              className="scrabble-tile h-12 sm:h-13 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl cursor-pointer select-none"
             >
               {tile.letter}
             </button>

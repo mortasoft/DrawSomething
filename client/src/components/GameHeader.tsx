@@ -71,15 +71,15 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   }, [isUrgent]);
 
   return (
-    <header className="w-full max-w-6xl mx-auto arcade-card-sm rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <header className="w-full max-w-6xl mx-auto arcade-card-sm rounded-2xl px-2.5 py-2 sm:px-5 sm:py-3 space-y-1.5 sm:space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         {/* Brand + Round */}
-        <div className="flex items-center gap-2.5">
-          <span className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 order-1">
+          <span className="font-display text-lg sm:text-2xl font-bold text-[#1E1B4B]">
             Dibuja<span className="text-[#FF4D6D]">Ya!</span>
           </span>
-          <span className="px-2.5 py-1 rounded-xl bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm">
-            Ronda {state.currentRound}/{state.settings.totalRounds}
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm">
+            {state.currentRound}/{state.settings.totalRounds}
           </span>
           {state.phase === 'drawing' && state.wordCategory && (
             <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
@@ -88,64 +88,11 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           )}
         </div>
 
-        {/* Players Score Pills */}
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          {state.players.map((p) => {
-            const isDrawer = p.id === state.drawerId;
-            const hasGuessed = state.guessedPlayerIds.includes(p.id);
-            const hasGaveUp = state.gaveUpPlayerIds.includes(p.id);
-            const isActiveGuesser =
-              !isDrawer &&
-              (state.phase === 'drawing' || state.phase === 'choosing_word') &&
-              !hasGuessed &&
-              !hasGaveUp;
-            return (
-              <div
-                key={p.id}
-                className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] ${
-                  hasGuessed
-                    ? 'bg-emerald-100'
-                    : p.id === state.meId
-                      ? 'bg-amber-50'
-                      : 'bg-slate-50'
-                } ${!p.connected ? 'opacity-60' : ''}`}
-              >
-                <div
-                  className="w-7 h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold text-xs"
-                  style={{ backgroundColor: p.avatarColor }}
-                >
-                  {p.nickname[0]?.toUpperCase()}
-                </div>
-                <div className="leading-tight">
-                  <div className="flex items-center gap-1 text-xs font-extrabold">
-                    <span className="max-w-[85px] truncate">{p.nickname}</span>
-                    {isDrawer && (
-                      <Palette className="w-3.5 h-3.5 text-[#FF4D6D]" aria-label="Dibujante" />
-                    )}
-                    {hasGuessed && (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-label="Adivinó" />
-                    )}
-                    {!hasGuessed && hasGaveUp && (
-                      <Flag className="w-3.5 h-3.5 text-amber-600" aria-label="Se rindió" />
-                    )}
-                    {isActiveGuesser && (
-                      <Puzzle className="w-3.5 h-3.5 text-[#3A86FF]" aria-label="Adivinando" />
-                    )}
-                  </div>
-                  <div className="font-display font-bold text-xs text-indigo-950">
-                    {p.score} pts
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Timer + Controls */}
-        <div className="flex items-center gap-2">
+        {/* Timer + Controls (top-right on mobile so header stays compact) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
           {state.phaseEndsAt && (
             <div
-              className={`min-w-[54px] text-center px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-sm sm:text-base ${
+              className={`min-w-[44px] sm:min-w-[54px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-base ${
                 isUrgent
                   ? 'bg-[#FF4D6D] text-white animate-pulse'
                   : 'bg-white text-[#1E1B4B]'
@@ -170,16 +117,69 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               onLeave();
             }}
             aria-label="Salir de la partida"
-            className="arcade-btn p-2 rounded-xl bg-rose-100 cursor-pointer"
+            className="arcade-btn p-1.5 sm:p-2 rounded-xl bg-rose-100 cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-rose-700" />
           </button>
+        </div>
+
+        {/* Players Score Pills */}
+        <div className="w-full lg:w-auto grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 sm:flex-wrap sm:justify-center order-3 lg:order-2">
+          {state.players.map((p) => {
+            const isDrawer = p.id === state.drawerId;
+            const hasGuessed = state.guessedPlayerIds.includes(p.id);
+            const hasGaveUp = state.gaveUpPlayerIds.includes(p.id);
+            const isActiveGuesser =
+              !isDrawer &&
+              (state.phase === 'drawing' || state.phase === 'choosing_word') &&
+              !hasGuessed &&
+              !hasGaveUp;
+            return (
+              <div
+                key={p.id}
+                className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] min-w-0 ${
+                  hasGuessed
+                    ? 'bg-emerald-100'
+                    : p.id === state.meId
+                      ? 'bg-amber-50'
+                      : 'bg-slate-50'
+                } ${!p.connected ? 'opacity-60' : ''}`}
+              >
+                <div
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold text-xs shrink-0"
+                  style={{ backgroundColor: p.avatarColor }}
+                >
+                  {p.nickname[0]?.toUpperCase()}
+                </div>
+                <div className="leading-tight min-w-0 flex-1">
+                  <div className="flex items-center gap-1 text-xs font-extrabold">
+                    <span className="truncate">{p.nickname}</span>
+                    {isDrawer && (
+                      <Palette className="w-3.5 h-3.5 text-[#FF4D6D] shrink-0" aria-label="Dibujante" />
+                    )}
+                    {hasGuessed && (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Adivinó" />
+                    )}
+                    {!hasGuessed && hasGaveUp && (
+                      <Flag className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-label="Se rindió" />
+                    )}
+                    {isActiveGuesser && (
+                      <Puzzle className="w-3.5 h-3.5 text-[#3A86FF] shrink-0" aria-label="Adivinando" />
+                    )}
+                  </div>
+                  <div className="font-display font-bold text-[11px] sm:text-xs text-indigo-950">
+                    {p.score} pts
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Countdown Progress Bar */}
       {state.phaseEndsAt && (
-        <div className="w-full h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
+        <div className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
           <div
             className={`h-full transition-all duration-150 ${barColor}`}
             style={{ width: `${pct}%` }}
