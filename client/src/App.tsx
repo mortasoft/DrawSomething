@@ -129,7 +129,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       activeRoomRef.current?.roomCode ??
       sessionStorage.getItem('drawsomething_room');
     const savedNick =
-      activeRoomRef.current?.nickname ??
+      activeRoomRef.current?.nickname ||
       getSavedNickname() ||
       'Jugador';
     if (!savedRoom) return;
@@ -458,191 +458,191 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
 
   return (
-      <div className="min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 max-w-6xl mx-auto">
-        {isDisconnected && (
-          <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
-            <WifiOff className="w-4 h-4 shrink-0" />
-            Conexión perdida · Reconectando y sincronizando partida...
-          </div>
-        )}
+    <div className="min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 max-w-6xl mx-auto">
+      {isDisconnected && (
+        <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
+          <WifiOff className="w-4 h-4 shrink-0" />
+          Conexión perdida · Reconectando y sincronizando partida...
+        </div>
+      )}
 
-        <GameHeader
+      <GameHeader
+        state={roomState}
+        onLeave={handleLeaveRoom}
+        {...audioProps}
+      />
+
+      {roomState.phase === 'choosing_word' ? (
+        <div className="flex-1 flex items-center justify-center py-4">
+          <WordPickerOverlay
+            state={roomState}
+            onPickWord={(normalized) =>
+              void emitWithAck('word:pick', { normalized })
+            }
+            onReroll={() => void emitWithAck('word:reroll')}
+          />
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col justify-between gap-2 sm:gap-3">
+          {/* Role Info Banner */}
+          <div
+            className={`${isDrawer || toast ? 'flex' : 'hidden sm:flex'
+              } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1`}
+          >
+            {isDrawer ? (
+              <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span className="text-xs sm:text-sm font-extrabold uppercase">
+                  Dibuja:
+                </span>
+                <span className="font-display text-base sm:text-2xl font-bold tracking-wider">
+                  {roomState.currentWord?.word}
+                </span>
+              </div>
+            ) : (
+              <div className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+                <Eye className="w-4 h-4 text-[#3A86FF]" />
+                <span className="font-display font-bold text-sm sm:text-base">
+                  Observando dibujo en tiempo real...
+                </span>
+              </div>
+            )}
+
+            {toast && (
+              <div className="px-3 py-1.5 rounded-xl bg-rose-500 text-white border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm animate-pop-in">
+                {toast}
+              </div>
+            )}
+          </div>
+
+          {/* Canvas centered in available vertical space */}
+          <div className="flex-1 flex items-center justify-center w-full max-w-[880px] mx-auto">
+            <div className="w-full">
+              <DrawingCanvas
+                roundKey={roundKey}
+                isDrawer={isDrawer}
+                tool={tool}
+                color={color}
+                size={size}
+                stylusOnly={stylusOnly}
+                onStylusDetected={handleStylusDetected}
+                operations={roomState.operations}
+                onStrokeCommit={(op: StrokeOperation) => {
+                  void commitDrawOp('draw:stroke_commit', op);
+                }}
+                onFill={(op: FillOperation) => {
+                  void commitDrawOp('draw:fill', op);
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
+          <div className="w-full max-w-[880px] mx-auto">
+            {isDrawer ? (
+              <ToolPalette
+                tool={tool}
+                color={color}
+                size={size}
+                canUndo={roomState.operations.length > 0}
+                canRedo={roomState.canRedo}
+                stylusOnly={stylusOnly}
+                stylusDetected={stylusDetected}
+                onSelectTool={setTool}
+                onSelectColor={setColor}
+                onSelectSize={setSize}
+                onToggleStylusOnly={handleToggleStylusOnly}
+                onUndo={() => void emitWithAck('draw:undo')}
+                onRedo={() => void emitWithAck('draw:redo')}
+                onClear={() => {
+                  const op = createClearOp();
+                  void commitDrawOp('draw:clear', op);
+                }}
+              />
+            ) : roomState.meGuessed ? (
+              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                  ¡Adivinaste! La palabra es {roomState.currentWord?.word}
+                </div>
+                <p className="text-sm font-bold text-emerald-700">
+                  Esperando a que los demás jugadores terminen la ronda...
+                </p>
+              </div>
+            ) : roomState.meGaveUp ? (
+              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
+                  <Flag className="w-5 h-5 text-amber-600" />
+                  Te rendiste en este turno
+                </div>
+                <p className="text-sm font-bold text-amber-800">
+                  Esperando a que los demás jugadores terminen la ronda...
+                </p>
+              </div>
+            ) : (
+              <ScrabbleRack
+                roundKey={roundKey}
+                wordLength={roomState.wordLength}
+                wordCategory={roomState.wordCategory}
+                tiles={roomState.tiles}
+                bombUsed={roomState.bombUsed}
+                onSubmitGuess={async (guess) => {
+                  const res = await emitWithAck<{
+                    correct: boolean;
+                    guess: string;
+                  }>('guess:submit', { guess });
+                  return Boolean(res.ok && res.data?.correct);
+                }}
+                onUseBomb={() => void emitWithAck('guess:use_bomb')}
+                onGiveUp={() => void emitWithAck('guess:give_up')}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {roomState.phase === 'round_end' && (
+        <RoundResultModal
           state={roomState}
-          onLeave={handleLeaveRoom}
-          {...audioProps}
+          onNextRound={() => void emitWithAck('round:next')}
         />
-
-        {roomState.phase === 'choosing_word' ? (
-          <div className="flex-1 flex items-center justify-center py-4">
-            <WordPickerOverlay
-              state={roomState}
-              onPickWord={(normalized) =>
-                void emitWithAck('word:pick', { normalized })
-              }
-              onReroll={() => void emitWithAck('word:reroll')}
-            />
-          </div>
-        ) : (
-            <div className="flex-1 flex flex-col justify-between gap-2 sm:gap-3">
-              {/* Role Info Banner */}
-                <div
-                  className={`${isDrawer || toast ? 'flex' : 'hidden sm:flex'
-                    } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1`}
-                >
-                  {isDrawer ? (
-                      <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
-                        <Sparkles className="w-4 h-4 shrink-0" />
-                        <span className="text-xs sm:text-sm font-extrabold uppercase">
-                          Dibuja:
-                        </span>
-                          <span className="font-display text-base sm:text-2xl font-bold tracking-wider">
-                            {roomState.currentWord?.word}
-                          </span>
-                      </div>
-                      ) : (
-                        <div className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
-                          <Eye className="w-4 h-4 text-[#3A86FF]" />
-                          <span className="font-display font-bold text-sm sm:text-base">
-                            Observando dibujo en tiempo real...
-                          </span>
-                        </div>
-          )}
-
-                        {toast && (
-                            <div className="px-3 py-1.5 rounded-xl bg-rose-500 text-white border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm animate-pop-in">
-                              {toast}
-                            </div>
-          )}
-                          </div>
-
-                          {/* Canvas centered in available vertical space */}
-                          <div className="flex-1 flex items-center justify-center w-full max-w-[880px] mx-auto">
-                            <div className="w-full">
-                              <DrawingCanvas
-                                roundKey={roundKey}
-                                isDrawer={isDrawer}
-                                tool={tool}
-                                color={color}
-                                size={size}
-                                stylusOnly={stylusOnly}
-                                onStylusDetected={handleStylusDetected}
-                                operations={roomState.operations}
-                                onStrokeCommit={(op: StrokeOperation) => {
-                                  void commitDrawOp('draw:stroke_commit', op);
-                                }}
-                                onFill={(op: FillOperation) => {
-                                  void commitDrawOp('draw:fill', op);
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
-                          <div className="w-full max-w-[880px] mx-auto">
-                            {isDrawer ? (
-                              <ToolPalette
-                                tool={tool}
-                                color={color}
-                                size={size}
-                                canUndo={roomState.operations.length > 0}
-                                canRedo={roomState.canRedo}
-                                stylusOnly={stylusOnly}
-                                stylusDetected={stylusDetected}
-                                onSelectTool={setTool}
-                                onSelectColor={setColor}
-                                onSelectSize={setSize}
-                                onToggleStylusOnly={handleToggleStylusOnly}
-                                onUndo={() => void emitWithAck('draw:undo')}
-                                onRedo={() => void emitWithAck('draw:redo')}
-                                onClear={() => {
-                                  const op = createClearOp();
-                                  void commitDrawOp('draw:clear', op);
-                                }}
-                              />
-                            ) : roomState.meGuessed ? (
-                              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
-                                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
-                                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                                  ¡Adivinaste! La palabra es {roomState.currentWord?.word}
-                                </div>
-                                <p className="text-sm font-bold text-emerald-700">
-                                  Esperando a que los demás jugadores terminen la ronda...
-                                </p>
-                              </div>
-                            ) : roomState.meGaveUp ? (
-                              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
-                                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
-                                  <Flag className="w-5 h-5 text-amber-600" />
-                                  Te rendiste en este turno
-                                </div>
-                                <p className="text-sm font-bold text-amber-800">
-                                  Esperando a que los demás jugadores terminen la ronda...
-                                </p>
-                              </div>
-                            ) : (
-                              <ScrabbleRack
-                                roundKey={roundKey}
-                                wordLength={roomState.wordLength}
-                                wordCategory={roomState.wordCategory}
-                                tiles={roomState.tiles}
-                                bombUsed={roomState.bombUsed}
-                                onSubmitGuess={async (guess) => {
-                                  const res = await emitWithAck<{
-                                    correct: boolean;
-                                    guess: string;
-                                  }>('guess:submit', { guess });
-                                  return Boolean(res.ok && res.data?.correct);
-                                }}
-                                onUseBomb={() => void emitWithAck('guess:use_bomb')}
-                                onGiveUp={() => void emitWithAck('guess:give_up')}
-                              />
-                            )}
-                          </div>
-                        </div>
-    )}
-
-                        {roomState.phase === 'round_end' && (
-                          <RoundResultModal
-                            state={roomState}
-                            onNextRound={() => void emitWithAck('round:next')}
-                          />
-                        )}
-                      </div>
-                      );
+      )}
+    </div>
+  );
 }
 
-                      export function App() {
+export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
-                      window.addEventListener('popstate', onPopState);
+    window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
     const handleGlobalClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-                      const btn = target?.closest('button');
-                      if (!btn || btn.disabled) return;
-                      soundFX.playFallbackClick();
+      const btn = target?.closest('button');
+      if (!btn || btn.disabled) return;
+      soundFX.playFallbackClick();
     };
-                      document.addEventListener('click', handleGlobalClick);
+    document.addEventListener('click', handleGlobalClick);
     return () => document.removeEventListener('click', handleGlobalClick);
   }, []);
 
   const navigate = (to: string) => {
     if (window.location.pathname !== to) {
-                        window.history.pushState(null, '', to);
+      window.history.pushState(null, '', to);
     }
-                      setPathname(to);
+    setPathname(to);
   };
 
-                      if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return <AdminPage onBackToGame={() => navigate('/')} />;
   }
 
-                      return <GameApp onOpenAdmin={() => navigate('/admin')} />;
+  return <GameApp onOpenAdmin={() => navigate('/admin')} />;
 }
 
-                      export default App;
+export default App;
