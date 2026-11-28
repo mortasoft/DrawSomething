@@ -13,6 +13,7 @@ import {
 } from '@drawsomething/shared';
 import { RoomManager } from './roomManager.js';
 import { createDrawServer } from './index.js';
+import { WordSelector, createRoomWordDeck } from './wordSelector.js';
 
 test('normalizeWord preserves Ñ and strips accents across word bank', () => {
   assert.equal(normalizeWord('piña'), 'PIÑA');
@@ -346,5 +347,166 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     c2.disconnect();
     roomManager.dispose();
     await new Promise<void>((resolve) => io.close(() => resolve()));
+  }
+});
+
+test('WordSelector exhausts full bank without repeats and avoids boundary repeats', () => {
+  const selector = new WordSelector();
+  const deck = createRoomWordDeck();
+  const easySeen = new Set<string>();
+  const hardSeen = new Set<string>();
+
+  const easyTotal = WORD_BANK.es.easy.length;
+  const hardTotal = WORD_BANK.es.hard.length;
+
+  for (let i = 0; i < easyTotal; i++) {
+    const [easy, hard] = selector.drawPair(deck, 'es', ['p1', 'p2'], WORD_BANK);
+    assert.equal(
+      easySeen.has(easy.normalized),
+      false,
+      `Easy word repeated before exhausting bank at draw ${i}: ${easy.normalized}`
+    );
+    easySeen.add(easy.normalized);
+    hardSeen.add(hard.normalized);
+  }
+
+  assert.equal(easySeen.size, easyTotal);
+  assert.equal(hardSeen.size, easyTotal); // hardTotal >= easyTotal
+
+  // Small bank test: boundary repeat avoidance, live deletion, live addition, single-word fallback
+  const smallBank = {
+    es: {
+      easy: [
+        { word: 'UNO', normalized: 'UNO', category: 'Test', difficulty: 'easy' as const, points: 100 },
+        { word: 'DOS', normalized: 'DOS', category: 'Test', difficulty: 'easy' as const, points: 100 },
+        { word: 'TRES', normalized: 'TRES', category: 'Test', difficulty: 'easy' as const, points: 100 },
+      ],
+      hard: [
+        { word: 'ALFA', normalized: 'ALFA', category: 'Test', difficulty: 'hard' as const, points: 200 },
+        { word: 'BETA', normalized: 'BETA', category: 'Test', difficulty: 'hard' as const, points: 200 },
+        { word: 'GAMA', normalized: 'GAMA', category: 'Test', difficulty: 'hard' as const, points: 200 },
+      ],
+    },
+    en: {
+      easy: [
+        { word: 'ONE', normalized: 'ONE', category: 'Test', difficulty: 'easy' as const, points: 100 },
+      ],
+      hard: [
+        { word: 'ALPHA', normalized: 'ALPHA', category: 'Test', difficulty: 'hard' as const, points: 200 },
+      ],
+    },
+  };
+
+  const smallSelector = new WordSelector();
+  const smallDeck = createRoomWordDeck();
+  const cycle1Easy: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [e] = smallSelector.drawPair(smallDeck, 'es', ['a', 'b'], smallBank);
+    cycle1Easy.push(e.normalized);
+  }
+  assert.equal(new Set(cycle1Easy).size, 3);
+
+  // First draw of cycle 2 must not equal last draw of cycle 1
+  const [nextEasy] = smallSelector.drawPair(smallDeck, 'es', ['a', 'b'], smallBank);
+  assert.notEqual(nextEasy.normalized, cycle1Easy[2]);
+
+  // Single-word bucket handles exclusion gracefully without throwing
+  const [enEasy, enHard] = smallSelector.drawPair(
+    smallDeck,
+    'en',
+    ['a', 'b'],
+    smallBank,
+    new Set(['ONE', 'ALPHA'])
+  );
+  assert.equal(enEasy.normalized, 'ONE');
+  assert.equal(enHard.normalized, 'ALPHA');
+});
+
+test('RoomManager avoids repeating shown, rerolled, and played words across rematches and new rooms', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('player-a', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'player-b', 'Luis').ok, true);
+    assert.equal(rm.startGame(roomCode, 'player-a').ok, true);
+
+    const allShownWords = new Set<string>();
+    const totalGames = 10; // 10 games * 6 rounds = 60 rounds (+ 30 rerolls = 90 pairs = 180 words shown)
+
+    for (let game = 0; game < totalGames; game++) {
+      if (game > 0) {
+        assert.equal(rm.rematch(roomCode, 'player-a').ok, true);
+      }
+
+      for (let round = 1; round <= 6; round++) {
+        const viewA = rm.getStateView(roomCode, 'player-a')!;
+        const drawerId = viewA.drawerId!;
+        const guesserId = viewA.guesserId!;
+        const drawerView = rm.getStateView(roomCode, drawerId)!;
+        assert.equal(drawerView.phase, 'choosing_word');
+
+        for (const w of drawerView.wordChoices!) {
+          assert.equal(
+            allShownWords.has(w.normalized),
+            false,
+            `Repeated word "${w.normalized}" in game ${game + 1}, round ${round}`
+          );
+          allShownWords.add(w.normalized);
+        }
+
+        // Use reroll on every odd round
+        if (round % 2 === 1) {
+          assert.equal(rm.rerollWords(roomCode, drawerId).ok, true);
+          const afterReroll = rm.getStateView(roomCode, drawerId)!;
+          for (const w of afterReroll.wordChoices!) {
+            assert.equal(
+              allShownWords.has(w.normalized),
+              false,
+              `Repeated rerolled word "${w.normalized}" in game ${game + 1}, round ${round}`
+            );
+            allShownWords.add(w.normalized);
+          }
+        }
+
+        const finalChoices = rm.getStateView(roomCode, drawerId)!.wordChoices!;
+        const chosen = finalChoices[round % 2];
+        assert.equal(rm.pickWord(roomCode, drawerId, chosen.normalized).ok, true);
+        assert.equal(rm.giveUp(roomCode, guesserId).ok, true);
+        assert.equal(rm.advanceRound(roomCode, drawerId).ok, true);
+      }
+    }
+
+    assert.equal(allShownWords.size, 180);
+
+    // Brand-new room with the same players must NOT repeat words from the previous 10 games
+    const { roomCode: roomCode2 } = rm.createRoom('player-a', 'Ana');
+    assert.equal(rm.joinRoom(roomCode2, 'player-b', 'Luis').ok, true);
+    assert.equal(rm.startGame(roomCode2, 'player-a').ok, true);
+
+    for (let round = 1; round <= 6; round++) {
+      const viewA = rm.getStateView(roomCode2, 'player-a')!;
+      const drawerId = viewA.drawerId!;
+      const guesserId = viewA.guesserId!;
+      const drawerView = rm.getStateView(roomCode2, drawerId)!;
+
+      for (const w of drawerView.wordChoices!) {
+        assert.equal(
+          allShownWords.has(w.normalized),
+          false,
+          `New room repeated recent word "${w.normalized}" on round ${round}`
+        );
+        allShownWords.add(w.normalized);
+      }
+
+      const chosen = drawerView.wordChoices![0];
+      assert.equal(rm.pickWord(roomCode2, drawerId, chosen.normalized).ok, true);
+      assert.equal(rm.giveUp(roomCode2, guesserId).ok, true);
+      assert.equal(rm.advanceRound(roomCode2, drawerId).ok, true);
+    }
+  } finally {
+    rm.dispose();
   }
 });

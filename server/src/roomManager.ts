@@ -15,10 +15,15 @@ import {
   WordEntry,
   generateScrabbleTiles,
   normalizeWord,
-  pickWordPair,
   shuffleArray,
 } from '@drawsomething/shared';
 import type { WordStore } from './wordStore.js';
+import {
+  RoomWordDeck,
+  WordSelector,
+  createRoomWordDeck,
+  cryptoRandom,
+} from './wordSelector.js';
 
 interface InternalPlayer extends PlayerInfo {
   token: string;
@@ -42,7 +47,7 @@ interface InternalRoom {
   lastWrongGuess: string | null;
   operations: DrawOperation[];
   redoStack: DrawOperation[];
-  usedWords: Set<string>;
+  wordDeck: RoomWordDeck;
   lastRoundResult: RoundRecord | null;
   history: RoundRecord[];
   phaseTimer: ReturnType<typeof setTimeout> | null;
@@ -63,7 +68,7 @@ const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function createRoomCode(): string {
   let code = '';
   for (let i = 0; i < 6; i++) {
-    code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+    code += ROOM_CODE_CHARS[Math.floor(cryptoRandom() * ROOM_CODE_CHARS.length)];
   }
   return code;
 }
@@ -75,6 +80,7 @@ export function sanitizeNickname(raw: string): string {
 
 export class RoomManager {
   private rooms = new Map<string, InternalRoom>();
+  private readonly wordSelector = new WordSelector();
   private readonly wordPickDurationMs: number;
   private readonly roundAutoAdvanceMs: number;
   private readonly roomCleanupGraceMs: number;
@@ -181,7 +187,7 @@ export class RoomManager {
       lastWrongGuess: null,
       operations: [],
       redoStack: [],
-      usedWords: new Set(),
+      wordDeck: createRoomWordDeck(),
       lastRoundResult: null,
       history: [],
       phaseTimer: null,
@@ -387,7 +393,6 @@ export class RoomManager {
     room.currentRound = 1;
     room.drawerId = room.players[0].id;
     room.guesserId = room.players[1].id;
-    room.usedWords = new Set();
     room.history = [];
     room.lastRoundResult = null;
   }
@@ -395,10 +400,10 @@ export class RoomManager {
   private beginChoosingWord(room: InternalRoom): void {
     this.clearPhaseTimer(room);
     room.phase = 'choosing_word';
-    const pair = pickWordPair(
+    const pair = this.wordSelector.drawPair(
+      room.wordDeck,
       room.settings.language,
-      room.usedWords,
-      Math.random,
+      room.players.map((p) => p.token),
       this.wordStore?.getBank()
     );
     room.wordChoices = pair;
@@ -438,16 +443,16 @@ export class RoomManager {
       return { ok: false, error: 'Ya usaste el cambio de palabras en este turno.' };
     }
 
-    const tempUsed = new Set(room.usedWords);
-    for (const w of room.wordChoices ?? []) {
-      tempUsed.add(w.normalized);
-    }
+    const currentChoices = new Set(
+      (room.wordChoices ?? []).map((w) => w.normalized)
+    );
 
-    room.wordChoices = pickWordPair(
+    room.wordChoices = this.wordSelector.drawPair(
+      room.wordDeck,
       room.settings.language,
-      tempUsed,
-      Math.random,
-      this.wordStore?.getBank()
+      room.players.map((p) => p.token),
+      this.wordStore?.getBank(),
+      currentChoices
     );
     room.rerollUsed = true;
     room.lastActivityAt = Date.now();
@@ -476,11 +481,11 @@ export class RoomManager {
 
     this.clearPhaseTimer(room);
     room.currentWord = selected;
-    room.usedWords.add(selected.normalized);
     room.wordChoices = null;
     room.tiles = generateScrabbleTiles(
       selected.normalized,
-      room.settings.language
+      room.settings.language,
+      cryptoRandom
     );
     room.phase = 'drawing';
     room.roundStartedAt = Date.now();
@@ -594,7 +599,7 @@ export class RoomManager {
       }
     });
 
-    const toEliminate = shuffleArray(distractorIndices).slice(0, 4);
+    const toEliminate = shuffleArray(distractorIndices, cryptoRandom).slice(0, 4);
     for (const idx of toEliminate) {
       room.tiles[idx] = { ...room.tiles[idx], eliminated: true };
     }
