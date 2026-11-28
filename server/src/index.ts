@@ -60,6 +60,11 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       origin: '*',
       methods: ['GET', 'POST'],
     },
+    maxHttpBufferSize: 5e6,
+    connectionStateRecovery: {
+      maxDisconnectionDuration: 2 * 60 * 1000,
+      skipMiddlewares: true,
+    },
   });
 
   const socketMetaById = new Map<string, SocketMeta>();
@@ -203,6 +208,45 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       }
       ack?.({ ok: true });
     });
+
+    socket.on(
+      'room:sync',
+      (
+        payload?: { roomCode?: string; playerToken?: string; nickname?: string },
+        ack?: (res: AckResult) => void
+      ) => {
+        const existingMeta = socketMetaById.get(socket.id);
+        if (existingMeta) {
+          const view = roomManager.getStateView(
+            existingMeta.roomCode,
+            existingMeta.playerToken
+          );
+          if (view) {
+            socket.emit('room:state', view);
+            ack?.({ ok: true });
+            return;
+          }
+        }
+
+        if (payload?.roomCode && payload?.playerToken) {
+          const res = roomManager.joinRoom(
+            payload.roomCode,
+            payload.playerToken,
+            payload.nickname ?? 'Jugador'
+          );
+          if (!res.ok) {
+            ack?.({ ok: false, error: res.error });
+            return;
+          }
+          bindSocketToRoom(socket, res.roomCode, payload.playerToken);
+          broadcastRoomState(res.roomCode);
+          ack?.({ ok: true });
+          return;
+        }
+
+        ack?.({ ok: false, error: 'No estás en una sala.' });
+      }
+    );
 
     socket.on(
       'room:update_settings',

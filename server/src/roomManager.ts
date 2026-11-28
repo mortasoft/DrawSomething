@@ -577,8 +577,10 @@ export class RoomManager {
       return { ok: false, error: 'No tienes permiso para dibujar ahora.' };
     }
 
-    room.operations.push(op);
-    room.redoStack = [];
+    if (!room.operations.some((existing) => existing.id === op.id)) {
+      room.operations.push(op);
+      room.redoStack = [];
+    }
     room.lastActivityAt = Date.now();
     return { ok: true };
   }

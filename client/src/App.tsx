@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Eye, Flag, Sparkles } from 'lucide-react';
+import { CheckCircle2, Eye, Flag, Sparkles, WifiOff } from 'lucide-react';
 import {
   DrawOperation,
   FillOperation,
@@ -49,9 +49,20 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   // Toast for wrong guess or disconnect info
   const [toast, setToast] = useState<string | null>(null);
+  const [isDisconnected, setIsDisconnected] = useState(!socket.connected);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
   const prevMeGuessedRef = useRef(false);
+  const activeRoomRef = useRef<{ roomCode: string; nickname: string } | null>(
+    null
+  );
+  const pendingDrawerOpsRef = useRef<
+    Array<{
+      event: 'draw:stroke_commit' | 'draw:fill' | 'draw:clear';
+      op: DrawOperation;
+    }>
+  >([]);
+  const syncingRef = useRef(false);
 
   const initialUrlRoom = (() => {
     const params = new URLSearchParams(window.location.search);
@@ -64,12 +75,93 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     toastTimerRef.current = setTimeout(() => setToast(null), 2600);
   };
 
+  const appendLocalOperation = (op: DrawOperation) => {
+    setRoomState((prev) => {
+      if (!prev) return prev;
+      if (prev.operations.some((existing) => existing.id === op.id)) {
+        return prev;
+      }
+      return {
+        ...prev,
+        operations: [...prev.operations, op],
+        canRedo: false,
+      };
+    });
+  };
+
+  const flushPendingDrawerOps = async () => {
+    while (pendingDrawerOpsRef.current.length > 0 && socket.connected) {
+      const next = pendingDrawerOpsRef.current[0];
+      const res = await emitWithAck(next.event, { operation: next.op });
+      if (!res.ok) break;
+      pendingDrawerOpsRef.current.shift();
+    }
+  };
+
+  const syncOrRejoinRoom = async () => {
+    if (syncingRef.current || !socket.connected) return;
+    const savedRoom =
+      activeRoomRef.current?.roomCode ??
+      sessionStorage.getItem('drawsomething_room');
+    const savedNick =
+      activeRoomRef.current?.nickname ??
+      sessionStorage.getItem('drawsomething_nick') ??
+      'Jugador';
+    if (!savedRoom) return;
+
+    syncingRef.current = true;
+    try {
+      const res = await emitWithAck('room:sync', {
+        roomCode: savedRoom,
+        playerToken: getPlayerToken(),
+        nickname: savedNick,
+      });
+      if (!res.ok) {
+        if (!activeRoomRef.current) {
+          sessionStorage.removeItem('drawsomething_room');
+        }
+        return;
+      }
+      await flushPendingDrawerOps();
+    } finally {
+      syncingRef.current = false;
+    }
+  };
+
+  const commitDrawOp = async (
+    event: 'draw:stroke_commit' | 'draw:fill' | 'draw:clear',
+    op: DrawOperation
+  ) => {
+    appendLocalOperation(op);
+    const res = await emitWithAck(event, { operation: op });
+    if (!res.ok) {
+      if (!pendingDrawerOpsRef.current.some((item) => item.op.id === op.id)) {
+        pendingDrawerOpsRef.current.push({ event, op });
+      }
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        void syncOrRejoinRoom();
+      }
+    }
+  };
+
   useEffect(() => {
     const onState = (next: RoomStateView) => {
       const prevPhase = prevPhaseRef.current;
       const prevMeGuessed = prevMeGuessedRef.current;
       prevPhaseRef.current = next.phase;
       prevMeGuessedRef.current = next.meGuessed;
+
+      const me = next.players.find((p) => p.id === next.meId);
+      activeRoomRef.current = {
+        roomCode: next.roomCode,
+        nickname: me?.nickname ?? sessionStorage.getItem('drawsomething_nick') ?? 'Jugador',
+      };
+
+      if (next.phase !== 'drawing') {
+        pendingDrawerOpsRef.current = [];
+      }
 
       if (next.phase === 'drawing' && !prevMeGuessed && next.meGuessed) {
         soundFX.playCorrectGuess();
@@ -94,357 +186,380 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       setRoomState(next);
     };
 
-      const onWrongGuess = (payload: { guess: string; nickname?: string }) => {
-        showToast(
-          payload.nickname
-            ? `${payload.nickname} intentó: ${payload.guess}`
-            : `Intentó: ${payload.guess}`
-        );
-      };
-
-      socket.on('room:state', onState);
-      socket.on('guess:wrong', onWrongGuess);
-
-      // Auto-rejoin if sessionStorage still holds active room + nick
-      const savedRoom = sessionStorage.getItem('drawsomething_room');
-      const savedNick = sessionStorage.getItem('drawsomething_nick');
-      if (savedRoom && savedNick) {
-        void emitWithAck('room:join', {
-          roomCode: savedRoom,
-          playerToken: getPlayerToken(),
-          nickname: savedNick,
-        }).then((res) => {
-          if (!res.ok) {
-            sessionStorage.removeItem('drawsomething_room');
-          }
-        });
-      }
-
-      return () => {
-        socket.off('room:state', onState);
-        socket.off('guess:wrong', onWrongGuess);
-      };
-    }, []);
-
-  const handleCreateRoom = async (nickname: string, avatarColor: string) => {
-    setLoading(true);
-    setError(null);
-    const res = await emitWithAck<{ roomCode: string }>('room:create', {
-      playerToken: getPlayerToken(),
-      nickname,
-      avatarColor,
-    });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error ?? 'No se pudo crear la sala.');
-      return;
-    }
-    if (res.data?.roomCode) {
-      sessionStorage.setItem('drawsomething_room', res.data.roomCode);
-      window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
-    }
-  };
-
-  const handleJoinRoom = async (
-    roomCode: string,
-    nickname: string,
-    avatarColor: string
-  ) => {
-    setLoading(true);
-    setError(null);
-    const res = await emitWithAck<{ roomCode: string }>('room:join', {
-      roomCode,
-      playerToken: getPlayerToken(),
-      nickname,
-      avatarColor,
-    });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error ?? 'No se pudo entrar a la sala.');
-      return;
-    }
-    if (res.data?.roomCode) {
-      sessionStorage.setItem('drawsomething_room', res.data.roomCode);
-      window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
-    }
-  };
-
-  const handleLeaveRoom = async () => {
-    await emitWithAck('room:leave');
-    sessionStorage.removeItem('drawsomething_room');
-    window.history.replaceState(null, '', '/');
-    prevPhaseRef.current = null;
-    setRoomState(null);
-  };
-
-  useEffect(() => {
-    const phase = roomState?.phase;
-    if (!phase || phase === 'lobby' || phase === 'game_over') {
-      musicEngine.setUrgent(false);
-      musicEngine.setTrack('menu');
-    } else {
-      if (phase !== 'drawing') {
-        musicEngine.setUrgent(false);
-      }
-      musicEngine.setTrack('game');
-    }
-  }, [roomState?.phase]);
-
-  useEffect(() => {
-    return () => {
-      musicEngine.stop();
+    const onWrongGuess = (payload: { guess: string; nickname?: string }) => {
+      showToast(
+        payload.nickname
+          ? `${payload.nickname} intentó: ${payload.guess}`
+          : `Intentó: ${payload.guess}`
+      );
     };
-  }, []);
 
-  const handleToggleMute = () => {
-    const next = !muted;
-    soundFX.setMuted(next);
-    setMuted(next);
-    if (!next) {
-      soundFX.playToggle(true);
-    }
-  };
+    const onRemoteOpCommitted = (op: DrawOperation) => {
+      appendLocalOperation(op);
+    };
 
-  const handleToggleMusic = () => {
-    const next = !musicEnabled;
-    musicEngine.setEnabled(next);
-    if (next) {
-      musicEngine.unlock();
-    }
-    setMusicEnabled(next);
-  };
-
-  const handleChangeMusicVolume = (volume: number) => {
-    musicEngine.setVolume(volume);
-    setMusicVolume(volume);
-  };
-
-  const handleToggleStylusOnly = () => {
-    const next = !stylusOnly;
-    setStylusOnly(next);
-    localStorage.setItem('drawsomething_stylus_only', next ? '1' : '0');
-    showToast(
-      next
-        ? 'Modo Solo lápiz activo (rechazo de palma)'
-        : 'Modo Táctil + Lápiz activo'
-    );
-  };
-
-  const handleStylusDetected = () => {
-    if (!stylusDetected) {
-      setStylusDetected(true);
-      showToast('Lápiz detectado · Presión activa');
-    }
-  };
-
-  const appendLocalOperation = (op: DrawOperation) => {
-    setRoomState((prev) => {
-      if (!prev) return prev;
-      if (prev.operations.some((existing) => existing.id === op.id)) {
-        return prev;
-      }
-      return {
-        ...prev,
-        operations: [...prev.operations, op],
-        canRedo: false,
+      const onConnect = () => {
+        setIsDisconnected(false);
+        void syncOrRejoinRoom();
       };
-    });
-  };
 
-  const audioProps = {
-    musicEnabled,
-    musicVolume,
-    sfxMuted: muted,
-    onToggleMusic: handleToggleMusic,
-    onChangeMusicVolume: handleChangeMusicVolume,
-    onToggleSfx: handleToggleMute,
-  };
+      const onDisconnect = () => {
+        setIsDisconnected(true);
+      };
 
-  if (!roomState) {
-    return (
-      <HomeScreen
-        initialRoomCode={initialUrlRoom}
-        loading={loading}
-        error={error}
-        onCreateRoom={handleCreateRoom}
-        onJoinRoom={handleJoinRoom}
-        onOpenAdmin={onOpenAdmin}
-        {...audioProps}
-      />
-    );
-  }
-
-  if (roomState.phase === 'lobby') {
-    return (
-      <LobbyScreen
-        state={roomState}
-        onUpdateSettings={(s: Partial<RoomSettings>) =>
-          void emitWithAck('room:update_settings', s)
+      const onVisibilityChange = () => {
+        if (document.visibilityState !== 'visible') return;
+        if (!socket.connected) {
+          socket.connect();
+        } else {
+          void syncOrRejoinRoom();
         }
-        onStartGame={() => void emitWithAck('game:start')}
-        onLeave={handleLeaveRoom}
-        {...audioProps}
-      />
-    );
+      };
+
+  const onOnline = () => {
+    if (!socket.connected) {
+      socket.connect();
+    } else {
+      void syncOrRejoinRoom();
+    }
+  };
+
+  socket.on('room:state', onState);
+  socket.on('guess:wrong', onWrongGuess);
+  socket.on('draw:op_committed', onRemoteOpCommitted);
+  socket.on('connect', onConnect);
+  socket.on('disconnect', onDisconnect);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('online', onOnline);
+
+  if (socket.connected) {
+    setIsDisconnected(false);
+    void syncOrRejoinRoom();
   }
 
-  if (roomState.phase === 'game_over') {
-    return (
-      <GameOverGallery
-        state={roomState}
-        onRematch={() => void emitWithAck('game:rematch')}
-        onLeave={handleLeaveRoom}
-        {...audioProps}
-      />
-    );
+  return () => {
+    socket.off('room:state', onState);
+    socket.off('guess:wrong', onWrongGuess);
+    socket.off('draw:op_committed', onRemoteOpCommitted);
+    socket.off('connect', onConnect);
+    socket.off('disconnect', onDisconnect);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('online', onOnline);
+  };
+}, []);
+
+const handleCreateRoom = async (nickname: string, avatarColor: string) => {
+  setLoading(true);
+  setError(null);
+  const res = await emitWithAck<{ roomCode: string }>('room:create', {
+    playerToken: getPlayerToken(),
+    nickname,
+    avatarColor,
+  });
+  setLoading(false);
+  if (!res.ok) {
+    setError(res.error ?? 'No se pudo crear la sala.');
+    return;
   }
+  if (res.data?.roomCode) {
+    sessionStorage.setItem('drawsomething_room', res.data.roomCode);
+    window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
+  }
+};
 
-  const isDrawer = roomState.meId === roomState.drawerId;
-  const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
+const handleJoinRoom = async (
+  roomCode: string,
+  nickname: string,
+  avatarColor: string
+) => {
+  setLoading(true);
+  setError(null);
+  const res = await emitWithAck<{ roomCode: string }>('room:join', {
+    roomCode,
+    playerToken: getPlayerToken(),
+    nickname,
+    avatarColor,
+  });
+  setLoading(false);
+  if (!res.ok) {
+    setError(res.error ?? 'No se pudo entrar a la sala.');
+    return;
+  }
+  if (res.data?.roomCode) {
+    sessionStorage.setItem('drawsomething_room', res.data.roomCode);
+    window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
+  }
+};
 
+const handleLeaveRoom = async () => {
+  await emitWithAck('room:leave');
+  activeRoomRef.current = null;
+  pendingDrawerOpsRef.current = [];
+  sessionStorage.removeItem('drawsomething_room');
+  window.history.replaceState(null, '', '/');
+  prevPhaseRef.current = null;
+  prevMeGuessedRef.current = false;
+  setRoomState(null);
+};
+
+useEffect(() => {
+  const phase = roomState?.phase;
+  if (!phase || phase === 'lobby' || phase === 'game_over') {
+    musicEngine.setUrgent(false);
+    musicEngine.setTrack('menu');
+  } else {
+    if (phase !== 'drawing') {
+      musicEngine.setUrgent(false);
+    }
+    musicEngine.setTrack('game');
+  }
+}, [roomState?.phase]);
+
+useEffect(() => {
+  return () => {
+    musicEngine.stop();
+  };
+}, []);
+
+const handleToggleMute = () => {
+  const next = !muted;
+  soundFX.setMuted(next);
+  setMuted(next);
+  if (!next) {
+    soundFX.playToggle(true);
+  }
+};
+
+const handleToggleMusic = () => {
+  const next = !musicEnabled;
+  musicEngine.setEnabled(next);
+  if (next) {
+    musicEngine.unlock();
+  }
+  setMusicEnabled(next);
+};
+
+const handleChangeMusicVolume = (volume: number) => {
+  musicEngine.setVolume(volume);
+  setMusicVolume(volume);
+};
+
+const handleToggleStylusOnly = () => {
+  const next = !stylusOnly;
+  setStylusOnly(next);
+  localStorage.setItem('drawsomething_stylus_only', next ? '1' : '0');
+  showToast(
+    next
+      ? 'Modo Solo lápiz activo (rechazo de palma)'
+      : 'Modo Táctil + Lápiz activo'
+  );
+};
+
+const handleStylusDetected = () => {
+  if (!stylusDetected) {
+    setStylusDetected(true);
+    showToast('Lápiz detectado · Presión activa');
+  }
+};
+
+const audioProps = {
+  musicEnabled,
+  musicVolume,
+  sfxMuted: muted,
+  onToggleMusic: handleToggleMusic,
+  onChangeMusicVolume: handleChangeMusicVolume,
+  onToggleSfx: handleToggleMute,
+};
+
+if (!roomState) {
   return (
-    <div className="min-h-[100dvh] p-2 sm:p-4 flex flex-col gap-2.5 sm:gap-3 max-w-6xl mx-auto">
-      <GameHeader
-        state={roomState}
-        onLeave={handleLeaveRoom}
-        {...audioProps}
-      />
+    <HomeScreen
+      initialRoomCode={initialUrlRoom}
+      loading={loading}
+      error={error}
+      onCreateRoom={handleCreateRoom}
+      onJoinRoom={handleJoinRoom}
+      onOpenAdmin={onOpenAdmin}
+      {...audioProps}
+    />
+  );
+}
 
-      {roomState.phase === 'choosing_word' ? (
-        <div className="flex-1 flex items-center justify-center py-4">
-          <WordPickerOverlay
-            state={roomState}
-            onPickWord={(normalized) =>
-              void emitWithAck('word:pick', { normalized })
-            }
-            onReroll={() => void emitWithAck('word:reroll')}
+if (roomState.phase === 'lobby') {
+  return (
+    <LobbyScreen
+      state={roomState}
+      onUpdateSettings={(s: Partial<RoomSettings>) =>
+        void emitWithAck('room:update_settings', s)
+      }
+      onStartGame={() => void emitWithAck('game:start')}
+      onLeave={handleLeaveRoom}
+      {...audioProps}
+    />
+  );
+}
+
+if (roomState.phase === 'game_over') {
+  return (
+    <GameOverGallery
+      state={roomState}
+      onRematch={() => void emitWithAck('game:rematch')}
+      onLeave={handleLeaveRoom}
+      {...audioProps}
+    />
+  );
+}
+
+const isDrawer = roomState.meId === roomState.drawerId;
+const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
+
+return (
+  <div className="min-h-[100dvh] p-2 sm:p-4 flex flex-col gap-2.5 sm:gap-3 max-w-6xl mx-auto">
+    {isDisconnected && (
+      <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
+        <WifiOff className="w-4 h-4 shrink-0" />
+        Conexión perdida · Reconectando y sincronizando partida...
+      </div>
+    )}
+
+    <GameHeader
+      state={roomState}
+      onLeave={handleLeaveRoom}
+      {...audioProps}
+    />
+
+    {roomState.phase === 'choosing_word' ? (
+      <div className="flex-1 flex items-center justify-center py-4">
+        <WordPickerOverlay
+          state={roomState}
+          onPickWord={(normalized) =>
+            void emitWithAck('word:pick', { normalized })
+          }
+          onReroll={() => void emitWithAck('word:reroll')}
+        />
+      </div>
+    ) : (
+      <div className="flex-1 flex flex-col gap-3">
+        {/* Role Info Banner */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          {isDrawer ? (
+            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span className="text-xs sm:text-sm font-extrabold uppercase">
+                Dibuja:
+              </span>
+              <span className="font-display text-lg sm:text-2xl font-bold tracking-wider">
+                {roomState.currentWord?.word}
+              </span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+              <Eye className="w-4 h-4 text-[#3A86FF]" />
+              <span className="font-display font-bold text-sm sm:text-base">
+                Observando dibujo en tiempo real...
+              </span>
+            </div>
+          )}
+
+          {toast && (
+            <div className="px-3.5 py-1.5 rounded-xl bg-rose-500 text-white border-2 border-[#1E1B4B] font-display font-bold text-sm animate-pop-in">
+              {toast}
+            </div>
+          )}
+        </div>
+
+        {/* Canvas */}
+        <div className="w-full max-w-[880px] mx-auto">
+          <DrawingCanvas
+            roundKey={roundKey}
+            isDrawer={isDrawer}
+            tool={tool}
+            color={color}
+            size={size}
+            stylusOnly={stylusOnly}
+            onStylusDetected={handleStylusDetected}
+            operations={roomState.operations}
+            onStrokeCommit={(op: StrokeOperation) => {
+              void commitDrawOp('draw:stroke_commit', op);
+            }}
+            onFill={(op: FillOperation) => {
+              void commitDrawOp('draw:fill', op);
+            }}
           />
         </div>
-      ) : (
-        <div className="flex-1 flex flex-col gap-3">
-          {/* Role Info Banner */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            {isDrawer ? (
-              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span className="text-xs sm:text-sm font-extrabold uppercase">
-                  Dibuja:
-                </span>
-                <span className="font-display text-lg sm:text-2xl font-bold tracking-wider">
-                  {roomState.currentWord?.word}
-                </span>
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
-                <Eye className="w-4 h-4 text-[#3A86FF]" />
-                <span className="font-display font-bold text-sm sm:text-base">
-                  Observando dibujo en tiempo real...
-                </span>
-              </div>
-            )}
 
-            {toast && (
-              <div className="px-3.5 py-1.5 rounded-xl bg-rose-500 text-white border-2 border-[#1E1B4B] font-display font-bold text-sm animate-pop-in">
-                {toast}
-              </div>
-            )}
-          </div>
-
-          {/* Canvas */}
-          <div className="w-full max-w-[880px] mx-auto">
-            <DrawingCanvas
-              roundKey={roundKey}
-              isDrawer={isDrawer}
+        {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
+        <div className="w-full max-w-[880px] mx-auto">
+          {isDrawer ? (
+            <ToolPalette
               tool={tool}
               color={color}
               size={size}
+              canUndo={roomState.operations.length > 0}
+              canRedo={roomState.canRedo}
               stylusOnly={stylusOnly}
-              onStylusDetected={handleStylusDetected}
-              operations={roomState.operations}
-              onStrokeCommit={(op: StrokeOperation) => {
-                appendLocalOperation(op);
-                socket.emit('draw:stroke_commit', { operation: op });
-              }}
-              onFill={(op: FillOperation) => {
-                appendLocalOperation(op);
-                socket.emit('draw:fill', { operation: op });
+              stylusDetected={stylusDetected}
+              onSelectTool={setTool}
+              onSelectColor={setColor}
+              onSelectSize={setSize}
+              onToggleStylusOnly={handleToggleStylusOnly}
+              onUndo={() => void emitWithAck('draw:undo')}
+              onRedo={() => void emitWithAck('draw:redo')}
+              onClear={() => {
+                const op = createClearOp();
+                void commitDrawOp('draw:clear', op);
               }}
             />
-          </div>
-
-          {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
-          <div className="w-full max-w-[880px] mx-auto">
-            {isDrawer ? (
-              <ToolPalette
-                tool={tool}
-                color={color}
-                size={size}
-                canUndo={roomState.operations.length > 0}
-                canRedo={roomState.canRedo}
-                stylusOnly={stylusOnly}
-                stylusDetected={stylusDetected}
-                onSelectTool={setTool}
-                onSelectColor={setColor}
-                onSelectSize={setSize}
-                onToggleStylusOnly={handleToggleStylusOnly}
-                onUndo={() => socket.emit('draw:undo')}
-                onRedo={() => socket.emit('draw:redo')}
-                onClear={() => {
-                  const op = createClearOp();
-                  appendLocalOperation(op);
-                  socket.emit('draw:clear', { operation: op });
-                }}
-              />
-            ) : roomState.meGuessed ? (
-              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
-                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
-                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                  ¡Adivinaste! La palabra es {roomState.currentWord?.word}
-                </div>
-                <p className="text-sm font-bold text-emerald-700">
-                  Esperando a que los demás jugadores terminen la ronda...
-                </p>
+          ) : roomState.meGuessed ? (
+            <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+              <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
+                <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                ¡Adivinaste! La palabra es {roomState.currentWord?.word}
               </div>
-            ) : roomState.meGaveUp ? (
-              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
-                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
-                  <Flag className="w-5 h-5 text-amber-600" />
-                  Te rendiste en este turno
-                </div>
-                <p className="text-sm font-bold text-amber-800">
-                  Esperando a que los demás jugadores terminen la ronda...
-                </p>
+              <p className="text-sm font-bold text-emerald-700">
+                Esperando a que los demás jugadores terminen la ronda...
+              </p>
+            </div>
+          ) : roomState.meGaveUp ? (
+            <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+              <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
+                <Flag className="w-5 h-5 text-amber-600" />
+                Te rendiste en este turno
               </div>
-            ) : (
-              <ScrabbleRack
-                roundKey={roundKey}
-                wordLength={roomState.wordLength}
-                wordCategory={roomState.wordCategory}
-                tiles={roomState.tiles}
-                bombUsed={roomState.bombUsed}
-                onSubmitGuess={async (guess) => {
-                  const res = await emitWithAck<{
-                    correct: boolean;
-                    guess: string;
-                  }>('guess:submit', { guess });
-                  return Boolean(res.ok && res.data?.correct);
-                }}
-                onUseBomb={() => void emitWithAck('guess:use_bomb')}
-                onGiveUp={() => void emitWithAck('guess:give_up')}
-              />
-            )}
-          </div>
+              <p className="text-sm font-bold text-amber-800">
+                Esperando a que los demás jugadores terminen la ronda...
+              </p>
+            </div>
+          ) : (
+            <ScrabbleRack
+              roundKey={roundKey}
+              wordLength={roomState.wordLength}
+              wordCategory={roomState.wordCategory}
+              tiles={roomState.tiles}
+              bombUsed={roomState.bombUsed}
+              onSubmitGuess={async (guess) => {
+                const res = await emitWithAck<{
+                  correct: boolean;
+                  guess: string;
+                }>('guess:submit', { guess });
+                return Boolean(res.ok && res.data?.correct);
+              }}
+              onUseBomb={() => void emitWithAck('guess:use_bomb')}
+              onGiveUp={() => void emitWithAck('guess:give_up')}
+            />
+          )}
         </div>
-      )}
+      </div>
+    )}
 
-      {roomState.phase === 'round_end' && (
-        <RoundResultModal
-          state={roomState}
-          onNextRound={() => void emitWithAck('round:next')}
-        />
-      )}
-    </div>
-  );
+    {roomState.phase === 'round_end' && (
+      <RoundResultModal
+        state={roomState}
+        onNextRound={() => void emitWithAck('round:next')}
+      />
+    )}
+  </div>
+);
 }
 
 export function App() {

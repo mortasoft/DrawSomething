@@ -611,3 +611,150 @@ test('RoomManager supports up to 4 players with Option A round flow, individual 
     rm.dispose();
   }
 });
+
+test('Socket.IO room:sync resynchronizes strokes after disconnect/reconnect and deduplicates retried commits', async () => {
+  const { server, io, roomManager } = createDrawServer({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://localhost:${port}`;
+
+  const c1: Socket = ioClient(url, { transports: ['websocket'] });
+  const c2: Socket = ioClient(url, { transports: ['websocket'] });
+  let c2Reconnected: Socket | null = null;
+
+  let latest1: RoomStateView | null = null;
+  let latest2: RoomStateView | null = null;
+  c1.on('room:state', (s: RoomStateView) => {
+    latest1 = s;
+  });
+  c2.on('room:state', (s: RoomStateView) => {
+    latest2 = s;
+  });
+
+  const emitAck = <T = undefined>(
+    socket: Socket,
+    event: string,
+    payload?: unknown
+  ): Promise<AckResult<T>> =>
+    new Promise((resolve) => {
+      if (payload === undefined) {
+        socket.emit(event, resolve);
+      } else {
+        socket.emit(event, payload, resolve);
+      }
+    });
+
+  const waitFor = async (predicate: () => boolean) => {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > 3000) {
+        throw new Error('Timed out waiting for state');
+      }
+      await new Promise((r) => setTimeout(r, 15));
+    }
+  };
+
+  try {
+    await Promise.all([
+      new Promise<void>((r) => c1.once('connect', r)),
+      new Promise<void>((r) => c2.once('connect', r)),
+    ]);
+
+    const created = await emitAck<{ roomCode: string }>(c1, 'room:create', {
+      playerToken: 'sync-p1',
+      nickname: 'Ana',
+    });
+    assert.equal(created.ok, true);
+    const roomCode = created.data!.roomCode;
+
+    assert.equal(
+      (
+        await emitAck(c2, 'room:join', {
+          roomCode,
+          playerToken: 'sync-p2',
+          nickname: 'Luis',
+        })
+      ).ok,
+      true
+    );
+    assert.equal((await emitAck(c1, 'game:start')).ok, true);
+
+    await waitFor(() => latest1?.phase === 'choosing_word');
+    const chosen = latest1!.wordChoices![0];
+    assert.equal(
+      (await emitAck(c1, 'word:pick', { normalized: chosen.normalized })).ok,
+      true
+    );
+    await waitFor(() => latest2?.phase === 'drawing');
+
+    // Simulate guesser network drop
+    c2.disconnect();
+    await waitFor(() => latest1?.players.find((p) => p.id === 'sync-p2')?.connected === false);
+
+    // Drawer commits a stroke while guesser is offline, and retries the same op.id
+    const op1: StrokeOperation = {
+      id: 'stroke-while-offline',
+      type: 'stroke',
+      tool: 'pencil',
+      color: '#111827',
+      size: 6,
+      points: [
+        { x: 50, y: 50 },
+        { x: 150, y: 150 },
+      ],
+      seed: 1,
+    };
+    assert.equal((await emitAck(c1, 'draw:stroke_commit', { operation: op1 })).ok, true);
+    assert.equal((await emitAck(c1, 'draw:stroke_commit', { operation: op1 })).ok, true);
+
+    // Guesser reconnects on a brand-new socket and calls room:sync
+    c2Reconnected = ioClient(url, { transports: ['websocket'] });
+    let syncedState: RoomStateView | null = null;
+    const receivedLiveOps: StrokeOperation[] = [];
+    c2Reconnected.on('room:state', (s: RoomStateView) => {
+      syncedState = s;
+    });
+    c2Reconnected.on('draw:op_committed', (op: StrokeOperation) => {
+      receivedLiveOps.push(op);
+    });
+
+    await new Promise<void>((r) => c2Reconnected!.once('connect', r));
+
+    const syncRes = await emitAck(c2Reconnected, 'room:sync', {
+      roomCode,
+      playerToken: 'sync-p2',
+      nickname: 'Luis',
+    });
+    assert.equal(syncRes.ok, true);
+
+    // Guesser receives the stroke drawn while offline (and deduplicated to length 1)
+    await waitFor(() => syncedState?.operations.length === 1);
+    assert.equal(syncedState!.operations[0].id, 'stroke-while-offline');
+
+    // Subsequent live strokes are immediately received again
+    const op2: StrokeOperation = {
+      id: 'stroke-after-resync',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#FF4D6D',
+      size: 4,
+      points: [
+        { x: 200, y: 200 },
+        { x: 260, y: 240 },
+      ],
+      seed: 2,
+    };
+    assert.equal((await emitAck(c1, 'draw:stroke_commit', { operation: op2 })).ok, true);
+    await waitFor(() => receivedLiveOps.some((o) => o.id === 'stroke-after-resync'));
+  } finally {
+    c1.disconnect();
+    c2.disconnect();
+    c2Reconnected?.disconnect();
+    roomManager.dispose();
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+  }
+});

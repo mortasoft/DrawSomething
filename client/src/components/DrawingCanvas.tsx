@@ -115,7 +115,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     });
   };
 
-  // Reset live strokes on round change
+  // Reset live strokes and offscreen buffer on round change
   useEffect(() => {
     localLiveOpRef.current = null;
     remoteLiveOpRef.current = null;
@@ -126,6 +126,12 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       clearInterval(flushTimerRef.current);
       flushTimerRef.current = null;
     }
+    const { baseCtx } = getOffscreen();
+    if (baseCtx) {
+      clearCanvasWhite(baseCtx);
+    }
+    renderedOpsRef.current = [];
+    compositeVisible();
   }, [roundKey]);
 
   // Sync authoritative operations from RoomStateView
@@ -423,13 +429,12 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         onPointerCancel={handlePointerCancel}
         onContextMenu={(e) => e.preventDefault()}
         style={{ touchAction: 'none' }}
-        className={`w-full h-full block bg-white touch-none select-none ${
-          isDrawer
+        className={`w-full h-full block bg-white touch-none select-none ${isDrawer
             ? tool === 'fill'
               ? 'cursor-cell'
               : 'cursor-crosshair'
             : 'cursor-default'
-        }`}
+          }`}
       />
     </div>
   );
