@@ -66,8 +66,22 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   const initialUrlRoom = (() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('room') ?? '';
+    return (params.get('room') ?? '').trim().toUpperCase();
   })();
+  const [inviteRoomCode, setInviteRoomCode] = useState(initialUrlRoom);
+  const autoInviteAttemptedRef = useRef(false);
+
+  const getSavedNickname = () =>
+    (
+      sessionStorage.getItem('drawsomething_nick') ||
+      localStorage.getItem('drawsomething_nick') ||
+      ''
+    ).trim();
+
+  const getSavedAvatarColor = () =>
+    sessionStorage.getItem('drawsomething_color') ||
+    localStorage.getItem('drawsomething_color') ||
+    '#FF4D6D';
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -100,12 +114,23 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   const syncOrRejoinRoom = async () => {
     if (syncingRef.current || !socket.connected) return;
+
+    // If user opened an invite link (?room=XXXX), prioritize it over any old session room
+    if (inviteRoomCode && !activeRoomRef.current) {
+      const savedNick = getSavedNickname();
+      if (savedNick.length >= 2 && !autoInviteAttemptedRef.current) {
+        autoInviteAttemptedRef.current = true;
+        await handleJoinRoom(inviteRoomCode, savedNick, getSavedAvatarColor());
+      }
+      return;
+    }
+
     const savedRoom =
       activeRoomRef.current?.roomCode ??
       sessionStorage.getItem('drawsomething_room');
     const savedNick =
       activeRoomRef.current?.nickname ??
-      sessionStorage.getItem('drawsomething_nick') ??
+      getSavedNickname() ||
       'Jugador';
     if (!savedRoom) return;
 
@@ -251,6 +276,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const handleCreateRoom = async (nickname: string, avatarColor: string) => {
     setLoading(true);
     setError(null);
+    sessionStorage.setItem('drawsomething_nick', nickname);
+    localStorage.setItem('drawsomething_nick', nickname);
+    sessionStorage.setItem('drawsomething_color', avatarColor);
+    localStorage.setItem('drawsomething_color', avatarColor);
     const res = await emitWithAck<{ roomCode: string }>('room:create', {
       playerToken: getPlayerToken(),
       nickname,
@@ -262,6 +291,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       return;
     }
     if (res.data?.roomCode) {
+      setInviteRoomCode('');
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
     }
@@ -274,6 +304,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   ) => {
     setLoading(true);
     setError(null);
+    sessionStorage.setItem('drawsomething_nick', nickname);
+    localStorage.setItem('drawsomething_nick', nickname);
+    sessionStorage.setItem('drawsomething_color', avatarColor);
+    localStorage.setItem('drawsomething_color', avatarColor);
     const res = await emitWithAck<{ roomCode: string }>('room:join', {
       roomCode,
       playerToken: getPlayerToken(),
@@ -286,15 +320,23 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       return;
     }
     if (res.data?.roomCode) {
+      setInviteRoomCode('');
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
     }
+  };
+
+  const handleDismissInvite = () => {
+    setInviteRoomCode('');
+    setError(null);
+    window.history.replaceState(null, '', '/');
   };
 
   const handleLeaveRoom = async () => {
     await emitWithAck('room:leave');
     activeRoomRef.current = null;
     pendingDrawerOpsRef.current = [];
+    setInviteRoomCode('');
     sessionStorage.removeItem('drawsomething_room');
     window.history.replaceState(null, '', '/');
     prevPhaseRef.current = null;
@@ -374,11 +416,13 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   if (!roomState) {
     return (
       <HomeScreen
-        initialRoomCode={initialUrlRoom}
+        initialRoomCode={inviteRoomCode}
+        inviteRoomCode={inviteRoomCode}
         loading={loading}
         error={error}
         onCreateRoom={handleCreateRoom}
         onJoinRoom={handleJoinRoom}
+        onDismissInvite={handleDismissInvite}
         onOpenAdmin={onOpenAdmin}
         {...audioProps}
       />

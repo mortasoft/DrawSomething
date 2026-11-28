@@ -113,7 +113,9 @@ class BackgroundMusicEngine {
   constructor() {
     if (typeof window !== 'undefined') {
       this.enabled = localStorage.getItem(MUSIC_ENABLED_KEY) !== '0';
-      const rawVol = Number(localStorage.getItem(MUSIC_VOLUME_KEY));
+      const storedVol = localStorage.getItem(MUSIC_VOLUME_KEY);
+      const rawVol =
+        storedVol !== null && storedVol.trim() !== '' ? Number(storedVol) : NaN;
       this.volume = Number.isFinite(rawVol)
         ? Math.min(1, Math.max(0, rawVol))
         : DEFAULT_VOLUME;
@@ -201,6 +203,8 @@ class BackgroundMusicEngine {
     return buffer;
   }
 
+  private gestureHandler: (() => void) | null = null;
+
   private hookUserGesture(): void {
     if (this.gestureHooked || typeof window === 'undefined') return;
     this.gestureHooked = true;
@@ -210,19 +214,21 @@ class BackgroundMusicEngine {
       this.removeGestureHook();
       this.unlock();
     };
+    this.gestureHandler = resumeOnGesture;
 
-    window.addEventListener('pointerdown', resumeOnGesture, {
-      capture: true,
-      once: true,
-    });
-    window.addEventListener('keydown', resumeOnGesture, {
-      capture: true,
-      once: true,
-    });
+    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
+      window.addEventListener(ev, resumeOnGesture, { capture: true });
+    }
     this.emitChange();
   }
 
   private removeGestureHook(): void {
+    if (this.gestureHandler && typeof window !== 'undefined') {
+      for (const ev of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
+        window.removeEventListener(ev, this.gestureHandler, { capture: true });
+      }
+      this.gestureHandler = null;
+    }
     this.gestureHooked = false;
     this.waitingGesture = false;
   }
@@ -327,6 +333,10 @@ class BackgroundMusicEngine {
 
       this.fadeTimerId = setTimeout(() => {
         this.fadeTimerId = null;
+        if (this.schedulerId) {
+          clearInterval(this.schedulerId);
+          this.schedulerId = null;
+        }
         this.currentTrack = track;
         this.stepIndex = 0;
         if (this.enabled && !this.hidden) {
@@ -386,13 +396,14 @@ class BackgroundMusicEngine {
 
   private beginScheduler(fadeIn: boolean): void {
     if (!this.ctx || !this.masterGain) return;
-    if (this.schedulerId) return;
 
     const now = this.ctx.currentTime;
-    this.nextNoteTime = now + 0.04;
     this.masterGain.gain.cancelScheduledValues(now);
     if (fadeIn) {
-      this.masterGain.gain.setValueAtTime(0.0001, now);
+      this.masterGain.gain.setValueAtTime(
+        Math.max(0.0001, this.masterGain.gain.value),
+        now
+      );
       this.masterGain.gain.exponentialRampToValueAtTime(
         this.effectiveGain(),
         now + 0.25
@@ -401,7 +412,10 @@ class BackgroundMusicEngine {
       this.masterGain.gain.setValueAtTime(this.effectiveGain(), now);
     }
 
-    this.schedulerId = setInterval(() => this.tick(), 35);
+    if (!this.schedulerId) {
+      this.nextNoteTime = now + 0.04;
+      this.schedulerId = setInterval(() => this.tick(), 35);
+    }
     this.emitChange();
   }
 
