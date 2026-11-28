@@ -3,11 +3,14 @@ import {
   ClearOperation,
   DrawOperation,
   FillOperation,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
   PlayerInfo,
   ROUND_RESULT_AUTO_ADVANCE_SEC,
   RoomPhase,
   RoomSettings,
   RoomStateView,
+  RoundGuessEntry,
   RoundRecord,
   ScrabbleTile,
   StrokeOperation,
@@ -29,6 +32,17 @@ interface InternalPlayer extends PlayerInfo {
   token: string;
 }
 
+interface InternalGuesserRoundState {
+  tiles: ScrabbleTile[];
+  bombUsed: boolean;
+  guessed: boolean;
+  gaveUp: boolean;
+  points: number;
+  speedBonus: number;
+  durationUsedSec: number;
+  guessOrder: number | null;
+}
+
 interface InternalRoom {
   roomCode: string;
   phase: RoomPhase;
@@ -36,14 +50,14 @@ interface InternalRoom {
   players: InternalPlayer[];
   currentRound: number;
   drawerId: string | null;
-  guesserId: string | null;
   phaseEndsAt: number | null;
   roundStartedAt: number | null;
   wordChoices: WordEntry[] | null;
   rerollUsed: boolean;
   currentWord: WordEntry | null;
-  tiles: ScrabbleTile[];
-  bombUsed: boolean;
+  baseTiles: ScrabbleTile[];
+  guesserStates: Map<string, InternalGuesserRoundState>;
+  guessCounter: number;
   lastWrongGuess: string | null;
   operations: DrawOperation[];
   redoStack: DrawOperation[];
@@ -176,14 +190,14 @@ export class RoomManager {
       players: [host],
       currentRound: 0,
       drawerId: null,
-      guesserId: null,
       phaseEndsAt: null,
       roundStartedAt: null,
       wordChoices: null,
       rerollUsed: false,
       currentWord: null,
-      tiles: [],
-      bombUsed: false,
+      baseTiles: [],
+      guesserStates: new Map(),
+      guessCounter: 0,
       lastWrongGuess: null,
       operations: [],
       redoStack: [],
@@ -224,28 +238,36 @@ export class RoomManager {
       return { ok: true, roomCode, reconnected: true };
     }
 
-    if (room.players.length >= 2) {
-      return { ok: false, error: 'La sala ya está llena (máximo 2 jugadores).' };
+      if (room.phase !== 'lobby') {
+        return { ok: false, error: 'La partida ya comenzó. Espera a que termine.' };
+      }
+
+      if (room.players.length >= MAX_PLAYERS) {
+        return {
+          ok: false,
+          error: `La sala ya está llena (máximo ${MAX_PLAYERS} jugadores).`,
+        };
+      }
+
+      const usedColors = new Set(room.players.map((p) => p.avatarColor));
+      const fallbackColor =
+      AVATAR_COLORS.find((c) => !usedColors.has(c)) ??
+        AVATAR_COLORS[room.players.length % AVATAR_COLORS.length];
+      const chosenColor =
+      avatarColor && !usedColors.has(avatarColor) ? avatarColor : fallbackColor;
+
+      room.players.push({
+        id: playerToken,
+        token: playerToken,
+        nickname: sanitizeNickname(nickname),
+        avatarColor: chosenColor,
+        score: 0,
+        connected: true,
+        isHost: false,
+      });
+
+      return { ok: true, roomCode, reconnected: false };
     }
-
-    const usedColor = room.players[0]?.avatarColor;
-    const fallbackColor =
-      AVATAR_COLORS.find((c) => c !== usedColor) ?? AVATAR_COLORS[1];
-    const chosenColor =
-      avatarColor && avatarColor !== usedColor ? avatarColor : fallbackColor;
-
-    room.players.push({
-      id: playerToken,
-      token: playerToken,
-      nickname: sanitizeNickname(nickname),
-      avatarColor: chosenColor,
-      score: 0,
-      connected: true,
-      isHost: false,
-    });
-
-    return { ok: true, roomCode, reconnected: false };
-  }
 
   public markDisconnected(roomCode: string, playerToken: string): void {
     const room = this.rooms.get(roomCode);
@@ -283,23 +305,39 @@ export class RoomManager {
       return { deleted: true };
     }
 
-    room.players[0].isHost = true;
+    if (!room.players.some((p) => p.isHost)) {
+      room.players[0].isHost = true;
+    }
 
     if (room.phase !== 'lobby') {
-      this.clearPhaseTimer(room);
-      room.phase = 'lobby';
-      room.currentRound = 0;
-      room.drawerId = null;
-      room.guesserId = null;
-      room.phaseEndsAt = null;
-      room.roundStartedAt = null;
-      room.wordChoices = null;
-      room.currentWord = null;
-      room.tiles = [];
-      room.operations = [];
-      room.redoStack = [];
-      room.lastRoundResult = null;
-      room.players[0].score = 0;
+      if (room.players.length < MIN_PLAYERS) {
+        this.clearPhaseTimer(room);
+        room.phase = 'lobby';
+        room.currentRound = 0;
+        room.drawerId = null;
+        room.phaseEndsAt = null;
+        room.roundStartedAt = null;
+        room.wordChoices = null;
+        room.currentWord = null;
+        room.baseTiles = [];
+        room.guesserStates.clear();
+        room.guessCounter = 0;
+        room.operations = [];
+        room.redoStack = [];
+        room.lastRoundResult = null;
+        room.players[0].score = 0;
+      } else if (room.drawerId === playerToken) {
+        if (room.phase === 'choosing_word' || room.phase === 'drawing') {
+          const nextDrawer = room.players[idx % room.players.length];
+          room.drawerId = nextDrawer.id;
+          this.beginChoosingWord(room);
+        }
+      } else if (room.phase === 'drawing') {
+        room.guesserStates.delete(playerToken);
+        if (this.areAllGuessersDone(room)) {
+          this.finishRound(room);
+        }
+      }
     }
 
     return { deleted: false };
@@ -323,7 +361,7 @@ export class RoomManager {
 
     if (
       partial.totalRounds &&
-      ([4, 6, 8, 10] as const).includes(partial.totalRounds)
+        ([4, 6, 8, 10, 12] as const).includes(partial.totalRounds)
     ) {
       room.settings.totalRounds = partial.totalRounds;
     }
@@ -392,7 +430,9 @@ export class RoomManager {
     }
     room.currentRound = 1;
     room.drawerId = room.players[0].id;
-    room.guesserId = room.players[1].id;
+    room.baseTiles = [];
+    room.guesserStates.clear();
+    room.guessCounter = 0;
     room.history = [];
     room.lastRoundResult = null;
   }
@@ -409,8 +449,9 @@ export class RoomManager {
     room.wordChoices = pair;
     room.rerollUsed = false;
     room.currentWord = null;
-    room.tiles = [];
-    room.bombUsed = false;
+    room.baseTiles = [];
+    room.guesserStates.clear();
+    room.guessCounter = 0;
     room.lastWrongGuess = null;
     room.operations = [];
     room.redoStack = [];
@@ -482,11 +523,26 @@ export class RoomManager {
     this.clearPhaseTimer(room);
     room.currentWord = selected;
     room.wordChoices = null;
-    room.tiles = generateScrabbleTiles(
-      selected.normalized,
-      room.settings.language,
-      cryptoRandom
-    );
+      room.baseTiles = generateScrabbleTiles(
+        selected.normalized,
+        room.settings.language,
+        cryptoRandom
+      );
+    room.guesserStates.clear();
+    room.guessCounter = 0;
+    for (const p of room.players) {
+      if (p.id === room.drawerId) continue;
+      room.guesserStates.set(p.id, {
+        tiles: room.baseTiles.map((t) => ({ ...t })),
+        bombUsed: false,
+        guessed: false,
+        gaveUp: false,
+        points: 0,
+        speedBonus: 0,
+        durationUsedSec: room.settings.turnDurationSec,
+        guessOrder: null,
+      });
+    }
     room.phase = 'drawing';
     room.roundStartedAt = Date.now();
     const durationMs = room.settings.turnDurationSec * 1000;
@@ -495,7 +551,7 @@ export class RoomManager {
 
     room.phaseTimer = setTimeout(() => {
       if (room.phase === 'drawing') {
-        this.finishRound(room, false, false);
+        this.finishRound(room);
         this.notify(room.roomCode);
       }
     }, durationMs);
@@ -571,140 +627,243 @@ export class RoomManager {
     };
   }
 
+  private areAllGuessersDone(room: InternalRoom): boolean {
+    const activeGuessers = room.players.filter((p) => p.id !== room.drawerId);
+    if (activeGuessers.length === 0) return true;
+    return activeGuessers.every((p) => {
+      const g = room.guesserStates.get(p.id);
+      return !g || g.guessed || g.gaveUp;
+    });
+  }
+
   public useBomb(
     roomCode: string,
     playerToken: string
   ): { ok: true; tiles: ScrabbleTile[] } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.guesserId !== playerToken) {
-      return { ok: false, error: 'Solo quien adivina puede usar la bomba.' };
-    }
-    if (room.bombUsed || !room.currentWord) {
-      return { ok: false, error: 'La bomba ya fue usada en este turno.' };
-    }
-
-    const requiredCounts = new Map<string, number>();
-    for (const ch of room.currentWord.normalized) {
-      requiredCounts.set(ch, (requiredCounts.get(ch) ?? 0) + 1);
-    }
-
-    const distractorIndices: number[] = [];
-    room.tiles.forEach((tile, idx) => {
-      const rem = requiredCounts.get(tile.letter) ?? 0;
-      if (rem > 0) {
-        requiredCounts.set(tile.letter, rem - 1);
-      } else {
-        distractorIndices.push(idx);
+      if (room.phase !== 'drawing' || room.drawerId === playerToken) {
+        return { ok: false, error: 'Solo quien adivina puede usar la bomba.' };
       }
-    });
+        const gState = room.guesserStates.get(playerToken);
+        if (!gState || !room.currentWord) {
+          return { ok: false, error: 'Solo quien adivina puede usar la bomba.' };
+        }
+        if (gState.guessed || gState.gaveUp) {
+          return { ok: false, error: 'Ya terminaste tu turno en esta ronda.' };
+        }
+        if (gState.bombUsed) {
+          return { ok: false, error: 'La bomba ya fue usada en este turno.' };
+        }
 
-    const toEliminate = shuffleArray(distractorIndices, cryptoRandom).slice(0, 4);
-    for (const idx of toEliminate) {
-      room.tiles[idx] = { ...room.tiles[idx], eliminated: true };
-    }
+        const requiredCounts = new Map<string, number>();
+        for (const ch of room.currentWord.normalized) {
+          requiredCounts.set(ch, (requiredCounts.get(ch) ?? 0) + 1);
+        }
 
-    room.bombUsed = true;
-    room.lastActivityAt = Date.now();
-    return { ok: true, tiles: room.tiles };
-  }
+        const distractorIndices: number[] = [];
+          gState.tiles.forEach((tile, idx) => {
+            const rem = requiredCounts.get(tile.letter) ?? 0;
+            if (rem > 0) {
+              requiredCounts.set(tile.letter, rem - 1);
+            } else {
+              distractorIndices.push(idx);
+            }
+          });
+
+          const toEliminate = shuffleArray(distractorIndices, cryptoRandom).slice(0, 4);
+          for (const idx of toEliminate) {
+            gState.tiles[idx] = { ...gState.tiles[idx], eliminated: true };
+          }
+
+          gState.bombUsed = true;
+          room.lastActivityAt = Date.now();
+          return { ok: true, tiles: gState.tiles.map((t) => ({ ...t })) };
+        }
 
   public submitGuess(
-    roomCode: string,
-    playerToken: string,
-    rawGuess: string
-  ):
-    | { ok: true; correct: boolean; normalizedGuess: string }
-    | { ok: false; error: string } {
-    const room = this.rooms.get(roomCode);
-    if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.guesserId !== playerToken) {
-      return { ok: false, error: 'No puedes adivinar en este momento.' };
-    }
-    if (!room.currentWord) {
-      return { ok: false, error: 'No hay palabra activa.' };
-    }
+          roomCode: string,
+          playerToken: string,
+          rawGuess: string
+        ):
+          | { ok: true; correct: boolean; normalizedGuess: string; nickname: string }
+          | { ok: false; error: string } {
+          const room = this.rooms.get(roomCode);
+          if(!room) return { ok: false, error: 'Sala no encontrada.' };
+          const player = this.findPlayer(room, playerToken);
+          if (!player || room.phase !== 'drawing' || room.drawerId === playerToken) {
+            return { ok: false, error: 'No puedes adivinar en este momento.' };
+          }
+          if (!room.currentWord) {
+            return { ok: false, error: 'No hay palabra activa.' };
+          }
+          const gState = room.guesserStates.get(playerToken);
+          if (!gState) {
+            return { ok: false, error: 'No puedes adivinar en este momento.' };
+          }
+          if (gState.guessed) {
+            return { ok: false, error: 'Ya adivinaste la palabra en esta ronda.' };
+          }
+          if (gState.gaveUp) {
+            return { ok: false, error: 'Ya te rendiste en esta ronda.' };
+          }
 
-    const normalizedGuess = normalizeWord(rawGuess);
-    if (!normalizedGuess) {
-      return { ok: false, error: 'Ingresa una palabra válida.' };
-    }
+          const normalizedGuess = normalizeWord(rawGuess);
+          if (!normalizedGuess) {
+            return { ok: false, error: 'Ingresa una palabra válida.' };
+          }
 
-    room.lastActivityAt = Date.now();
+          const now = Date.now();
+          room.lastActivityAt = now;
 
-    if (normalizedGuess === room.currentWord.normalized) {
-      this.finishRound(room, true, false);
-      return { ok: true, correct: true, normalizedGuess };
-    }
+          if (normalizedGuess === room.currentWord.normalized) {
+            const totalMs = room.settings.turnDurationSec * 1000;
+            const remainingMs = Math.max(0, (room.phaseEndsAt ?? now) - now);
+            const durationUsedSec = room.roundStartedAt
+              ? Math.min(
+                room.settings.turnDurationSec,
+                Math.max(1, Math.round((now - room.roundStartedAt) / 1000))
+              )
+              : room.settings.turnDurationSec;
 
-    room.lastWrongGuess = normalizedGuess;
-    return { ok: true, correct: false, normalizedGuess };
-  }
+            const basePoints = room.currentWord.points;
+            const speedBonus = Math.round((remainingMs / totalMs) * 100);
+            const points = Math.round(
+              (basePoints + speedBonus) * (gState.bombUsed ? 0.75 : 1)
+            );
+
+            room.guessCounter += 1;
+            gState.guessed = true;
+            gState.points = points;
+            gState.speedBonus = speedBonus;
+            gState.durationUsedSec = durationUsedSec;
+            gState.guessOrder = room.guessCounter;
+
+            player.score += points;
+
+            if (this.areAllGuessersDone(room)) {
+              this.finishRound(room);
+            }
+
+            return {
+              ok: true,
+              correct: true,
+              normalizedGuess,
+              nickname: player.nickname,
+            };
+          }
+
+          room.lastWrongGuess = normalizedGuess;
+          return {
+            ok: true,
+            correct: false,
+            normalizedGuess,
+            nickname: player.nickname,
+          };
+        }
 
   public giveUp(
-    roomCode: string,
-    playerToken: string
-  ): { ok: true } | { ok: false; error: string } {
+          roomCode: string,
+          playerToken: string
+        ): { ok: true } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.guesserId !== playerToken) {
-      return { ok: false, error: 'Solo quien adivina puede rendirse.' };
+      if (room.phase !== 'drawing' || room.drawerId === playerToken) {
+        return { ok: false, error: 'Solo quien adivina puede rendirse.' };
+      }
+      const gState = room.guesserStates.get(playerToken);
+      if (!gState || gState.guessed || gState.gaveUp) {
+        return { ok: false, error: 'Ya terminaste tu turno en esta ronda.' };
+      }
+
+      gState.gaveUp = true;
+      room.lastActivityAt = Date.now();
+
+      if (this.areAllGuessersDone(room)) {
+        this.finishRound(room);
+      }
+
+      return { ok: true };
     }
 
-    this.finishRound(room, false, true);
-    return { ok: true };
-  }
-
-  private finishRound(
-    room: InternalRoom,
-    guessed: boolean,
-    gaveUp: boolean
-  ): void {
+  private finishRound(room: InternalRoom): void {
     this.clearPhaseTimer(room);
-    if (!room.currentWord || !room.drawerId || !room.guesserId) return;
+    if (!room.currentWord || !room.drawerId) return;
 
     const now = Date.now();
-    const totalMs = room.settings.turnDurationSec * 1000;
-    const remainingMs = guessed ? Math.max(0, (room.phaseEndsAt ?? now) - now) : 0;
-    const durationUsedSec = room.roundStartedAt
+    const roundDurationSec = room.roundStartedAt
       ? Math.min(
-          room.settings.turnDurationSec,
-          Math.max(1, Math.round((now - room.roundStartedAt) / 1000))
-        )
+        room.settings.turnDurationSec,
+        Math.max(1, Math.round((now - room.roundStartedAt) / 1000))
+      )
       : room.settings.turnDurationSec;
 
-    const basePoints = guessed ? room.currentWord.points : 0;
-    const speedBonus = guessed
-      ? Math.round((remainingMs / totalMs) * 100)
-      : 0;
-    const guesserPoints = guessed
-      ? Math.round((basePoints + speedBonus) * (room.bombUsed ? 0.75 : 1))
-      : 0;
-    const drawerPoints = guessed
-      ? Math.round(basePoints * 0.75 + speedBonus * 0.5)
-      : 0;
+    const guesses: RoundGuessEntry[] = [];
+    for (const p of room.players) {
+      if (p.id === room.drawerId) continue;
+      const g = room.guesserStates.get(p.id);
+      if (!g) continue;
+      guesses.push({
+        playerId: p.id,
+        guessed: g.guessed,
+        gaveUp: g.gaveUp,
+        bombUsed: g.bombUsed,
+        points: g.points,
+        speedBonus: g.speedBonus,
+        durationUsedSec: g.guessed ? g.durationUsedSec : roundDurationSec,
+        guessOrder: g.guessOrder,
+      });
+    }
 
-    const guesser = room.players.find((p) => p.id === room.guesserId);
+    guesses.sort((a, b) => {
+      if (a.guessed !== b.guessed) return a.guessed ? -1 : 1;
+      if (a.guessOrder !== null && b.guessOrder !== null) {
+        return a.guessOrder - b.guessOrder;
+      }
+      if (a.gaveUp !== b.gaveUp) return a.gaveUp ? 1 : -1;
+      return 0;
+    });
+
+    const solved = guesses.filter((g) => g.guessed);
+    const anyGuessed = solved.length > 0;
+    const allGaveUp =
+      !anyGuessed && guesses.length > 0 && guesses.every((g) => g.gaveUp);
+
+    const basePoints = anyGuessed ? room.currentWord.points : 0;
+    let drawerPoints = 0;
+    if (anyGuessed) {
+      const avgSpeedBonus =
+        solved.reduce((acc, g) => acc + g.speedBonus, 0) / solved.length;
+      const solveRatio = solved.length / Math.max(1, guesses.length);
+      drawerPoints = Math.round(
+        (basePoints * 0.75 + avgSpeedBonus * 0.5) * (0.6 + 0.4 * solveRatio)
+      );
+    }
+
     const drawer = room.players.find((p) => p.id === room.drawerId);
-    if (guesser) guesser.score += guesserPoints;
     if (drawer) drawer.score += drawerPoints;
+
+    const primaryGuess = solved[0] ?? guesses[0] ?? null;
 
     const record: RoundRecord = {
       roundNumber: room.currentRound,
       drawerId: room.drawerId,
-      guesserId: room.guesserId,
+      guesserId: primaryGuess?.playerId ?? null,
       word: room.currentWord.word,
       normalizedWord: room.currentWord.normalized,
       category: room.currentWord.category,
       difficulty: room.currentWord.difficulty,
-      guessed,
-      gaveUp,
-      bombUsed: room.bombUsed,
-      guesserPoints,
+      guessed: anyGuessed,
+      gaveUp: allGaveUp,
+      bombUsed: solved.some((g) => g.bombUsed),
+      guesserPoints: primaryGuess?.points ?? 0,
       drawerPoints,
       basePoints,
-      speedBonus,
-      durationUsedSec,
+      speedBonus: primaryGuess?.speedBonus ?? 0,
+      durationUsedSec: primaryGuess?.guessed
+        ? primaryGuess.durationUsedSec
+        : roundDurationSec,
+      guesses,
       operations: room.operations.map((op) => ({ ...op })),
     };
 
@@ -749,9 +908,9 @@ export class RoomManager {
     }
 
     room.currentRound += 1;
-    const prevDrawer = room.drawerId;
-    room.drawerId = room.guesserId;
-    room.guesserId = prevDrawer;
+    const curIdx = room.players.findIndex((p) => p.id === room.drawerId);
+    const nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % room.players.length;
+    room.drawerId = room.players[nextIdx].id;
     this.beginChoosingWord(room);
   }
 
@@ -766,8 +925,27 @@ export class RoomManager {
     if (!me) return null;
 
     const isDrawer = me.id === room.drawerId;
+    const myGuessState = !isDrawer ? room.guesserStates.get(me.id) : undefined;
+    const meGuessed = Boolean(myGuessState?.guessed);
+    const meGaveUp = Boolean(myGuessState?.gaveUp);
+
     const hideSecret =
-      !isDrawer && (room.phase === 'choosing_word' || room.phase === 'drawing');
+    !isDrawer &&
+      !meGuessed &&
+      (room.phase === 'choosing_word' || room.phase === 'drawing');
+
+    const guessedPlayerIds: string[] = [];
+    const gaveUpPlayerIds: string[] = [];
+    for (const p of room.players) {
+      const g = room.guesserStates.get(p.id);
+      if (g?.guessed) guessedPlayerIds.push(p.id);
+      if (g?.gaveUp) gaveUpPlayerIds.push(p.id);
+    }
+
+    const singleGuesserId =
+      room.players.length === 2
+        ? (room.players.find((p) => p.id !== room.drawerId)?.id ?? null)
+        : null;
 
     return {
       roomCode: room.roomCode,
@@ -777,17 +955,23 @@ export class RoomManager {
       meId: me.id,
       currentRound: room.currentRound,
       drawerId: room.drawerId,
-      guesserId: room.guesserId,
+      guesserId: singleGuesserId,
+      guessedPlayerIds,
+      gaveUpPlayerIds,
+      meGuessed,
+      meGaveUp,
       phaseEndsAt: room.phaseEndsAt,
-      wordChoices: hideSecret ? null : room.wordChoices,
+      wordChoices: isDrawer ? room.wordChoices : null,
       rerollUsed: room.rerollUsed,
       currentWord: hideSecret ? null : room.currentWord,
       wordLength: room.currentWord ? room.currentWord.normalized.length : 0,
       wordCategory: room.currentWord ? room.currentWord.category : null,
       wordDifficulty: room.currentWord ? room.currentWord.difficulty : null,
       wordPoints: room.currentWord ? room.currentWord.points : null,
-      tiles: room.tiles,
-      bombUsed: room.bombUsed,
+      tiles: isDrawer
+        ? room.baseTiles
+        : (myGuessState?.tiles ?? room.baseTiles),
+      bombUsed: Boolean(myGuessState?.bombUsed),
       lastWrongGuess: room.lastWrongGuess,
       operations: room.operations,
       canRedo: isDrawer && room.redoStack.length > 0,

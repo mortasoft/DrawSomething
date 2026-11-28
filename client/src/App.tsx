@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, Sparkles } from 'lucide-react';
+import { CheckCircle2, Eye, Flag, Sparkles } from 'lucide-react';
 import {
   DrawOperation,
   FillOperation,
@@ -51,6 +51,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
+  const prevMeGuessedRef = useRef(false);
 
   const initialUrlRoom = (() => {
     const params = new URLSearchParams(window.location.search);
@@ -66,18 +67,23 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   useEffect(() => {
     const onState = (next: RoomStateView) => {
       const prevPhase = prevPhaseRef.current;
+      const prevMeGuessed = prevMeGuessedRef.current;
       prevPhaseRef.current = next.phase;
+      prevMeGuessedRef.current = next.meGuessed;
+
+      if (next.phase === 'drawing' && !prevMeGuessed && next.meGuessed) {
+        soundFX.playCorrectGuess();
+      }
 
       if (prevPhase !== next.phase) {
         if (next.phase === 'drawing') {
           soundFX.playTurnStart();
         } else if (next.phase === 'round_end') {
           if (next.lastRoundResult?.guessed) {
-            soundFX.playCorrectGuess();
-          } else if (
-            !next.lastRoundResult?.gaveUp ||
-            next.meId !== next.guesserId
-          ) {
+            if (!prevMeGuessed) {
+              soundFX.playCorrectGuess();
+            }
+          } else {
             soundFX.playGiveUp();
           }
         } else if (next.phase === 'game_over') {
@@ -88,33 +94,37 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       setRoomState(next);
     };
 
-    const onWrongGuess = (payload: { guess: string }) => {
-      showToast(`Intentó: ${payload.guess}`);
-    };
+      const onWrongGuess = (payload: { guess: string; nickname?: string }) => {
+        showToast(
+          payload.nickname
+            ? `${payload.nickname} intentó: ${payload.guess}`
+            : `Intentó: ${payload.guess}`
+        );
+      };
 
-    socket.on('room:state', onState);
-    socket.on('guess:wrong', onWrongGuess);
+      socket.on('room:state', onState);
+      socket.on('guess:wrong', onWrongGuess);
 
-    // Auto-rejoin if sessionStorage still holds active room + nick
-    const savedRoom = sessionStorage.getItem('drawsomething_room');
-    const savedNick = sessionStorage.getItem('drawsomething_nick');
-    if (savedRoom && savedNick) {
-      void emitWithAck('room:join', {
-        roomCode: savedRoom,
-        playerToken: getPlayerToken(),
-        nickname: savedNick,
-      }).then((res) => {
-        if (!res.ok) {
-          sessionStorage.removeItem('drawsomething_room');
-        }
-      });
-    }
+      // Auto-rejoin if sessionStorage still holds active room + nick
+      const savedRoom = sessionStorage.getItem('drawsomething_room');
+      const savedNick = sessionStorage.getItem('drawsomething_nick');
+      if (savedRoom && savedNick) {
+        void emitWithAck('room:join', {
+          roomCode: savedRoom,
+          playerToken: getPlayerToken(),
+          nickname: savedNick,
+        }).then((res) => {
+          if (!res.ok) {
+            sessionStorage.removeItem('drawsomething_room');
+          }
+        });
+      }
 
-    return () => {
-      socket.off('room:state', onState);
-      socket.off('guess:wrong', onWrongGuess);
-    };
-  }, []);
+      return () => {
+        socket.off('room:state', onState);
+        socket.off('guess:wrong', onWrongGuess);
+      };
+    }, []);
 
   const handleCreateRoom = async (nickname: string, avatarColor: string) => {
     setLoading(true);
@@ -385,6 +395,26 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                   socket.emit('draw:clear', { operation: op });
                 }}
               />
+            ) : roomState.meGuessed ? (
+              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                  ¡Adivinaste! La palabra es {roomState.currentWord?.word}
+                </div>
+                <p className="text-sm font-bold text-emerald-700">
+                  Esperando a que los demás jugadores terminen la ronda...
+                </p>
+              </div>
+            ) : roomState.meGaveUp ? (
+              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+                <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
+                  <Flag className="w-5 h-5 text-amber-600" />
+                  Te rendiste en este turno
+                </div>
+                <p className="text-sm font-bold text-amber-800">
+                  Esperando a que los demás jugadores terminen la ronda...
+                </p>
+              </div>
             ) : (
               <ScrabbleRack
                 roundKey={roundKey}

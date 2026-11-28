@@ -510,3 +510,104 @@ test('RoomManager avoids repeating shown, rerolled, and played words across rema
     rm.dispose();
   }
 });
+
+test('RoomManager supports up to 4 players with Option A round flow, individual bomb/give-up, and circular drawer rotation', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p3', 'Sofi').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p4', 'Mateo').ok, true);
+
+    // 5th player is rejected
+    const fifth = rm.joinRoom(roomCode, 'p5', 'Extra');
+    assert.equal(fifth.ok, false);
+
+    // 12 rounds setting is accepted
+    assert.equal(rm.updateSettings(roomCode, 'p1', { totalRounds: 4 }).ok, true);
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+
+    // Round 1: p1 draws, p2/p3/p4 guess
+    const p1Choosing = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(p1Choosing.drawerId, 'p1');
+    const chosenWord = p1Choosing.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', chosenWord.normalized).ok, true);
+
+    // Individual bomb: p2 uses bomb, p3 and p4 must NOT have tiles eliminated
+    const bombP2 = rm.useBomb(roomCode, 'p2');
+    assert.equal(bombP2.ok, true);
+    const p2View = rm.getStateView(roomCode, 'p2')!;
+    const p3View = rm.getStateView(roomCode, 'p3')!;
+    const p4View = rm.getStateView(roomCode, 'p4')!;
+    assert.equal(p2View.bombUsed, true);
+    assert.equal(p3View.bombUsed, false);
+    assert.equal(p4View.bombUsed, false);
+    assert.ok(p2View.tiles.some((t) => t.eliminated));
+    assert.equal(p3View.tiles.some((t) => t.eliminated), false);
+    assert.equal(p4View.tiles.some((t) => t.eliminated), false);
+
+    // p3 guesses correctly first -> round stays in 'drawing' while p2 and p4 are still guessing
+    const guessP3 = rm.submitGuess(roomCode, 'p3', chosenWord.word);
+    assert.equal(guessP3.ok, true);
+    if (guessP3.ok) assert.equal(guessP3.correct, true);
+
+    const p3AfterGuess = rm.getStateView(roomCode, 'p3')!;
+    assert.equal(p3AfterGuess.phase, 'drawing');
+    assert.equal(p3AfterGuess.meGuessed, true);
+    assert.equal(p3AfterGuess.currentWord?.normalized, chosenWord.normalized);
+    assert.deepEqual(p3AfterGuess.guessedPlayerIds, ['p3']);
+
+    // p4 still cannot see the secret word
+    const p4MidRound = rm.getStateView(roomCode, 'p4')!;
+    assert.equal(p4MidRound.currentWord, null);
+
+    // p4 gives up individually -> round STILL stays in 'drawing' for p2
+    assert.equal(rm.giveUp(roomCode, 'p4').ok, true);
+    const p4AfterGiveUp = rm.getStateView(roomCode, 'p4')!;
+    assert.equal(p4AfterGiveUp.phase, 'drawing');
+    assert.equal(p4AfterGiveUp.meGaveUp, true);
+    assert.equal(p4AfterGiveUp.currentWord, null); // no spoiler while p2 is still guessing
+
+    // p2 guesses correctly -> now all 3 guessers are done -> round transitions to 'round_end'
+    const guessP2 = rm.submitGuess(roomCode, 'p2', chosenWord.word);
+    assert.equal(guessP2.ok, true);
+    const roundEndView = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(roundEndView.phase, 'round_end');
+    assert.equal(roundEndView.lastRoundResult?.guessed, true);
+    assert.equal(roundEndView.lastRoundResult?.guesses.length, 3);
+    assert.equal(roundEndView.lastRoundResult?.guesses[0].playerId, 'p3');
+    assert.equal(roundEndView.lastRoundResult?.guesses[0].guessOrder, 1);
+    assert.equal(roundEndView.lastRoundResult?.guesses[1].playerId, 'p2');
+    assert.equal(roundEndView.lastRoundResult?.guesses[1].guessOrder, 2);
+    assert.equal(roundEndView.lastRoundResult?.guesses[1].bombUsed, true);
+    assert.equal(roundEndView.lastRoundResult?.guesses[2].playerId, 'p4');
+    assert.equal(roundEndView.lastRoundResult?.guesses[2].gaveUp, true);
+    assert.ok((roundEndView.lastRoundResult?.drawerPoints ?? 0) > 0);
+
+    // Verify circular drawer rotation: p1 -> p2 -> p3 -> p4
+    assert.equal(rm.advanceRound(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p2')!.drawerId, 'p2');
+
+    // If a non-drawer leaves mid-game while >= 2 players remain, match continues cleanly
+    const p2Word = rm.getStateView(roomCode, 'p2')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p2', p2Word.normalized).ok, true);
+    assert.equal(rm.leaveRoom(roomCode, 'p4').deleted, false);
+    assert.equal(rm.getStateView(roomCode, 'p2')!.phase, 'drawing');
+
+    // Remaining guessers (p1, p3) finish the round
+    assert.equal(rm.giveUp(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p2')!.phase, 'drawing');
+    assert.equal(rm.giveUp(roomCode, 'p3').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p2')!.phase, 'round_end');
+
+    // Next drawer is p3
+    assert.equal(rm.advanceRound(roomCode, 'p2').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p3')!.drawerId, 'p3');
+  } finally {
+    rm.dispose();
+  }
+});

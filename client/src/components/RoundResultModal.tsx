@@ -35,8 +35,9 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   if (!result) return null;
 
   const drawer = state.players.find((p) => p.id === result.drawerId);
-  const guesser = state.players.find((p) => p.id === result.guesserId);
   const isFinalRound = state.currentRound >= state.settings.totalRounds;
+  const getName = (id: string) =>
+    state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
 
   return (
     <div className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4">
@@ -44,13 +45,12 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         {/* Status Banner */}
         <div className="space-y-2">
           <div
-            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${
-              result.guessed
+            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${result.guessed
                 ? 'bg-[#06D6A0]'
                 : result.gaveUp
                   ? 'bg-amber-300'
                   : 'bg-[#FF4D6D] text-white'
-            }`}
+              }`}
           >
             {result.guessed ? (
               <PartyPopper className="w-8 h-8" />
@@ -93,60 +93,72 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
               <span>Base ({result.difficulty === 'easy' ? 'Fácil' : 'Difícil'})</span>
               <span className="font-display font-bold">+{result.basePoints}</span>
             </div>
-            <div className="flex justify-between">
-              <span>Bono de rapidez ({result.durationUsedSec}s)</span>
-              <span className="font-display font-bold text-emerald-700">
-                +{result.speedBonus}
-              </span>
-            </div>
-            {result.bombUsed && (
-              <div className="flex justify-between text-amber-700">
-                <span className="flex items-center gap-1">
-                  <Bomb className="w-3.5 h-3.5" /> Bomba usada
-                </span>
-                <span>-25%</span>
+              <div className="border-t-2 border-indigo-200 pt-2 mt-2 space-y-1.5">
+                {result.guesses.map((g) => (
+                  <div
+                    key={g.playerId}
+                    className="flex items-center justify-between gap-2 text-sm sm:text-base"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      {g.guessOrder !== null && result.guesses.length > 1 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-amber-200 border border-[#1E1B4B] text-xs font-display font-bold shrink-0">
+                          #{g.guessOrder}
+                        </span>
+                      )}
+                      <span className="truncate">{getName(g.playerId)}</span>
+                      {g.guessed && g.bombUsed && (
+                        <Bomb
+                          className="w-3.5 h-3.5 text-amber-700 shrink-0"
+                          aria-label="Usó bomba (-25%)"
+                        />
+                      )}
+                    </span>
+                    {g.guessed ? (
+                      <span className="font-display font-bold text-[#3A86FF] shrink-0">
+                        +{g.points} pts
+                      </span>
+                    ) : (
+                      <span className="text-xs font-extrabold text-slate-500 shrink-0">
+                        {g.gaveUp ? 'Se rindió' : 'No adivinó'}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
-            )}
-            <div className="border-t-2 border-indigo-200 pt-2 mt-2 flex justify-between text-base">
-              <span>{guesser?.nickname} (Adivinó)</span>
-              <span className="font-display font-bold text-[#3A86FF]">
-                +{result.guesserPoints} pts
-              </span>
+              <div className="border-t-2 border-indigo-200 pt-2 mt-2 flex justify-between text-base">
+                <span>{drawer?.nickname} (Dibujó)</span>
+                <span className="font-display font-bold text-[#FF4D6D]">
+                  +{result.drawerPoints} pts
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between text-base">
-              <span>{drawer?.nickname} (Dibujó)</span>
-              <span className="font-display font-bold text-[#FF4D6D]">
-                +{result.drawerPoints} pts
-              </span>
+            ) : (
+            <div className="p-3 rounded-2xl bg-slate-100 border-2 border-[#1E1B4B] text-sm font-extrabold text-slate-600">
+              Ningún jugador sumó puntos en esta ronda.
             </div>
-          </div>
-        ) : (
-          <div className="p-3 rounded-2xl bg-slate-100 border-2 border-[#1E1B4B] text-sm font-extrabold text-slate-600">
-            Ningún jugador sumó puntos en esta ronda.
-          </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playConfirm();
-            onNextRound();
-          }}
-          className="arcade-btn w-full py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
-        >
-          {isFinalRound ? (
-            <>
-              <Trophy className="w-5 h-5" />
-              Ver Resultados ({countdown}s)
-            </>
-          ) : (
-            <>
-              Siguiente turno ({countdown}s)
-              <ArrowRight className="w-5 h-5" />
-            </>
-          )}
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playConfirm();
+                onNextRound();
+              }}
+              className="arcade-btn w-full py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {isFinalRound ? (
+                <>
+                  <Trophy className="w-5 h-5" />
+                  Ver Resultados ({countdown}s)
+                </>
+              ) : (
+                <>
+                  Siguiente turno ({countdown}s)
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
+            </button>
+          </div>
     </div>
-  );
+      );
 };

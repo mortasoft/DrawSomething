@@ -363,6 +363,8 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         if (!res.correct) {
           io.to(meta.roomCode).emit('guess:wrong', {
             guess: res.normalizedGuess,
+            playerId: meta.playerToken,
+            nickname: res.nickname,
           });
         }
         broadcastRoomState(meta.roomCode);

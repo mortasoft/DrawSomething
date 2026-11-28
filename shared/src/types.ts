@@ -3,6 +3,8 @@ export const CANVAS_HEIGHT = 640;
 export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
 
 export type Language = 'es' | 'en';
 export type WordDifficulty = 'easy' | 'hard';
@@ -84,7 +86,7 @@ export interface ScrabbleTile {
 }
 
 export interface RoomSettings {
-  totalRounds: 4 | 6 | 8 | 10;
+  totalRounds: 4 | 6 | 8 | 10 | 12;
   turnDurationSec: 60 | 90 | 120;
   language: Language;
 }
@@ -105,10 +107,21 @@ export type RoomPhase =
   | 'round_end'
   | 'game_over';
 
+export interface RoundGuessEntry {
+  playerId: string;
+  guessed: boolean;
+  gaveUp: boolean;
+  bombUsed: boolean;
+  points: number;
+  speedBonus: number;
+  durationUsedSec: number;
+  guessOrder: number | null;
+}
+
 export interface RoundRecord {
   roundNumber: number;
   drawerId: string;
-  guesserId: string;
+  guesserId: string | null;
   word: string;
   normalizedWord: string;
   category: string;
@@ -121,6 +134,7 @@ export interface RoundRecord {
   basePoints: number;
   speedBonus: number;
   durationUsedSec: number;
+  guesses: RoundGuessEntry[];
   operations: DrawOperation[];
 }
 
@@ -133,6 +147,10 @@ export interface RoomStateView {
   currentRound: number;
   drawerId: string | null;
   guesserId: string | null;
+  guessedPlayerIds: string[];
+  gaveUpPlayerIds: string[];
+  meGuessed: boolean;
+  meGaveUp: boolean;
   phaseEndsAt: number | null;
   wordChoices: WordEntry[] | null;
   rerollUsed: boolean;

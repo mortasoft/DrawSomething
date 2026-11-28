@@ -56,15 +56,17 @@ const GalleryCard: React.FC<GalleryCardProps> = ({ record, drawerName }) => {
           Ronda {record.roundNumber}
         </span>
         <span
-          className={`absolute top-2 right-2 px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 ${
-            record.guessed
+          className={`absolute top-2 right-2 px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 ${record.guessed
               ? 'bg-[#06D6A0] text-[#1E1B4B]'
               : 'bg-rose-500 text-white'
-          }`}
+            }`}
         >
           {record.guessed ? (
             <>
-              <CheckCircle2 className="w-3.5 h-3.5" /> Adivinada
+              <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+              {record.guesses.length > 1
+                ? `${record.guesses.filter((g) => g.guessed).length}/${record.guesses.length} adivinaron`
+                : 'Adivinada'}
             </>
           ) : (
             <>
@@ -120,7 +122,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   onToggleSfx,
 }) => {
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
-  const isTie = sorted.length === 2 && sorted[0].score === sorted[1].score;
+  const isTie = sorted.length >= 2 && sorted[0].score === sorted[1].score;
   const winner = sorted[0];
 
   const getPlayerName = (id: string) =>
@@ -163,9 +165,8 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           {sorted.map((p, idx) => (
             <div
               key={p.id}
-              className={`arcade-card-sm rounded-2xl p-4 flex items-center justify-between ${
-                idx === 0 && !isTie ? 'bg-[#FFF3B0]' : 'bg-white'
-              }`}
+              className={`arcade-card-sm rounded-2xl p-4 flex items-center justify-between ${idx === 0 && !isTie ? 'bg-[#FFF3B0]' : 'bg-white'
+                }`}
             >
               <div className="flex items-center gap-3">
                 <span className="font-display font-bold text-xl text-slate-500">
