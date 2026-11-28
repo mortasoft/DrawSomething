@@ -102,90 +102,90 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             return (
               <div
                 key={p.id}
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] ${
                   hasGuessed
                     ? 'bg-emerald-100'
-                : p.id === state.meId
-                  ? 'bg-amber-50'
-                  : 'bg-slate-50'
+                    : p.id === state.meId
+                      ? 'bg-amber-50'
+                      : 'bg-slate-50'
                 } ${!p.connected ? 'opacity-60' : ''}`}
               >
-          <div
-            className="w-7 h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold text-xs"
-            style={{ backgroundColor: p.avatarColor }}
-          >
-            {p.nickname[0]?.toUpperCase()}
-          </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1 text-xs font-extrabold">
-              <span className="max-w-[85px] truncate">{p.nickname}</span>
-              {isDrawer && (
-                <Palette className="w-3.5 h-3.5 text-[#FF4D6D]" aria-label="Dibujante" />
-              )}
+                <div
+                  className="w-7 h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold text-xs"
+                  style={{ backgroundColor: p.avatarColor }}
+                >
+                  {p.nickname[0]?.toUpperCase()}
+                </div>
+                <div className="leading-tight">
+                  <div className="flex items-center gap-1 text-xs font-extrabold">
+                    <span className="max-w-[85px] truncate">{p.nickname}</span>
+                    {isDrawer && (
+                      <Palette className="w-3.5 h-3.5 text-[#FF4D6D]" aria-label="Dibujante" />
+                    )}
                     {hasGuessed && (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-label="Adivinó" />
-              )}
-              {!hasGuessed && hasGaveUp && (
-                <Flag className="w-3.5 h-3.5 text-amber-600" aria-label="Se rindió" />
-              )}
-              {isActiveGuesser && (
-                <Puzzle className="w-3.5 h-3.5 text-[#3A86FF]" aria-label="Adivinando" />
-              )}
-            </div>
-            <div className="font-display font-bold text-xs text-indigo-950">
-              {p.score} pts
-            </div>
-          </div>
-        </div>
-        );
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-label="Adivinó" />
+                    )}
+                    {!hasGuessed && hasGaveUp && (
+                      <Flag className="w-3.5 h-3.5 text-amber-600" aria-label="Se rindió" />
+                    )}
+                    {isActiveGuesser && (
+                      <Puzzle className="w-3.5 h-3.5 text-[#3A86FF]" aria-label="Adivinando" />
+                    )}
+                  </div>
+                  <div className="font-display font-bold text-xs text-indigo-950">
+                    {p.score} pts
+                  </div>
+                </div>
+              </div>
+            );
           })}
-      </div>
+        </div>
 
-      {/* Timer + Controls */}
-      <div className="flex items-center gap-2">
-        {state.phaseEndsAt && (
-          <div
-            className={`min-w-[54px] text-center px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-sm sm:text-base ${isUrgent
-                ? 'bg-[#FF4D6D] text-white animate-pulse'
-                : 'bg-white text-[#1E1B4B]'
+        {/* Timer + Controls */}
+        <div className="flex items-center gap-2">
+          {state.phaseEndsAt && (
+            <div
+              className={`min-w-[54px] text-center px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-sm sm:text-base ${
+                isUrgent
+                  ? 'bg-[#FF4D6D] text-white animate-pulse'
+                  : 'bg-white text-[#1E1B4B]'
               }`}
+            >
+              {remainingSec}s
+            </div>
+          )}
+          <AudioControls
+            compact
+            musicEnabled={musicEnabled}
+            musicVolume={musicVolume}
+            sfxMuted={sfxMuted}
+            onToggleMusic={onToggleMusic}
+            onChangeMusicVolume={onChangeMusicVolume}
+            onToggleSfx={onToggleSfx}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playBack();
+              onLeave();
+            }}
+            aria-label="Salir de la partida"
+            className="arcade-btn p-2 rounded-xl bg-rose-100 cursor-pointer"
           >
-            {remainingSec}s
-          </div>
-        )}
-        <AudioControls
-          compact
-          musicEnabled={musicEnabled}
-          musicVolume={musicVolume}
-          sfxMuted={sfxMuted}
-          onToggleMusic={onToggleMusic}
-          onChangeMusicVolume={onChangeMusicVolume}
-          onToggleSfx={onToggleSfx}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.playBack();
-            onLeave();
-          }}
-          aria-label="Salir de la partida"
-          className="arcade-btn p-2 rounded-xl bg-rose-100 cursor-pointer"
-        >
-          <LogOut className="w-4 h-4 text-rose-700" />
-        </button>
+            <LogOut className="w-4 h-4 text-rose-700" />
+          </button>
+        </div>
       </div>
-    </div>
 
-      {/* Countdown Progress Bar */ }
-  {
-    state.phaseEndsAt && (
-      <div className="w-full h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
-        <div
-          className={`h-full transition-all duration-150 ${barColor}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    )
-  }
-    </header >
+      {/* Countdown Progress Bar */}
+      {state.phaseEndsAt && (
+        <div className="w-full h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
+          <div
+            className={`h-full transition-all duration-150 ${barColor}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
+    </header>
   );
 };
