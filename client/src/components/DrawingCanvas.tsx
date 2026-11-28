@@ -433,7 +433,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   };
 
   return (
-    <div className="relative w-full aspect-[3/2] bg-white rounded-3xl border-[3px] border-[#1E1B4B] shadow-[0_6px_0_#1E1B4B] overflow-hidden select-none touch-none">
+    <div className="relative w-full h-full sm:h-auto sm:aspect-[3/2] bg-white rounded-2xl sm:rounded-3xl border-[3px] border-[#1E1B4B] shadow-[0_6px_0_#1E1B4B] overflow-hidden select-none touch-none">
       <canvas
         ref={visibleCanvasRef}
         width={CANVAS_WIDTH}

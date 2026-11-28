@@ -458,7 +458,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
 
   return (
-    <div className="min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 max-w-6xl mx-auto">
+    <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 max-w-6xl mx-auto">
       {isDisconnected && (
         <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
           <WifiOff className="w-4 h-4 shrink-0" />
@@ -483,11 +483,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           />
         </div>
       ) : (
-        <div className="flex-1 flex flex-col justify-between gap-2 sm:gap-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
           {/* Role Info Banner */}
           <div
             className={`${isDrawer || toast ? 'flex' : 'hidden sm:flex'
-              } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1`}
+              } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1 shrink-0`}
           >
             {isDrawer ? (
               <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
@@ -515,30 +515,28 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             )}
           </div>
 
-          {/* Canvas centered in available vertical space */}
-          <div className="flex-1 flex items-center justify-center w-full max-w-[880px] mx-auto">
-            <div className="w-full">
-              <DrawingCanvas
-                roundKey={roundKey}
-                isDrawer={isDrawer}
-                tool={tool}
-                color={color}
-                size={size}
-                stylusOnly={stylusOnly}
-                onStylusDetected={handleStylusDetected}
-                operations={roomState.operations}
-                onStrokeCommit={(op: StrokeOperation) => {
-                  void commitDrawOp('draw:stroke_commit', op);
-                }}
-                onFill={(op: FillOperation) => {
-                  void commitDrawOp('draw:fill', op);
-                }}
-              />
-            </div>
+          {/* Canvas expands to fill all remaining vertical space on mobile */}
+          <div className="flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] mx-auto flex">
+            <DrawingCanvas
+              roundKey={roundKey}
+              isDrawer={isDrawer}
+              tool={tool}
+              color={color}
+              size={size}
+              stylusOnly={stylusOnly}
+              onStylusDetected={handleStylusDetected}
+              operations={roomState.operations}
+              onStrokeCommit={(op: StrokeOperation) => {
+                void commitDrawOp('draw:stroke_commit', op);
+              }}
+              onFill={(op: FillOperation) => {
+                void commitDrawOp('draw:fill', op);
+              }}
+            />
           </div>
 
           {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
-          <div className="w-full max-w-[880px] mx-auto">
+          <div className="w-full max-w-[880px] mx-auto shrink-0">
             {isDrawer ? (
               <ToolPalette
                 tool={tool}
