@@ -211,27 +211,28 @@ class BackgroundMusicEngine {
     this.waitingGesture = true;
 
     const resumeOnGesture = () => {
-      this.removeGestureHook();
       this.unlock();
     };
     this.gestureHandler = resumeOnGesture;
 
-    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
-      window.addEventListener(ev, resumeOnGesture, { capture: true });
+      // Only use events guaranteed to count as user activation across Chrome/Safari/iOS/Android.
+      // Keep listeners attached until AudioContext actually reaches 'running'.
+      for (const ev of ['click', 'touchend', 'keydown'] as const) {
+        window.addEventListener(ev, resumeOnGesture, { capture: true });
+      }
+      this.emitChange();
     }
-    this.emitChange();
-  }
 
   private removeGestureHook(): void {
     if (this.gestureHandler && typeof window !== 'undefined') {
-      for (const ev of ['pointerdown', 'touchend', 'click', 'keydown'] as const) {
-        window.removeEventListener(ev, this.gestureHandler, { capture: true });
+        for (const ev of ['click', 'touchend', 'keydown'] as const) {
+          window.removeEventListener(ev, this.gestureHandler, { capture: true });
+        }
+        this.gestureHandler = null;
       }
-      this.gestureHandler = null;
+      this.gestureHooked = false;
+      this.waitingGesture = false;
     }
-    this.gestureHooked = false;
-    this.waitingGesture = false;
-  }
 
   private handleVisibilityChange = (): void => {
     this.hidden = document.hidden;
@@ -252,19 +253,23 @@ class BackgroundMusicEngine {
       void ctx
         .resume()
         .then(() => {
-          this.waitingGesture = false;
-          if (this.enabled && this.currentTrack && !this.hidden) {
-            this.startPlayback(true);
-          }
-          this.emitChange();
-        })
+            if (ctx.state === 'running') {
+              this.removeGestureHook();
+              if (this.enabled && this.currentTrack && !this.hidden) {
+                this.beginScheduler(true);
+              }
+              this.emitChange();
+            } else {
+              this.hookUserGesture();
+            }
+          })
         .catch(() => {
           this.hookUserGesture();
         });
     } else {
-      this.waitingGesture = false;
+      this.removeGestureHook();
       if (!this.hidden) {
-        this.startPlayback(true);
+        this.beginScheduler(true);
       }
       this.emitChange();
     }
@@ -371,26 +376,11 @@ class BackgroundMusicEngine {
     if (!ctx || !this.masterGain) return;
 
     if (ctx.state === 'suspended') {
-      void ctx
-        .resume()
-        .then(() => {
-          if (ctx.state === 'running' && this.enabled && this.currentTrack) {
-            this.waitingGesture = false;
-            this.beginScheduler(fadeIn);
-            this.emitChange();
-          }
-        })
-        .catch(() => {
-          this.hookUserGesture();
-        });
-
-      // Browsers keep ctx suspended synchronously outside a gesture handler
-      if (ctx.state === 'suspended') {
-        this.hookUserGesture();
-        return;
-      }
+      this.hookUserGesture();
+      return;
     }
 
+    this.removeGestureHook();
     this.beginScheduler(fadeIn);
   }
 
