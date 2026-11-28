@@ -285,6 +285,14 @@ class SoundEffects {
     this.tone(420, 0.06, 'triangle', 0.1, 0, 290);
   }
 
+  public playShuffle(): void {
+    // Crisp cascade of wooden tile clacks like shaking Scrabble letters
+    const freqs = [390, 520, 440, 610, 490, 680];
+    freqs.forEach((f, i) => {
+      this.tone(f, 0.038, 'triangle', 0.085, i * 0.028, f * 1.18);
+    });
+  }
+
   public playWrongGuess(): void {
     this.tone(210, 0.14, 'sawtooth', 0.1, 0, 145);
     this.tone(160, 0.18, 'sawtooth', 0.1, 0.11, 110);
