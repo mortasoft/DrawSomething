@@ -17,6 +17,7 @@ import {
   renderOperations,
 } from '@drawsomething/shared';
 import { socket } from '../socket';
+import { soundFX } from '../utils/sound';
 
 interface DrawingCanvasProps {
   roundKey: string;
@@ -117,6 +118,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
   // Reset live strokes and offscreen buffer on round change
   useEffect(() => {
+    soundFX.stopDrawStroke();
     localLiveOpRef.current = null;
     remoteLiveOpRef.current = null;
     pendingPointsRef.current = [];
@@ -132,6 +134,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     }
     renderedOpsRef.current = [];
     compositeVisible();
+
+    return () => {
+      soundFX.stopDrawStroke();
+    };
   }, [roundKey]);
 
   // Sync authoritative operations from RoomStateView
@@ -239,6 +245,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   };
 
   const cancelLocalStroke = () => {
+    soundFX.stopDrawStroke();
     if (flushTimerRef.current) {
       clearInterval(flushTimerRef.current);
       flushTimerRef.current = null;
@@ -297,6 +304,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         renderedOpsRef.current.push(op);
         compositeVisible();
       }
+      soundFX.playFill();
       onFill(op);
       return;
     }
@@ -305,6 +313,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     activePointerTypeRef.current = e.pointerType;
     strokeStartedAtRef.current = Date.now();
     e.currentTarget.setPointerCapture(e.pointerId);
+    soundFX.startDrawStroke(tool);
+    soundFX.updateDrawStroke(6);
 
     const op: StrokeOperation = {
       id: createId('stroke'),
@@ -354,23 +364,28 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     const pts = localLiveOpRef.current.points;
     let added = false;
+    let totalDist = 0;
     for (const ev of events) {
       const pt = toLogicalPoint(ev);
       const last = pts[pts.length - 1];
-      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 1.5) {
+      const dist = last ? Math.hypot(pt.x - last.x, pt.y - last.y) : 0;
+      if (last && dist < 1.5) {
         continue;
       }
+      totalDist += dist;
       pts.push(pt);
       pendingPointsRef.current.push(pt);
       added = true;
     }
 
     if (added) {
+      soundFX.updateDrawStroke(totalDist);
       scheduleComposite();
     }
   };
 
   const finishStroke = () => {
+    soundFX.stopDrawStroke();
     if (!localLiveOpRef.current) return;
     if (flushTimerRef.current) {
       clearInterval(flushTimerRef.current);

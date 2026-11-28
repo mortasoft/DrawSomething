@@ -1,7 +1,20 @@
+import { StrokeToolType } from '@drawsomething/shared';
+
 const MUTE_KEY = 'drawsomething_muted';
+
+interface ActiveStrokeSound {
+  source: AudioBufferSourceNode;
+  bandpass: BiquadFilterNode;
+  gain: GainNode;
+  baseFreq: number;
+  maxVolume: number;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+}
 
 class SoundEffects {
   private ctx: AudioContext | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+  private activeStroke: ActiveStrokeSound | null = null;
   private muted: boolean;
   private lastPlayedAt = 0;
 
@@ -16,6 +29,136 @@ class SoundEffects {
   public setMuted(value: boolean): void {
     this.muted = value;
     localStorage.setItem(MUTE_KEY, value ? '1' : '0');
+    if (value) {
+      this.stopDrawStroke();
+    }
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const length = ctx.sampleRate * 2;
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    // Slightly textured noise to mimic paper grain under graphite
+    let prev = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      const grain = 0.72 * white + 0.28 * prev;
+      prev = grain;
+      // Subtle micro-envelope ripple for paper tooth
+      const tooth = 0.8 + 0.2 * Math.sin(i * 0.015);
+      data[i] = grain * tooth;
+    }
+    this.noiseBuffer = buffer;
+    return buffer;
+  }
+
+  public startDrawStroke(tool: StrokeToolType): void {
+    this.stopDrawStroke();
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const profile =
+      tool === 'eraser'
+        ? { freq: 950, q: 1.2, vol: 0.08 }
+        : tool === 'marker'
+          ? { freq: 1400, q: 1.1, vol: 0.075 }
+          : tool === 'spray'
+            ? { freq: 4200, q: 0.75, vol: 0.065 }
+            : { freq: 2500, q: 1.45, vol: 0.095 };
+
+    const source = ctx.createBufferSource();
+    source.buffer = this.getNoiseBuffer(ctx);
+    source.loop = true;
+
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.setValueAtTime(650, ctx.currentTime);
+
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(profile.freq, ctx.currentTime);
+    bandpass.Q.setValueAtTime(profile.q, ctx.currentTime);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+    source.connect(highpass);
+    highpass.connect(bandpass);
+    bandpass.connect(gain);
+    gain.connect(ctx.destination);
+
+    source.start(ctx.currentTime, Math.random() * 1.5);
+
+    this.activeStroke = {
+      source,
+      bandpass,
+      gain,
+      baseFreq: profile.freq,
+      maxVolume: profile.vol,
+      idleTimer: null,
+    };
+  }
+
+  /**
+   * Modulates pencil-on-paper friction sound based on pointer movement distance.
+   * @param distance Logical canvas pixels moved since the previous point.
+   */
+  public updateDrawStroke(distance: number): void {
+    const active = this.activeStroke;
+    const ctx = this.ctx;
+    if (!active || !ctx || this.muted) return;
+
+    const speed = Math.max(0, Math.min(1, distance / 28));
+    const targetGain = 0.012 + speed * active.maxVolume;
+    const targetFreq = active.baseFreq * (0.88 + speed * 0.48);
+    const now = ctx.currentTime;
+
+    active.gain.gain.setTargetAtTime(targetGain, now, 0.02);
+    active.bandpass.frequency.setTargetAtTime(targetFreq, now, 0.025);
+
+    if (active.idleTimer) clearTimeout(active.idleTimer);
+    active.idleTimer = setTimeout(() => {
+      if (this.activeStroke === active && this.ctx) {
+        active.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+      }
+    }, 65);
+  }
+
+  public stopDrawStroke(): void {
+    const active = this.activeStroke;
+    if (!active) return;
+    this.activeStroke = null;
+
+    if (active.idleTimer) {
+      clearTimeout(active.idleTimer);
+      active.idleTimer = null;
+    }
+
+    const ctx = this.ctx;
+    if (ctx) {
+      const now = ctx.currentTime;
+      try {
+        active.gain.gain.cancelScheduledValues(now);
+        active.gain.gain.setTargetAtTime(0.0001, now, 0.015);
+        active.source.stop(now + 0.07);
+      } catch {
+        // Ignore already-stopped source
+      }
+    } else {
+      try {
+        active.source.stop();
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  public playFill(): void {
+    this.tone(320, 0.08, 'sine', 0.1, 0, 560);
+    this.tone(540, 0.07, 'triangle', 0.06, 0.03, 720);
   }
 
   private getContext(): AudioContext | null {
