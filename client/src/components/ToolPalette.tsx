@@ -24,6 +24,12 @@ interface ToolPaletteProps {
   canRedo: boolean;
   stylusOnly: boolean;
   stylusDetected: boolean;
+  disableEraser?: boolean;
+  disableFill?: boolean;
+  disableUndo?: boolean;
+  disableRedo?: boolean;
+  disableClear?: boolean;
+  lockedColor?: string | null;
   onSelectTool: (tool: ToolType) => void;
   onSelectColor: (color: string) => void;
   onSelectSize: (size: number) => void;
@@ -57,6 +63,12 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
   canRedo,
   stylusOnly,
   stylusDetected,
+  disableEraser = false,
+  disableFill = false,
+  disableUndo = false,
+  disableRedo = false,
+  disableClear = false,
+  lockedColor = null,
   onSelectTool,
   onSelectColor,
   onSelectSize,
@@ -65,21 +77,24 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
   onRedo,
   onClear,
 }) => {
+  const effectiveCanUndo = canUndo && !disableUndo;
+  const effectiveCanRedo = canRedo && !disableRedo;
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) {
         e.preventDefault();
-        if (canUndo) onUndo();
+        if (effectiveCanUndo) onUndo();
       } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
         e.preventDefault();
-        if (canRedo) onRedo();
+        if (effectiveCanRedo) onRedo();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [canUndo, canRedo, onUndo, onRedo]);
+  }, [effectiveCanUndo, effectiveCanRedo, onUndo, onRedo]);
 
   return (
     <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 space-y-2.5 sm:space-y-3">
@@ -89,19 +104,26 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
           {TOOLS.map((t) => {
             const Icon = t.icon;
             const active = tool === t.id;
+            const isDisabled =
+              (t.id === 'eraser' && disableEraser) ||
+              (t.id === 'fill' && disableFill);
             return (
               <button
                 key={t.id}
                 type="button"
+                disabled={isDisabled}
                 onClick={() => {
+                  if (isDisabled) return;
                   soundFX.playOptionSelect();
                   onSelectTool(t.id);
                 }}
-                title={t.label}
-                className={`arcade-btn px-1.5 sm:px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                    : 'bg-slate-50 text-slate-700'
+                title={isDisabled ? `${t.label} (desactivado en este modo)` : t.label}
+                className={`arcade-btn px-1.5 sm:px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 ${
+                  isDisabled
+                    ? 'bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed'
+                    : active
+                      ? 'bg-[#FFBE0B] text-[#1E1B4B] cursor-pointer'
+                      : 'bg-slate-50 text-slate-700 cursor-pointer'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -135,7 +157,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              disabled={!canUndo}
+              disabled={!effectiveCanUndo}
               onClick={() => {
                 soundFX.playUndo();
                 onUndo();
@@ -148,7 +170,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             </button>
             <button
               type="button"
-              disabled={!canRedo}
+              disabled={!effectiveCanRedo}
               onClick={() => {
                 soundFX.playRedo();
                 onRedo();
@@ -161,7 +183,9 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             </button>
             <button
               type="button"
+              disabled={disableClear}
               onClick={() => {
+                if (disableClear) return;
                 soundFX.playClear();
                 onClear();
               }}
@@ -177,7 +201,18 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
 
       {/* Row 2: Colors (2 full rows of 8 on mobile so nothing is cut off) & Stroke Size */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t-2 border-slate-100">
-        {/* Preset Colors */}
+        {/* Preset Colors (or locked color badge in Collaborative Simultaneous) */}
+        {lockedColor ? (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B]">
+            <span
+              className="w-6 h-6 rounded-full border-2 border-[#1E1B4B] shrink-0"
+              style={{ backgroundColor: lockedColor }}
+            />
+            <span className="text-xs font-extrabold text-indigo-950">
+              Tu color asignado en modo Colaborativo
+            </span>
+          </div>
+        ) : (
         <div className="grid grid-cols-8 sm:flex sm:flex-wrap items-center justify-items-center gap-2 sm:gap-1.5 py-0.5">
           {PRESET_PALETTE.map((c) => {
             const active = color.toUpperCase() === c.toUpperCase() && tool !== 'eraser';
@@ -215,6 +250,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             />
           </label>
         </div>
+        )}
 
         {/* Size Controls (+ mobile custom color picker) */}
         <div className="flex items-center justify-between sm:justify-end gap-2">

@@ -36,6 +36,12 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   if (!result) return null;
 
   const drawer = state.players.find((p) => p.id === result.drawerId);
+  const coDrawer = result.coDrawerId
+    ? state.players.find((p) => p.id === result.coDrawerId)
+    : null;
+  const drawerLabel = coDrawer
+    ? `${drawer?.nickname ?? 'Jugador'} & ${coDrawer.nickname}`
+    : drawer?.nickname ?? 'Jugador';
   const isFinalRound = state.currentRound >= state.settings.totalRounds;
   const isSpectator = state.meRole === 'spectator';
   const getName = (id: string) =>
@@ -138,7 +144,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                 ))}
               </div>
               <div className="border-t-2 border-indigo-200 pt-2 mt-2 flex justify-between text-base">
-                <span>{drawer?.nickname} (Dibujó)</span>
+                <span>{drawerLabel} (Dibujó)</span>
                 <span className="font-display font-bold text-[#FF4D6D]">
                   +{result.drawerPoints} pts
                 </span>

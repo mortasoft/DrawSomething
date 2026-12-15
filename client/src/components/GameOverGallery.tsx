@@ -314,14 +314,20 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           Galería de Dibujos de la Partida
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {state.history.map((rec) => (
-            <GalleryCard
-              key={rec.roundNumber}
-              record={rec}
-              drawerName={getPlayerName(rec.drawerId)}
-              onWatchTimelapse={() => setTimelapseRecord(rec)}
-            />
-          ))}
+          {state.history.map((rec) => {
+            const dName = getPlayerName(rec.drawerId);
+            const fullDrawerName = rec.coDrawerId
+              ? `${dName} & ${getPlayerName(rec.coDrawerId)}`
+              : dName;
+            return (
+              <GalleryCard
+                key={rec.roundNumber}
+                record={rec}
+                drawerName={fullDrawerName}
+                onWatchTimelapse={() => setTimelapseRecord(rec)}
+              />
+            );
+          })}
         </div>
       </div>
 

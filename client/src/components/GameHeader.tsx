@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Eye, Flag, LogOut, Monitor, Palette, Puzzle } from 'lucide-react';
-import { RoomStateView, WORD_PICK_DURATION_SEC } from '@drawsomething/shared';
+import {
+  RoomStateView,
+  TELEPHONE_TEXT_DURATION_SEC,
+  WORD_PICK_DURATION_SEC,
+} from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
 import { musicEngine } from '../utils/music';
 import { AudioControls } from './AudioControls';
@@ -62,13 +66,21 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   const totalSec =
     state.phase === 'choosing_word'
       ? WORD_PICK_DURATION_SEC
-      : state.settings.turnDurationSec;
+      : state.phase === 'telephone_prompt' || state.phase === 'telephone_guess'
+        ? TELEPHONE_TEXT_DURATION_SEC
+        : state.settings.turnDurationSec;
   const remainingSec = Math.ceil(remainingMs / 1000);
   const pct = Math.min(100, Math.max(0, (remainingMs / (totalSec * 1000)) * 100));
 
   const barColor =
     pct > 50 ? 'bg-[#06D6A0]' : pct > 20 ? 'bg-[#FFBE0B]' : 'bg-[#FF4D6D]';
-  const isUrgent = state.phase === 'drawing' && remainingSec > 0 && remainingSec <= 10;
+  const isUrgent =
+    (state.phase === 'drawing' ||
+      state.phase === 'telephone_prompt' ||
+      state.phase === 'telephone_draw' ||
+      state.phase === 'telephone_guess') &&
+    remainingSec > 0 &&
+    remainingSec <= 10;
 
   useEffect(() => {
     musicEngine.setUrgent(isUrgent);
@@ -84,7 +96,9 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             Dibuja<span className="text-[#FF4D6D]">Ya!</span>
           </span>
           <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm">
-            {state.currentRound}/{state.settings.totalRounds}
+            {state.settings.gameMode === 'telephone' && state.telephoneTask
+              ? `Paso ${state.telephoneTask.stepIndex + 1}/${state.telephoneTask.totalSteps}`
+              : `${state.currentRound}/${state.settings.totalRounds}`}
           </span>
           {state.phase === 'drawing' && state.wordCategory && (
             <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
@@ -158,10 +172,14 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
         {/* Players Score Pills */}
         <div className="w-full lg:w-auto grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 sm:flex-wrap sm:justify-center order-3 lg:order-2">
           {state.players.map((p) => {
-            const isDrawer = p.id === state.drawerId;
+            const isTelephone = state.settings.gameMode === 'telephone';
+            const isDrawer =
+              !isTelephone &&
+              (state.drawerIds.includes(p.id) || p.id === state.drawerId);
             const hasGuessed = state.guessedPlayerIds.includes(p.id);
             const hasGaveUp = state.gaveUpPlayerIds.includes(p.id);
             const isActiveGuesser =
+              !isTelephone &&
               !isDrawer &&
               (state.phase === 'drawing' || state.phase === 'choosing_word') &&
               !hasGuessed &&

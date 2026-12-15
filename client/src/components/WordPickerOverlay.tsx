@@ -15,10 +15,14 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
   onReroll,
 }) => {
   const isSpectator = state.meRole === 'spectator';
-  const isDrawer = state.meRole === 'player' && state.meId === state.drawerId;
+  const isPrimaryDrawer = state.meRole === 'player' && state.meId === state.drawerId;
+  const isCoDrawer =
+    state.meRole === 'player' &&
+    !isPrimaryDrawer &&
+    state.drawerIds.includes(state.meId);
   const drawer = state.players.find((p) => p.id === state.drawerId);
 
-  if (!isDrawer) {
+  if (!isPrimaryDrawer) {
     return (
       <div className="arcade-card rounded-3xl p-8 sm:p-12 max-w-lg w-full mx-auto text-center space-y-5 animate-pop-in">
         <div className="w-20 h-20 mx-auto rounded-3xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center animate-float-slow">
@@ -26,7 +30,11 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
         </div>
         <div className="space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold">
-            {isSpectator ? 'Esperando el siguiente dibujo...' : '¡Prepárate para adivinar!'}
+            {isCoDrawer
+              ? '¡Te toca dibujar en equipo!'
+              : isSpectator
+                ? 'Esperando el siguiente dibujo...'
+                : '¡Prepárate para adivinar!'}
           </h2>
           <p className="font-bold text-slate-600 text-base">
             <span className="text-[#FF4D6D] font-extrabold">
@@ -36,9 +44,11 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-indigo-950">
-          {isSpectator
-            ? 'Modo Espectador · Disfruta el dibujo en vivo'
-            : 'Usa el mouse o tu teclado físico cuando aparezcan las fichas'}
+          {isCoDrawer
+            ? 'Modo Colaborativo · Dibujarás junto a tu pareja en el mismo lienzo'
+            : isSpectator
+              ? 'Modo Espectador · Disfruta el dibujo en vivo'
+              : 'Usa el mouse o tu teclado físico cuando aparezcan las fichas'}
         </div>
       </div>
     );

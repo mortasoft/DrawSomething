@@ -4,9 +4,23 @@ export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
 export const REMATCH_DELAY_SEC = 10;
+export const COLLABORATIVE_RELAY_TURN_SEC = 5;
+export const TELEPHONE_TEXT_DURATION_SEC = 35;
 export const MIN_PLAYERS = 2;
+export const MIN_PLAYERS_COLLABORATIVE = 3;
 export const MAX_PLAYERS = 4;
 export const MAX_SPECTATORS = 12;
+
+export type GameMode =
+  | 'classic'
+  | 'collaborative'
+  | 'telephone'
+  | 'one_line'
+  | 'limited_ink';
+
+export type CollaborativeStyle = 'simultaneous' | 'relay';
+export type OneLineMaxStrokes = 1 | 3;
+export type LimitedInkBudget = 1200 | 2000 | 3200;
 
 export const AVATAR_ICONS = [
   '🎨',
@@ -82,6 +96,7 @@ export interface StrokeOperation {
   size: number;
   points: Point[];
   seed: number;
+  authorId?: string;
 }
 
 export interface FillOperation {
@@ -90,11 +105,13 @@ export interface FillOperation {
   x: number;
   y: number;
   color: string;
+  authorId?: string;
 }
 
 export interface ClearOperation {
   id: string;
   type: 'clear';
+  authorId?: string;
 }
 
 export type DrawOperation = StrokeOperation | FillOperation | ClearOperation;
@@ -138,6 +155,10 @@ export interface RoomSettings {
   turnDurationSec: 60 | 90 | 120;
   language: Language;
   selectedCategories: string[];
+  gameMode: GameMode;
+  collaborativeStyle: CollaborativeStyle;
+  oneLineMaxStrokes: OneLineMaxStrokes;
+  limitedInkBudget: LimitedInkBudget;
 }
 
 export interface PlayerInfo {
@@ -165,7 +186,44 @@ export type RoomPhase =
   | 'choosing_word'
   | 'drawing'
   | 'round_end'
+  | 'telephone_prompt'
+  | 'telephone_draw'
+  | 'telephone_guess'
   | 'game_over';
+
+export type TelephoneStepKind = 'prompt' | 'draw' | 'guess';
+
+export interface TelephoneStep {
+  stepIndex: number;
+  kind: TelephoneStepKind;
+  authorId: string;
+  text?: string;
+  operations?: DrawOperation[];
+}
+
+export interface TelephoneChain {
+  chainId: string;
+  ownerId: string;
+  steps: TelephoneStep[];
+}
+
+export interface TelephoneTaskView {
+  stepIndex: number;
+  totalSteps: number;
+  kind: TelephoneStepKind;
+  chainId: string;
+  submitted: boolean;
+  submittedPlayerIds: string[];
+  promptToDraw?: string | null;
+  drawingToGuess?: DrawOperation[] | null;
+  previousAuthorId?: string | null;
+  myText?: string | null;
+}
+
+export interface TelephoneAlbumState {
+  chainIndex: number;
+  visibleSteps: number;
+}
 
 export interface RoundGuessEntry {
   playerId: string;
@@ -181,6 +239,7 @@ export interface RoundGuessEntry {
 export interface RoundRecord {
   roundNumber: number;
   drawerId: string;
+  coDrawerId?: string | null;
   guesserId: string | null;
   word: string;
   normalizedWord: string;
@@ -263,6 +322,17 @@ export interface RoomStateView {
   availableCategories: CategorySummary[];
   currentRound: number;
   drawerId: string | null;
+  drawerIds: string[];
+  activeDrawerIds: string[];
+  drawerAssignedColors: Record<string, string>;
+  relayTurnEndsAt: number | null;
+  strokesUsed: number;
+  strokesLimit: number | null;
+  inkUsed: number;
+  inkBudget: number | null;
+  telephoneTask: TelephoneTaskView | null;
+  telephoneChains: TelephoneChain[];
+  telephoneAlbum: TelephoneAlbumState | null;
   guesserId: string | null;
   guessedPlayerIds: string[];
   gaveUpPlayerIds: string[];

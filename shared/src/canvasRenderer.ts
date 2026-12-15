@@ -472,3 +472,53 @@ export function renderOperations(
     drawOperation(ctx, op, scratchCanvas);
   }
 }
+
+export function calculateStrokeLength(points: Point[]): number {
+  if (points.length === 0) return 0;
+  if (points.length === 1) return 6;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+  }
+  return Math.max(6, total);
+}
+
+export function calculateOperationInkCost(op: DrawOperation): number {
+  if (op.type === 'clear') return 0;
+  if (op.type === 'fill') return 450;
+  if (op.tool === 'eraser') return 0;
+  return Math.round(calculateStrokeLength(op.points));
+}
+
+export function clipStrokeToInkBudget(
+  points: Point[],
+  remainingInk: number
+): Point[] {
+  if (points.length === 0 || remainingInk <= 0) return [];
+  if (points.length === 1) {
+    return remainingInk >= 1 ? [points[0]] : [];
+  }
+  const result: Point[] = [points[0]];
+  let used = 0;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const cur = points[i];
+    const seg = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    if (used + seg <= remainingInk) {
+      result.push(cur);
+      used += seg;
+    } else {
+      const remain = remainingInk - used;
+      if (remain > 0.5 && seg > 0) {
+        const t = remain / seg;
+        result.push({
+          x: Math.round((prev.x + (cur.x - prev.x) * t) * 10) / 10,
+          y: Math.round((prev.y + (cur.y - prev.y) * t) * 10) / 10,
+          ...(cur.p !== undefined ? { p: cur.p } : {}),
+        });
+      }
+      break;
+    }
+  }
+  return result;
+}

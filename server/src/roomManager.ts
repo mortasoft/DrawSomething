@@ -3,14 +3,20 @@ import {
   AVATAR_COLORS,
   AVATAR_ICONS,
   AvatarIcon,
+  COLLABORATIVE_RELAY_TURN_SEC,
   CategorySummary,
   ChatMessage,
   ClearOperation,
+  CollaborativeStyle,
   DrawOperation,
   FillOperation,
+  GameMode,
+  LimitedInkBudget,
   MAX_PLAYERS,
   MAX_SPECTATORS,
   MIN_PLAYERS,
+  MIN_PLAYERS_COLLABORATIVE,
+  OneLineMaxStrokes,
   PlayerAvatar,
   PlayerInfo,
   QUICK_MESSAGES,
@@ -29,9 +35,17 @@ import {
   ScrabbleTile,
   SpectatorInfo,
   StrokeOperation,
+  TELEPHONE_TEXT_DURATION_SEC,
+  TelephoneAlbumState,
+  TelephoneChain,
+  TelephoneStep,
+  TelephoneStepKind,
+  TelephoneTaskView,
   WORD_BANK,
   WORD_PICK_DURATION_SEC,
   WordEntry,
+  calculateStrokeLength,
+  clipStrokeToInkBudget,
   generateScrabbleTiles,
   getCategorySummariesFromBank,
   normalizeWord,
@@ -72,6 +86,18 @@ interface InternalRoom {
   spectators: InternalSpectator[];
   currentRound: number;
   drawerId: string | null;
+  drawerIds: string[];
+  activeRelayIndex: 0 | 1;
+  relayTurnEndsAt: number | null;
+  relayTimer: ReturnType<typeof setInterval> | null;
+  drawerAssignedColors: Record<string, string>;
+  inkUsed: number;
+  telephoneStepIndex: number;
+  telephoneTotalSteps: number;
+  telephoneChains: TelephoneChain[];
+  telephoneSubmissions: Map<string, { text?: string; operations?: DrawOperation[] }>;
+  telephoneDrafts: Map<string, DrawOperation[]>;
+  telephoneAlbum: TelephoneAlbumState | null;
   phaseEndsAt: number | null;
   roundStartedAt: number | null;
   wordChoices: WordEntry[] | null;
@@ -98,10 +124,14 @@ export interface RoomManagerOptions {
   wordPickDurationMs?: number;
   roundAutoAdvanceMs?: number;
   rematchDelayMs?: number;
+  collaborativeRelayTurnMs?: number;
+  telephoneTextDurationMs?: number;
   roomCleanupGraceMs?: number;
   wordStore?: WordStore;
   onRoomUpdated?: (roomCode: string) => void;
 }
+
+const COLLAB_COLORS = ['#3A86FF', '#FF4D6D', '#06D6A0', '#8338EC', '#FF9F1C'] as const;
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CHAT_COOLDOWN_MS = 500;
@@ -154,6 +184,8 @@ export class RoomManager {
   private readonly wordPickDurationMs: number;
   private readonly roundAutoAdvanceMs: number;
   private readonly rematchDelayMs: number;
+  private readonly collaborativeRelayTurnMs: number;
+  private readonly telephoneTextDurationMs: number;
   private readonly roomCleanupGraceMs: number;
   private readonly wordStore?: WordStore;
   private readonly onRoomUpdated?: (roomCode: string) => void;
@@ -165,6 +197,10 @@ export class RoomManager {
       options.roundAutoAdvanceMs ?? ROUND_RESULT_AUTO_ADVANCE_SEC * 1000;
     this.rematchDelayMs =
       options.rematchDelayMs ?? REMATCH_DELAY_SEC * 1000;
+    this.collaborativeRelayTurnMs =
+      options.collaborativeRelayTurnMs ?? COLLABORATIVE_RELAY_TURN_SEC * 1000;
+    this.telephoneTextDurationMs =
+      options.telephoneTextDurationMs ?? TELEPHONE_TEXT_DURATION_SEC * 1000;
     this.roomCleanupGraceMs = options.roomCleanupGraceMs ?? 10 * 60 * 1000;
     this.wordStore = options.wordStore;
     this.onRoomUpdated = options.onRoomUpdated;
@@ -175,6 +211,11 @@ export class RoomManager {
       clearTimeout(room.phaseTimer);
       room.phaseTimer = null;
     }
+    if (room.relayTimer) {
+      clearInterval(room.relayTimer);
+      room.relayTimer = null;
+    }
+    room.relayTurnEndsAt = null;
   }
 
   private clearCleanupTimer(room: InternalRoom): void {
@@ -278,11 +319,27 @@ export class RoomManager {
         turnDurationSec: 90,
         language: 'es',
         selectedCategories: [],
+        gameMode: 'classic',
+        collaborativeStyle: 'simultaneous',
+        oneLineMaxStrokes: 1,
+        limitedInkBudget: 2000,
       },
       players: [host],
       spectators: [],
       currentRound: 0,
       drawerId: null,
+      drawerIds: [],
+      activeRelayIndex: 0,
+      relayTurnEndsAt: null,
+      relayTimer: null,
+      drawerAssignedColors: {},
+      inkUsed: 0,
+      telephoneStepIndex: 0,
+      telephoneTotalSteps: 3,
+      telephoneChains: [],
+      telephoneSubmissions: new Map(),
+      telephoneDrafts: new Map(),
+      telephoneAlbum: null,
       phaseEndsAt: null,
       roundStartedAt: null,
       wordChoices: null,
@@ -622,11 +679,23 @@ export class RoomManager {
     }
 
     if (room.phase !== 'lobby') {
-      if (room.players.length < MIN_PLAYERS) {
+      const minRequired =
+        room.settings.gameMode === 'collaborative'
+          ? MIN_PLAYERS_COLLABORATIVE
+          : MIN_PLAYERS;
+
+      if (room.players.length < minRequired) {
         this.clearPhaseTimer(room);
         room.phase = 'lobby';
         room.currentRound = 0;
         room.drawerId = null;
+        room.drawerIds = [];
+        room.drawerAssignedColors = {};
+        room.inkUsed = 0;
+        room.telephoneChains = [];
+        room.telephoneSubmissions.clear();
+        room.telephoneDrafts.clear();
+        room.telephoneAlbum = null;
         room.phaseEndsAt = null;
         room.roundStartedAt = null;
         room.wordChoices = null;
@@ -640,11 +709,20 @@ export class RoomManager {
         room.messages = [];
         room.chatCooldowns.clear();
         room.reactionCooldowns.clear();
-        room.players[0].score = 0;
-      } else if (room.drawerId === playerToken) {
+        for (const p of room.players) p.score = 0;
+      } else if (
+        room.phase === 'telephone_prompt' ||
+        room.phase === 'telephone_draw' ||
+        room.phase === 'telephone_guess'
+      ) {
+        room.telephoneSubmissions.delete(playerToken);
+        room.telephoneDrafts.delete(playerToken);
+        if (room.players.every((p) => room.telephoneSubmissions.has(p.id))) {
+          this.finalizeTelephoneStep(room);
+        }
+      } else if (room.drawerIds.includes(playerToken)) {
         if (room.phase === 'choosing_word' || room.phase === 'drawing') {
-          const nextDrawer = room.players[idx % room.players.length];
-          room.drawerId = nextDrawer.id;
+          this.assignRoundDrawers(room, idx % room.players.length);
           this.beginChoosingWord(room);
         }
       } else if (room.phase === 'drawing') {
@@ -715,6 +793,43 @@ export class RoomManager {
       room.wordDeck = createRoomWordDeck();
     }
 
+    if (
+      partial.gameMode &&
+      (['classic', 'collaborative', 'telephone', 'one_line', 'limited_ink'] as const).includes(
+        partial.gameMode as GameMode
+      )
+    ) {
+      room.settings.gameMode = partial.gameMode as GameMode;
+    }
+
+    if (
+      partial.collaborativeStyle &&
+      (['simultaneous', 'relay'] as const).includes(
+        partial.collaborativeStyle as CollaborativeStyle
+      )
+    ) {
+      room.settings.collaborativeStyle =
+        partial.collaborativeStyle as CollaborativeStyle;
+    }
+
+    if (
+      partial.oneLineMaxStrokes &&
+      ([1, 3] as const).includes(partial.oneLineMaxStrokes as OneLineMaxStrokes)
+    ) {
+      room.settings.oneLineMaxStrokes =
+        partial.oneLineMaxStrokes as OneLineMaxStrokes;
+    }
+
+    if (
+      partial.limitedInkBudget &&
+      ([1200, 2000, 3200] as const).includes(
+        partial.limitedInkBudget as LimitedInkBudget
+      )
+    ) {
+      room.settings.limitedInkBudget =
+        partial.limitedInkBudget as LimitedInkBudget;
+    }
+
     room.lastActivityAt = Date.now();
     return { ok: true };
   }
@@ -730,15 +845,29 @@ export class RoomManager {
     if (!player?.isHost) {
       return { ok: false, error: 'Solo el anfitrión puede iniciar la partida.' };
     }
-    if (room.players.length < 2) {
-      return { ok: false, error: 'Se necesitan 2 jugadores para empezar.' };
+    const minRequired =
+      room.settings.gameMode === 'collaborative'
+        ? MIN_PLAYERS_COLLABORATIVE
+        : MIN_PLAYERS;
+    if (room.players.length < minRequired) {
+      return {
+        ok: false,
+        error:
+          room.settings.gameMode === 'collaborative'
+            ? 'El modo Colaborativo requiere al menos 3 jugadores.'
+            : 'Se necesitan 2 jugadores para empezar.',
+      };
     }
     if (room.phase !== 'lobby') {
       return { ok: false, error: 'La partida ya está en curso.' };
     }
 
     this.resetMatchState(room);
-    this.beginChoosingWord(room);
+    if (room.settings.gameMode === 'telephone') {
+      this.beginTelephoneGame(room);
+    } else {
+      this.beginChoosingWord(room);
+    }
     return { ok: true };
   }
 
@@ -751,8 +880,18 @@ export class RoomManager {
     if (!this.findPlayer(room, playerToken)) {
       return { ok: false, error: 'No perteneces a esta sala.' };
     }
-    if (room.players.length < 2) {
-      return { ok: false, error: 'Se necesitan 2 jugadores para la revancha.' };
+    const minRequired =
+      room.settings.gameMode === 'collaborative'
+        ? MIN_PLAYERS_COLLABORATIVE
+        : MIN_PLAYERS;
+    if (room.players.length < minRequired) {
+      return {
+        ok: false,
+        error:
+          room.settings.gameMode === 'collaborative'
+            ? 'El modo Colaborativo requiere al menos 3 jugadores.'
+            : 'Se necesitan 2 jugadores para la revancha.',
+      };
     }
     if (room.phase !== 'game_over') {
       return { ok: false, error: 'La partida aún no ha terminado.' };
@@ -771,8 +910,45 @@ export class RoomManager {
     }
 
     this.resetMatchState(room);
-    this.beginChoosingWord(room);
+    if (room.settings.gameMode === 'telephone') {
+      this.beginTelephoneGame(room);
+    } else {
+      this.beginChoosingWord(room);
+    }
     return { ok: true };
+  }
+
+  private assignRoundDrawers(room: InternalRoom, primaryIdx: number): void {
+    const safeIdx =
+      room.players.length === 0 ? 0 : primaryIdx % room.players.length;
+    const primary = room.players[safeIdx];
+    if (!primary) {
+      room.drawerId = null;
+      room.drawerIds = [];
+      room.drawerAssignedColors = {};
+      return;
+    }
+
+    if (
+      room.settings.gameMode === 'collaborative' &&
+      room.players.length >= MIN_PLAYERS_COLLABORATIVE
+    ) {
+      const partner = room.players[(safeIdx + 1) % room.players.length];
+      const color1 = primary.avatarColor || COLLAB_COLORS[0];
+      const color2 =
+        COLLAB_COLORS.find((c) => c.toUpperCase() !== color1.toUpperCase()) ??
+        '#3A86FF';
+      room.drawerIds = [primary.id, partner.id];
+      room.drawerId = primary.id;
+      room.drawerAssignedColors = {
+        [primary.id]: color1,
+        [partner.id]: color2,
+      };
+    } else {
+      room.drawerIds = [primary.id];
+      room.drawerId = primary.id;
+      room.drawerAssignedColors = {};
+    }
   }
 
   private resetMatchState(room: InternalRoom): void {
@@ -781,7 +957,14 @@ export class RoomManager {
       p.score = 0;
     }
     room.currentRound = 1;
-    room.drawerId = room.players[0].id;
+    this.assignRoundDrawers(room, 0);
+    room.activeRelayIndex = 0;
+    room.inkUsed = 0;
+    room.telephoneStepIndex = 0;
+    room.telephoneChains = [];
+    room.telephoneSubmissions.clear();
+    room.telephoneDrafts.clear();
+    room.telephoneAlbum = null;
     room.baseTiles = [];
     room.guesserStates.clear();
     room.guessCounter = 0;
@@ -886,10 +1069,12 @@ export class RoomManager {
         room.settings.language,
         cryptoRandom
       );
+    room.inkUsed = 0;
+    room.activeRelayIndex = 0;
     room.guesserStates.clear();
     room.guessCounter = 0;
     for (const p of room.players) {
-      if (p.id === room.drawerId) continue;
+      if (room.drawerIds.includes(p.id)) continue;
       room.guesserStates.set(p.id, {
         tiles: room.baseTiles.map((t) => ({ ...t })),
         bombUsed: false,
@@ -907,6 +1092,20 @@ export class RoomManager {
     room.phaseEndsAt = Date.now() + durationMs;
     room.lastActivityAt = Date.now();
 
+    if (
+      room.settings.gameMode === 'collaborative' &&
+      room.settings.collaborativeStyle === 'relay' &&
+      room.drawerIds.length >= 2
+    ) {
+      room.relayTurnEndsAt = Date.now() + this.collaborativeRelayTurnMs;
+      room.relayTimer = setInterval(() => {
+        if (room.phase !== 'drawing') return;
+        room.activeRelayIndex = room.activeRelayIndex === 0 ? 1 : 0;
+        room.relayTurnEndsAt = Date.now() + this.collaborativeRelayTurnMs;
+        this.notify(room.roomCode);
+      }, this.collaborativeRelayTurnMs);
+    }
+
     room.phaseTimer = setTimeout(() => {
       if (room.phase === 'drawing') {
         this.finishRound(room);
@@ -917,30 +1116,136 @@ export class RoomManager {
     return { ok: true };
   }
 
+  private getActiveDrawerIds(room: InternalRoom): string[] {
+    if (room.phase !== 'drawing') return [];
+    if (
+      room.settings.gameMode === 'collaborative' &&
+      room.settings.collaborativeStyle === 'relay' &&
+      room.drawerIds.length >= 2
+    ) {
+      return [room.drawerIds[room.activeRelayIndex]];
+    }
+    return [...room.drawerIds];
+  }
+
+  public getDrawerAssignedColor(
+    roomCode: string,
+    playerToken: string
+  ): string | null {
+    const room = this.rooms.get(roomCode.toUpperCase());
+    if (!room) return null;
+    if (
+      room.settings.gameMode !== 'collaborative' ||
+      room.settings.collaborativeStyle !== 'simultaneous'
+    ) {
+      return null;
+    }
+    return room.drawerAssignedColors[playerToken] ?? null;
+  }
+
   public isActiveDrawer(roomCode: string, playerToken: string): boolean {
     const room = this.rooms.get(roomCode);
-    return Boolean(
-      room && room.phase === 'drawing' && room.drawerId === playerToken
-    );
+    if (!room) return false;
+    return this.getActiveDrawerIds(room).includes(playerToken);
   }
 
   public commitOperation(
     roomCode: string,
     playerToken: string,
     op: StrokeOperation | FillOperation | ClearOperation
-  ): { ok: true } | { ok: false; error: string } {
+  ): { ok: true; operation: DrawOperation } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.drawerId !== playerToken) {
+    if (room.phase !== 'drawing' || !this.getActiveDrawerIds(room).includes(playerToken)) {
       return { ok: false, error: 'No tienes permiso para dibujar ahora.' };
     }
 
-    if (!room.operations.some((existing) => existing.id === op.id)) {
-      room.operations.push(op);
-      room.redoStack = [];
+    if (room.operations.some((existing) => existing.id === op.id)) {
+      const existing = room.operations.find((e) => e.id === op.id)!;
+      return { ok: true, operation: existing };
     }
+
+    let nextOp: DrawOperation = { ...op, authorId: playerToken };
+
+    if (room.settings.gameMode === 'one_line') {
+      if (nextOp.type === 'clear' || nextOp.type === 'fill') {
+        return {
+          ok: false,
+          error: 'Esa herramienta no está permitida en Trazo Único.',
+        };
+      }
+      if (nextOp.tool === 'eraser') {
+        return {
+          ok: false,
+          error: 'El borrador está desactivado en Trazo Único.',
+        };
+      }
+      const usedStrokes = room.operations.filter(
+        (o) => o.type === 'stroke' && o.tool !== 'eraser'
+      ).length;
+      if (usedStrokes >= room.settings.oneLineMaxStrokes) {
+        return {
+          ok: false,
+          error: 'Ya agotaste tus trazos en Trazo Único.',
+        };
+      }
+    }
+
+    if (room.settings.gameMode === 'limited_ink') {
+      const remaining = Math.max(0, room.settings.limitedInkBudget - room.inkUsed);
+      if (nextOp.type === 'fill') {
+        if (remaining < 100) {
+          return { ok: false, error: '¡No te queda suficiente tinta para rellenar!' };
+        }
+        room.inkUsed = Math.min(
+          room.settings.limitedInkBudget,
+          room.inkUsed + Math.min(remaining, 450)
+        );
+      } else if (nextOp.type === 'stroke' && nextOp.tool !== 'eraser') {
+        if (remaining <= 0) {
+          return { ok: false, error: '¡Te quedaste sin tinta!' };
+        }
+        const len = calculateStrokeLength(nextOp.points);
+        let finalPoints = nextOp.points;
+        if (len > remaining + 20) {
+          finalPoints = clipStrokeToInkBudget(nextOp.points, remaining + 20);
+          if (finalPoints.length === 0) {
+            return { ok: false, error: '¡Te quedaste sin tinta!' };
+          }
+          nextOp = { ...nextOp, points: finalPoints };
+        }
+        const actualCost = Math.round(calculateStrokeLength(finalPoints));
+        room.inkUsed = Math.min(
+          room.settings.limitedInkBudget,
+          room.inkUsed + actualCost
+        );
+      }
+    }
+
+    if (
+      room.settings.gameMode === 'collaborative' &&
+      room.settings.collaborativeStyle === 'simultaneous'
+    ) {
+      if (nextOp.type === 'clear') {
+        return {
+          ok: false,
+          error: 'Limpiar el lienzo está desactivado en modo Colaborativo.',
+        };
+      }
+      const assigned = room.drawerAssignedColors[playerToken];
+      if (assigned) {
+        if (nextOp.type === 'fill') {
+          nextOp = { ...nextOp, color: assigned };
+        } else if (nextOp.type === 'stroke' && nextOp.tool !== 'eraser') {
+          nextOp = { ...nextOp, color: assigned };
+        }
+      }
+    }
+
+    room.operations.push(nextOp);
+    room.redoStack = [];
     room.lastActivityAt = Date.now();
-    return { ok: true };
+    return { ok: true, operation: nextOp };
   }
 
   public undo(
@@ -949,8 +1254,31 @@ export class RoomManager {
   ): { ok: true; operations: DrawOperation[]; canRedo: boolean } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.drawerId !== playerToken) {
+    if (room.phase !== 'drawing' || !this.getActiveDrawerIds(room).includes(playerToken)) {
       return { ok: false, error: 'Solo el dibujante puede deshacer.' };
+    }
+
+    if (room.settings.gameMode === 'one_line') {
+      return { ok: false, error: 'Deshacer está desactivado en Trazo Único.' };
+    }
+
+    if (room.settings.gameMode === 'collaborative') {
+      let ownIdx = -1;
+      for (let i = room.operations.length - 1; i >= 0; i--) {
+        if (room.operations[i].authorId === playerToken) {
+          ownIdx = i;
+          break;
+        }
+      }
+      if (ownIdx !== -1) {
+        room.operations.splice(ownIdx, 1);
+      }
+      room.lastActivityAt = Date.now();
+      return {
+        ok: true,
+        operations: room.operations,
+        canRedo: false,
+      };
     }
 
     const popped = room.operations.pop();
@@ -971,8 +1299,15 @@ export class RoomManager {
   ): { ok: true; operations: DrawOperation[]; canRedo: boolean } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (room.phase !== 'drawing' || room.drawerId !== playerToken) {
+    if (room.phase !== 'drawing' || !this.getActiveDrawerIds(room).includes(playerToken)) {
       return { ok: false, error: 'Solo el dibujante puede rehacer.' };
+    }
+
+    if (
+      room.settings.gameMode === 'one_line' ||
+      room.settings.gameMode === 'collaborative'
+    ) {
+      return { ok: false, error: 'Rehacer está desactivado en este modo.' };
     }
 
     const restored = room.redoStack.pop();
@@ -988,7 +1323,9 @@ export class RoomManager {
   }
 
   private areAllGuessersDone(room: InternalRoom): boolean {
-    const activeGuessers = room.players.filter((p) => p.id !== room.drawerId);
+    const activeGuessers = room.players.filter(
+      (p) => !room.drawerIds.includes(p.id)
+    );
     if (activeGuessers.length === 0) return true;
     return activeGuessers.every((p) => {
       const g = room.guesserStates.get(p.id);
@@ -1002,7 +1339,7 @@ export class RoomManager {
   ): { ok: true; tiles: ScrabbleTile[] } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-      if (room.phase !== 'drawing' || room.drawerId === playerToken) {
+      if (room.phase !== 'drawing' || room.drawerIds.includes(playerToken)) {
         return { ok: false, error: 'Solo quien adivina puede usar la bomba.' };
       }
         const gState = room.guesserStates.get(playerToken);
@@ -1051,7 +1388,7 @@ export class RoomManager {
           const room = this.rooms.get(roomCode);
           if(!room) return { ok: false, error: 'Sala no encontrada.' };
           const player = this.findPlayer(room, playerToken);
-          if (!player || room.phase !== 'drawing' || room.drawerId === playerToken) {
+          if (!player || room.phase !== 'drawing' || room.drawerIds.includes(playerToken)) {
             return { ok: false, error: 'No puedes adivinar en este momento.' };
           }
           if (!room.currentWord) {
@@ -1128,7 +1465,7 @@ export class RoomManager {
         ): { ok: true } | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-      if (room.phase !== 'drawing' || room.drawerId === playerToken) {
+      if (room.phase !== 'drawing' || room.drawerIds.includes(playerToken)) {
         return { ok: false, error: 'Solo quien adivina puede rendirse.' };
       }
       const gState = room.guesserStates.get(playerToken);
@@ -1160,7 +1497,7 @@ export class RoomManager {
 
     const guesses: RoundGuessEntry[] = [];
     for (const p of room.players) {
-      if (p.id === room.drawerId) continue;
+      if (room.drawerIds.includes(p.id)) continue;
       const g = room.guesserStates.get(p.id);
       if (!g) continue;
       guesses.push({
@@ -1200,14 +1537,17 @@ export class RoomManager {
       );
     }
 
-    const drawer = room.players.find((p) => p.id === room.drawerId);
-    if (drawer) drawer.score += drawerPoints;
+    for (const dId of room.drawerIds) {
+      const drawer = room.players.find((p) => p.id === dId);
+      if (drawer) drawer.score += drawerPoints;
+    }
 
     const primaryGuess = solved[0] ?? guesses[0] ?? null;
 
     const record: RoundRecord = {
       roundNumber: room.currentRound,
       drawerId: room.drawerId,
+      coDrawerId: room.drawerIds[1] ?? null,
       guesserId: primaryGuess?.playerId ?? null,
       word: room.currentWord.word,
       normalizedWord: room.currentWord.normalized,
@@ -1271,8 +1611,237 @@ export class RoomManager {
     room.currentRound += 1;
     const curIdx = room.players.findIndex((p) => p.id === room.drawerId);
     const nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % room.players.length;
-    room.drawerId = room.players[nextIdx].id;
+    this.assignRoundDrawers(room, nextIdx);
     this.beginChoosingWord(room);
+  }
+
+  private beginTelephoneGame(room: InternalRoom): void {
+    this.clearPhaseTimer(room);
+    room.telephoneTotalSteps = room.players.length >= 4 ? 5 : 3;
+    room.telephoneStepIndex = 0;
+    room.telephoneChains = room.players.map((p) => ({
+      chainId: p.id,
+      ownerId: p.id,
+      steps: [],
+    }));
+    room.telephoneSubmissions.clear();
+    room.telephoneDrafts.clear();
+    room.telephoneAlbum = null;
+    this.beginTelephoneStep(room);
+  }
+
+  private getTelephoneChainIndexForPlayer(
+    room: InternalRoom,
+    playerIdx: number,
+    stepIndex: number
+  ): number {
+    const n = Math.max(1, room.players.length);
+    return (((playerIdx - stepIndex) % n) + n) % n;
+  }
+
+  private getTelephoneStepKind(stepIndex: number): TelephoneStepKind {
+    if (stepIndex === 0) return 'prompt';
+    return stepIndex % 2 === 1 ? 'draw' : 'guess';
+  }
+
+  private beginTelephoneStep(room: InternalRoom): void {
+    this.clearPhaseTimer(room);
+    room.telephoneSubmissions.clear();
+    room.telephoneDrafts.clear();
+    const kind = this.getTelephoneStepKind(room.telephoneStepIndex);
+    room.phase =
+      kind === 'prompt'
+        ? 'telephone_prompt'
+        : kind === 'draw'
+          ? 'telephone_draw'
+          : 'telephone_guess';
+    const durationMs =
+      kind === 'draw'
+        ? room.settings.turnDurationSec * 1000
+        : this.telephoneTextDurationMs;
+    room.phaseEndsAt = Date.now() + durationMs;
+    room.lastActivityAt = Date.now();
+
+    room.phaseTimer = setTimeout(() => {
+      if (
+        room.phase === 'telephone_prompt' ||
+        room.phase === 'telephone_draw' ||
+        room.phase === 'telephone_guess'
+      ) {
+        this.finalizeTelephoneStep(room);
+        this.notify(room.roomCode);
+      }
+    }, durationMs);
+  }
+
+  public getRandomTelephonePrompt(
+    rawRoomCode: string,
+    playerToken: string
+  ): { ok: true; prompt: string } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'Solo los jugadores pueden pedir una palabra.' };
+    }
+    const pair = this.wordSelector.drawPair(
+      room.wordDeck,
+      room.settings.language,
+      [playerToken],
+      this.wordStore?.getBank(),
+      undefined,
+      room.settings.selectedCategories
+    );
+    return { ok: true, prompt: pair[0].word };
+  }
+
+  public submitTelephoneText(
+    rawRoomCode: string,
+    playerToken: string,
+    rawText: string
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (room.phase !== 'telephone_prompt' && room.phase !== 'telephone_guess') {
+      return { ok: false, error: 'No es momento de enviar texto.' };
+    }
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'Solo los jugadores participan en la cadena.' };
+    }
+    const clean = rawText.trim().replace(/\s+/g, ' ').slice(0, 60);
+    if (!clean) {
+      return { ok: false, error: 'Escribe una frase o palabra antes de enviar.' };
+    }
+
+    room.telephoneSubmissions.set(playerToken, { text: clean });
+    room.lastActivityAt = Date.now();
+    if (room.players.every((p) => room.telephoneSubmissions.has(p.id))) {
+      this.finalizeTelephoneStep(room);
+    }
+    return { ok: true };
+  }
+
+  public saveTelephoneDraft(
+    rawRoomCode: string,
+    playerToken: string,
+    operations: DrawOperation[]
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (room.phase !== 'telephone_draw') {
+      return { ok: false, error: 'No estás en fase de dibujo.' };
+    }
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'Solo los jugadores pueden dibujar.' };
+    }
+    const safeOps = Array.isArray(operations)
+      ? operations.slice(0, 400).map((op) => ({ ...op }))
+      : [];
+    room.telephoneDrafts.set(playerToken, safeOps);
+    room.lastActivityAt = Date.now();
+    return { ok: true };
+  }
+
+  public submitTelephoneDrawing(
+    rawRoomCode: string,
+    playerToken: string,
+    operations: DrawOperation[]
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (room.phase !== 'telephone_draw') {
+      return { ok: false, error: 'No es momento de enviar dibujos.' };
+    }
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'Solo los jugadores participan en la cadena.' };
+    }
+    const safeOps = Array.isArray(operations)
+      ? operations.slice(0, 400).map((op) => ({ ...op }))
+      : [];
+    room.telephoneDrafts.set(playerToken, safeOps);
+    room.telephoneSubmissions.set(playerToken, { operations: safeOps });
+    room.lastActivityAt = Date.now();
+    if (room.players.every((p) => room.telephoneSubmissions.has(p.id))) {
+      this.finalizeTelephoneStep(room);
+    }
+    return { ok: true };
+  }
+
+  private finalizeTelephoneStep(room: InternalRoom): void {
+    this.clearPhaseTimer(room);
+    const stepIndex = room.telephoneStepIndex;
+    const kind = this.getTelephoneStepKind(stepIndex);
+
+    room.players.forEach((p, pIdx) => {
+      const chainIdx = this.getTelephoneChainIndexForPlayer(room, pIdx, stepIndex);
+      const chain = room.telephoneChains[chainIdx];
+      if (!chain) return;
+
+      const submission = room.telephoneSubmissions.get(p.id);
+      const step: TelephoneStep = {
+        stepIndex,
+        kind,
+        authorId: p.id,
+      };
+
+      if (kind === 'prompt') {
+        const fallback = this.wordSelector.drawPair(
+          room.wordDeck,
+          room.settings.language,
+          [p.token],
+          this.wordStore?.getBank(),
+          undefined,
+          room.settings.selectedCategories
+        )[0].word;
+        step.text = submission?.text || fallback;
+      } else if (kind === 'draw') {
+        const ops =
+          submission?.operations ?? room.telephoneDrafts.get(p.id) ?? [];
+        step.operations = ops.map((op) => ({ ...op }));
+      } else {
+        step.text = submission?.text || '(Sin respuesta)';
+      }
+
+      chain.steps.push(step);
+    });
+
+    room.telephoneStepIndex += 1;
+    if (room.telephoneStepIndex >= room.telephoneTotalSteps) {
+      room.phase = 'game_over';
+      room.phaseEndsAt =
+        this.rematchDelayMs > 0 ? Date.now() + this.rematchDelayMs : null;
+      room.telephoneAlbum = { chainIndex: 0, visibleSteps: 1 };
+      room.lastActivityAt = Date.now();
+    } else {
+      this.beginTelephoneStep(room);
+    }
+  }
+
+  public navigateTelephoneAlbum(
+    rawRoomCode: string,
+    playerToken: string,
+    payload: { chainIndex: number; visibleSteps: number }
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (room.phase !== 'game_over' || room.settings.gameMode !== 'telephone') {
+      return { ok: false, error: 'El álbum no está activo.' };
+    }
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'Solo los jugadores pueden controlar el álbum.' };
+    }
+    if (room.telephoneChains.length === 0) {
+      return { ok: false, error: 'No hay cadenas en el álbum.' };
+    }
+    const maxChain = room.telephoneChains.length - 1;
+    const chainIndex = Math.max(0, Math.min(maxChain, Math.floor(payload.chainIndex)));
+    const maxSteps = Math.max(1, room.telephoneChains[chainIndex].steps.length);
+    const visibleSteps = Math.max(
+      1,
+      Math.min(maxSteps, Math.floor(payload.visibleSteps))
+    );
+    room.telephoneAlbum = { chainIndex, visibleSteps };
+    room.lastActivityAt = Date.now();
+    return { ok: true };
   }
 
   public sendChatMessage(
@@ -1377,7 +1946,7 @@ export class RoomManager {
     if (!me) return null;
 
     const meRole: RoomMemberRole = player ? 'player' : 'spectator';
-    const isDrawer = Boolean(player && player.id === room.drawerId);
+    const isDrawer = Boolean(player && room.drawerIds.includes(player.id));
     const myGuessState =
       player && !isDrawer ? room.guesserStates.get(player.id) : undefined;
     const meGuessed = Boolean(myGuessState?.guessed);
@@ -1398,8 +1967,69 @@ export class RoomManager {
 
     const singleGuesserId =
       room.players.length === 2
-        ? (room.players.find((p) => p.id !== room.drawerId)?.id ?? null)
+        ? (room.players.find((p) => !room.drawerIds.includes(p.id))?.id ?? null)
         : null;
+
+    const activeDrawerIds = this.getActiveDrawerIds(room);
+    const strokesUsed =
+      room.settings.gameMode === 'one_line'
+        ? room.operations.filter(
+            (o) => o.type === 'stroke' && o.tool !== 'eraser'
+          ).length
+        : 0;
+
+    let telephoneTask: TelephoneTaskView | null = null;
+    if (
+      room.phase === 'telephone_prompt' ||
+      room.phase === 'telephone_draw' ||
+      room.phase === 'telephone_guess'
+    ) {
+      const kind = this.getTelephoneStepKind(room.telephoneStepIndex);
+      const submittedPlayerIds = Array.from(room.telephoneSubmissions.keys());
+      if (player) {
+        const pIdx = room.players.findIndex((p) => p.id === player.id);
+        const chainIdx = this.getTelephoneChainIndexForPlayer(
+          room,
+          pIdx,
+          room.telephoneStepIndex
+        );
+        const chain = room.telephoneChains[chainIdx];
+        const prevStep =
+          chain && chain.steps.length > 0
+            ? chain.steps[chain.steps.length - 1]
+            : null;
+        const mySub = room.telephoneSubmissions.get(player.id);
+        telephoneTask = {
+          stepIndex: room.telephoneStepIndex,
+          totalSteps: room.telephoneTotalSteps,
+          kind,
+          chainId: chain?.chainId ?? '',
+          submitted: Boolean(mySub),
+          submittedPlayerIds,
+          promptToDraw: kind === 'draw' ? (prevStep?.text ?? '') : null,
+          drawingToGuess:
+            kind === 'guess' ? (prevStep?.operations ?? []) : null,
+          previousAuthorId: prevStep?.authorId ?? null,
+          myText: mySub?.text ?? null,
+        };
+      } else {
+        telephoneTask = {
+          stepIndex: room.telephoneStepIndex,
+          totalSteps: room.telephoneTotalSteps,
+          kind,
+          chainId: '',
+          submitted: false,
+          submittedPlayerIds,
+          promptToDraw: null,
+          drawingToGuess: null,
+          previousAuthorId: null,
+          myText: null,
+        };
+      }
+    }
+
+    const showTelephoneAlbum =
+      room.phase === 'game_over' && room.settings.gameMode === 'telephone';
 
     return {
       roomCode: room.roomCode,
@@ -1415,13 +2045,30 @@ export class RoomManager {
       availableCategories: this.getAvailableCategories(room),
       currentRound: room.currentRound,
       drawerId: room.drawerId,
+      drawerIds: [...room.drawerIds],
+      activeDrawerIds,
+      drawerAssignedColors: { ...room.drawerAssignedColors },
+      relayTurnEndsAt: room.relayTurnEndsAt,
+      strokesUsed,
+      strokesLimit:
+        room.settings.gameMode === 'one_line'
+          ? room.settings.oneLineMaxStrokes
+          : null,
+      inkUsed: room.inkUsed,
+      inkBudget:
+        room.settings.gameMode === 'limited_ink'
+          ? room.settings.limitedInkBudget
+          : null,
+      telephoneTask,
+      telephoneChains: showTelephoneAlbum ? room.telephoneChains : [],
+      telephoneAlbum: showTelephoneAlbum ? room.telephoneAlbum : null,
       guesserId: singleGuesserId,
       guessedPlayerIds,
       gaveUpPlayerIds,
       meGuessed,
       meGaveUp,
       phaseEndsAt: room.phaseEndsAt,
-      wordChoices: isDrawer ? room.wordChoices : null,
+      wordChoices: player && player.id === room.drawerId ? room.wordChoices : null,
       rerollUsed: room.rerollUsed,
       currentWord: hideSecret ? null : room.currentWord,
       wordLength: room.currentWord ? room.currentWord.normalized.length : 0,

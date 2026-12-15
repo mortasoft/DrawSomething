@@ -8,6 +8,7 @@ import { Server, Socket } from 'socket.io';
 import {
   AckResult,
   ClearPayload,
+  DrawOperation,
   FillPayload,
   PlayerAvatar,
   RoomMemberRole,
@@ -370,7 +371,15 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       if (!meta || !roomManager.isActiveDrawer(meta.roomCode, meta.playerToken)) {
         return;
       }
-      socket.to(meta.roomCode).emit('draw:stroke_start', payload);
+      const assignedColor = roomManager.getDrawerAssignedColor(
+        meta.roomCode,
+        meta.playerToken
+      );
+      const nextPayload =
+        assignedColor && payload.tool !== 'eraser'
+          ? { ...payload, color: assignedColor }
+          : payload;
+      socket.to(meta.roomCode).emit('draw:stroke_start', nextPayload);
     });
 
     socket.on('draw:stroke_points', (payload: StrokePointsPayload) => {
@@ -392,7 +401,8 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           payload.operation
         );
         if (!res.ok) return ack?.({ ok: false, error: res.error });
-        socket.to(meta.roomCode).emit('draw:op_committed', payload.operation);
+        socket.to(meta.roomCode).emit('draw:op_committed', res.operation);
+        broadcastRoomState(meta.roomCode);
         ack?.({ ok: true });
       }
     );
@@ -408,7 +418,8 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           payload.operation
         );
         if (!res.ok) return ack?.({ ok: false, error: res.error });
-        socket.to(meta.roomCode).emit('draw:op_committed', payload.operation);
+        socket.to(meta.roomCode).emit('draw:op_committed', res.operation);
+        broadcastRoomState(meta.roomCode);
         ack?.({ ok: true });
       }
     );
@@ -551,6 +562,95 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       broadcastRoomState(meta.roomCode);
       ack?.({ ok: true });
     });
+
+    socket.on(
+      'telephone:random_prompt',
+      (ack?: (res: AckResult<{ prompt: string }>) => void) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.getRandomTelephonePrompt(
+          meta.roomCode,
+          meta.playerToken
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        ack?.({ ok: true, data: { prompt: res.prompt } });
+      }
+    );
+
+    socket.on(
+      'telephone:submit_text',
+      (payload: { text?: string }, ack?: (res: AckResult) => void) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.submitTelephoneText(
+          meta.roomCode,
+          meta.playerToken,
+          payload?.text ?? ''
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'telephone:save_draft',
+      (
+        payload: { operations?: DrawOperation[] },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.saveTelephoneDraft(
+          meta.roomCode,
+          meta.playerToken,
+          payload?.operations ?? []
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'telephone:submit_drawing',
+      (
+        payload: { operations?: DrawOperation[] },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.submitTelephoneDrawing(
+          meta.roomCode,
+          meta.playerToken,
+          payload?.operations ?? []
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'telephone:album_navigate',
+      (
+        payload: { chainIndex?: number; visibleSteps?: number },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.navigateTelephoneAlbum(
+          meta.roomCode,
+          meta.playerToken,
+          {
+            chainIndex: payload?.chainIndex ?? 0,
+            visibleSteps: payload?.visibleSteps ?? 1,
+          }
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true });
+      }
+    );
 
     socket.on('disconnect', () => {
       const meta = unbindSocket(socket);

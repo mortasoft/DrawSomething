@@ -1039,3 +1039,357 @@ test('RoomManager sanitizes and updates custom player avatars (icon, drawing, in
     rm.dispose();
   }
 });
+
+test('RoomManager enforces One-Line Challenge stroke limits and disables eraser/fill/undo/clear', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        gameMode: 'one_line',
+        oneLineMaxStrokes: 1,
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'ol-eraser',
+        type: 'stroke',
+        tool: 'eraser',
+        color: '#FFFFFF',
+        size: 10,
+        points: [{ x: 10, y: 10 }],
+        seed: 1,
+      }).ok,
+      false
+    );
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'ol-fill',
+        type: 'fill',
+        x: 10,
+        y: 10,
+        color: '#FF4D6D',
+      }).ok,
+      false
+    );
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', { id: 'ol-clear', type: 'clear' }).ok,
+      false
+    );
+
+    // 1st stroke succeeds
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'ol-1',
+        type: 'stroke',
+        tool: 'pen',
+        color: '#111827',
+        size: 6,
+        points: [
+          { x: 10, y: 10 },
+          { x: 100, y: 10 },
+        ],
+        seed: 2,
+      }).ok,
+      true
+    );
+
+    const viewAfter = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(viewAfter.strokesUsed, 1);
+    assert.equal(viewAfter.strokesLimit, 1);
+
+    // Undo is blocked
+    assert.equal(rm.undo(roomCode, 'p1').ok, false);
+
+    // 2nd stroke is blocked
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'ol-2',
+        type: 'stroke',
+        tool: 'pen',
+        color: '#111827',
+        size: 6,
+        points: [
+          { x: 20, y: 20 },
+          { x: 50, y: 50 },
+        ],
+        seed: 3,
+      }).ok,
+      false
+    );
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager tracks Limited Ink budget, clips overflow strokes, and does not refund on undo', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        gameMode: 'limited_ink',
+        limitedInkBudget: 1200,
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    const res1 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-1',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [
+        { x: 0, y: 0 },
+        { x: 900, y: 0 },
+      ],
+      seed: 1,
+    });
+    assert.equal(res1.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 900);
+
+    // Undo does NOT refund ink
+    assert.equal(rm.undo(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 900);
+
+    // Next stroke of 500px gets clipped to ~320px and caps inkUsed at 1200
+    const res2 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-2',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [
+        { x: 0, y: 10 },
+        { x: 500, y: 10 },
+      ],
+      seed: 2,
+    });
+    assert.equal(res2.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 1200);
+
+    // Further strokes are rejected
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'ink-3',
+        type: 'stroke',
+        tool: 'pen',
+        color: '#111827',
+        size: 6,
+        points: [
+          { x: 0, y: 20 },
+          { x: 50, y: 20 },
+        ],
+        seed: 3,
+      }).ok,
+      false
+    );
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager supports Collaborative mode (simultaneous colors, per-author undo, relay handoff, and shared points)', async () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    collaborativeRelayTurnMs: 40,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana', '#FF4D6D');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis', '#3A86FF').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        gameMode: 'collaborative',
+        collaborativeStyle: 'simultaneous',
+      }).ok,
+      true
+    );
+    // Requires at least 3 players
+    assert.equal(rm.startGame(roomCode, 'p1').ok, false);
+
+    assert.equal(rm.joinRoom(roomCode, 'p3', 'Sofi', '#06D6A0').ok, true);
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+
+    const p1Choosing = rm.getStateView(roomCode, 'p1')!;
+    assert.deepEqual(p1Choosing.drawerIds, ['p1', 'p2']);
+    const word = p1Choosing.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    // Both co-drawers see the word and can draw simultaneously with enforced distinct colors
+    const p2View = rm.getStateView(roomCode, 'p2')!;
+    assert.equal(p2View.currentWord?.normalized, word.normalized);
+    assert.notEqual(
+      p2View.drawerAssignedColors['p1'],
+      p2View.drawerAssignedColors['p2']
+    );
+
+    const c1 = rm.commitOperation(roomCode, 'p1', {
+      id: 'col-1',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [{ x: 10, y: 10 }],
+      seed: 1,
+    });
+    assert.equal(c1.ok, true);
+    if (c1.ok && c1.operation.type === 'stroke') {
+      assert.equal(c1.operation.color, p2View.drawerAssignedColors['p1']);
+    }
+
+    const c2 = rm.commitOperation(roomCode, 'p2', {
+      id: 'col-2',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [{ x: 40, y: 40 }],
+      seed: 2,
+    });
+    assert.equal(c2.ok, true);
+
+    // Per-author undo only removes p1's stroke, keeping p2's stroke
+    assert.equal(rm.undo(roomCode, 'p1').ok, true);
+    const opsAfterUndo = rm.getStateView(roomCode, 'p3')!.operations;
+    assert.equal(opsAfterUndo.length, 1);
+    assert.equal(opsAfterUndo[0].id, 'col-2');
+
+    // p3 guesses -> both p1 and p2 receive drawerPoints
+    assert.equal(rm.submitGuess(roomCode, 'p3', word.normalized).ok, true);
+    const endView = rm.getStateView(roomCode, 'p3')!;
+    assert.equal(endView.phase, 'round_end');
+    assert.equal(endView.lastRoundResult?.coDrawerId, 'p2');
+    assert.ok(endView.players[0].score > 0);
+    assert.equal(endView.players[0].score, endView.players[1].score);
+
+    // Test relay mode alternating activeDrawerIds
+    const { roomCode: relayCode } = rm.createRoom('r1', 'Ana');
+    assert.equal(rm.joinRoom(relayCode, 'r2', 'Luis').ok, true);
+    assert.equal(rm.joinRoom(relayCode, 'r3', 'Sofi').ok, true);
+    assert.equal(
+      rm.updateSettings(relayCode, 'r1', {
+        gameMode: 'collaborative',
+        collaborativeStyle: 'relay',
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(relayCode, 'r1').ok, true);
+    const rw = rm.getStateView(relayCode, 'r1')!.wordChoices![0];
+    assert.equal(rm.pickWord(relayCode, 'r1', rw.normalized).ok, true);
+    assert.deepEqual(rm.getStateView(relayCode, 'r1')!.activeDrawerIds, ['r1']);
+
+    await new Promise((r) => setTimeout(r, 65));
+    assert.deepEqual(rm.getStateView(relayCode, 'r1')!.activeDrawerIds, ['r2']);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager runs Telephone mode chains (3-step and 5-step) and syncs animated album navigation', () => {
+  const rm = new RoomManager({
+    telephoneTextDurationMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('t1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 't2', 'Luis').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 't3', 'Sofi').ok, true);
+    assert.equal(
+      rm.joinRoom(roomCode, 'spec', 'TV', undefined, { asSpectator: true }).ok,
+      true
+    );
+    assert.equal(
+      rm.updateSettings(roomCode, 't1', { gameMode: 'telephone' }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 't1').ok, true);
+
+    // Step 0: prompt
+    const s0 = rm.getStateView(roomCode, 't1')!;
+    assert.equal(s0.phase, 'telephone_prompt');
+    assert.equal(s0.telephoneTask?.totalSteps, 3);
+    assert.equal(rm.getRandomTelephonePrompt(roomCode, 't1').ok, true);
+    assert.equal(rm.submitTelephoneText(roomCode, 't1', 'Gato espacial').ok, true);
+    assert.equal(rm.submitTelephoneText(roomCode, 't2', 'Pizza voladora').ok, true);
+    assert.equal(rm.submitTelephoneText(roomCode, 't3', 'Perro ninja').ok, true);
+
+    // Step 1: draw (each player draws the previous player's prompt)
+    const d1 = rm.getStateView(roomCode, 't1')!;
+    const d2 = rm.getStateView(roomCode, 't2')!;
+    const d3 = rm.getStateView(roomCode, 't3')!;
+    assert.equal(d1.phase, 'telephone_draw');
+    assert.equal(d1.telephoneTask?.promptToDraw, 'Perro ninja');
+    assert.equal(d2.telephoneTask?.promptToDraw, 'Gato espacial');
+    assert.equal(d3.telephoneTask?.promptToDraw, 'Pizza voladora');
+
+    // Spectator sees no secret prompt
+    assert.equal(
+      rm.getStateView(roomCode, 'spec')!.telephoneTask?.promptToDraw,
+      null
+    );
+
+    const sampleOp: StrokeOperation = {
+      id: 'tel-stroke',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [{ x: 10, y: 10 }],
+      seed: 1,
+    };
+    assert.equal(rm.submitTelephoneDrawing(roomCode, 't1', [sampleOp]).ok, true);
+    assert.equal(rm.submitTelephoneDrawing(roomCode, 't2', [sampleOp]).ok, true);
+    assert.equal(rm.submitTelephoneDrawing(roomCode, 't3', [sampleOp]).ok, true);
+
+    // Step 2: guess
+    const g1 = rm.getStateView(roomCode, 't1')!;
+    assert.equal(g1.phase, 'telephone_guess');
+    assert.equal(g1.telephoneTask?.drawingToGuess?.length, 1);
+    assert.equal(rm.submitTelephoneText(roomCode, 't1', 'Taco').ok, true);
+    assert.equal(rm.submitTelephoneText(roomCode, 't2', 'Perro').ok, true);
+    assert.equal(rm.submitTelephoneText(roomCode, 't3', 'Gato').ok, true);
+
+    // Album at game_over
+    const over = rm.getStateView(roomCode, 'spec')!;
+    assert.equal(over.phase, 'game_over');
+    assert.equal(over.telephoneChains.length, 3);
+    assert.deepEqual(over.telephoneAlbum, { chainIndex: 0, visibleSteps: 1 });
+
+    // Navigate album as player -> spectator sees update
+    assert.equal(
+      rm.navigateTelephoneAlbum(roomCode, 't1', {
+        chainIndex: 1,
+        visibleSteps: 3,
+      }).ok,
+      true
+    );
+    assert.deepEqual(
+      rm.getStateView(roomCode, 'spec')!.telephoneAlbum,
+      { chainIndex: 1, visibleSteps: 3 }
+    );
+  } finally {
+    rm.dispose();
+  }
+});

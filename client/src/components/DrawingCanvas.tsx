@@ -26,6 +26,12 @@ interface DrawingCanvasProps {
   color: string;
   size: number;
   stylusOnly?: boolean;
+  localOnly?: boolean;
+  locked?: boolean;
+  lockMessage?: string;
+  forcedColor?: string | null;
+  maxInkRemaining?: number | null;
+  onLiveInkChange?: (liveStrokeInk: number) => void;
   onStylusDetected?: () => void;
   operations: DrawOperation[];
   onStrokeCommit: (op: StrokeOperation) => void;
@@ -47,6 +53,12 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   color,
   size,
   stylusOnly = false,
+  localOnly = false,
+  locked = false,
+  lockMessage,
+  forcedColor = null,
+  maxInkRemaining = null,
+  onLiveInkChange,
   onStylusDetected,
   operations,
   onStrokeCommit,
@@ -58,10 +70,11 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
   const renderedOpsRef = useRef<DrawOperation[]>([]);
   const localLiveOpRef = useRef<StrokeOperation | null>(null);
-  const remoteLiveOpRef = useRef<StrokeOperation | null>(null);
+  const remoteLiveOpsRef = useRef<Map<string, StrokeOperation>>(new Map());
   const pendingPointsRef = useRef<Point[]>([]);
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rafPendingRef = useRef<boolean>(false);
+  const liveInkUsedRef = useRef<number>(0);
 
   const activePointerIdRef = useRef<number | null>(null);
   const activePointerTypeRef = useRef<string | null>(null);
@@ -101,9 +114,11 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     vctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     vctx.drawImage(baseCanvas, 0, 0);
 
-    const active = localLiveOpRef.current ?? remoteLiveOpRef.current;
-    if (active) {
-      drawStrokeOperation(vctx, active, scratchCanvas);
+    for (const remoteOp of remoteLiveOpsRef.current.values()) {
+      drawStrokeOperation(vctx, remoteOp, scratchCanvas);
+    }
+    if (localLiveOpRef.current) {
+      drawStrokeOperation(vctx, localLiveOpRef.current, scratchCanvas);
     }
   };
 
@@ -120,8 +135,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   useEffect(() => {
     soundFX.stopDrawStroke();
     localLiveOpRef.current = null;
-    remoteLiveOpRef.current = null;
+    remoteLiveOpsRef.current.clear();
     pendingPointsRef.current = [];
+    liveInkUsedRef.current = 0;
+    onLiveInkChange?.(0);
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
     if (flushTimerRef.current) {
@@ -152,16 +169,15 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     if (isPrefix) {
       for (let i = prev.length; i < operations.length; i++) {
-        if (
-          operations[i].type === 'clear' ||
-          remoteLiveOpRef.current?.id === operations[i].id
-        ) {
-          remoteLiveOpRef.current = null;
+        if (operations[i].type === 'clear') {
+          remoteLiveOpsRef.current.clear();
+        } else {
+          remoteLiveOpsRef.current.delete(operations[i].id);
         }
         drawOperation(baseCtx, operations[i], scratchCanvas);
       }
     } else {
-      remoteLiveOpRef.current = null;
+      remoteLiveOpsRef.current.clear();
       renderOperations(baseCtx, operations, scratchCanvas);
     }
 
@@ -169,12 +185,13 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     compositeVisible();
   }, [operations]);
 
-  // Listen to live remote drawing events when watching
+  // Listen to live remote drawing events (supports co-drawers and viewers)
   useEffect(() => {
-    if (isDrawer) return;
+    if (localOnly) return;
 
     const handleStrokeStart = (payload: StrokeStartPayload) => {
-      remoteLiveOpRef.current = {
+      if (localLiveOpRef.current?.id === payload.id) return;
+      remoteLiveOpsRef.current.set(payload.id, {
         id: payload.id,
         type: 'stroke',
         tool: payload.tool,
@@ -182,13 +199,13 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         size: payload.size,
         points: [payload.point],
         seed: payload.seed,
-      };
+      });
       scheduleComposite();
     };
 
     const handleStrokePoints = (payload: StrokePointsPayload) => {
-      const live = remoteLiveOpRef.current;
-      if (!live || live.id !== payload.id) return;
+      const live = remoteLiveOpsRef.current.get(payload.id);
+      if (!live) return;
       live.points.push(...payload.points);
       scheduleComposite();
     };
@@ -197,8 +214,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       const { baseCtx, scratchCanvas } = getOffscreen();
       if (!baseCtx) return;
 
-      if (remoteLiveOpRef.current?.id === op.id || op.type === 'clear') {
-        remoteLiveOpRef.current = null;
+      if (op.type === 'clear') {
+        remoteLiveOpsRef.current.clear();
+      } else {
+        remoteLiveOpsRef.current.delete(op.id);
       }
 
       if (!renderedOpsRef.current.some((existing) => existing.id === op.id)) {
@@ -217,7 +236,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       socket.off('draw:stroke_points', handleStrokePoints);
       socket.off('draw:op_committed', handleOpCommitted);
     };
-  }, [isDrawer]);
+  }, [localOnly]);
 
   const toLogicalPoint = (
     ev: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType' | 'pressure'>
@@ -237,6 +256,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   };
 
   const flushPendingPoints = () => {
+    if (localOnly) {
+      pendingPointsRef.current = [];
+      return;
+    }
     const live = localLiveOpRef.current;
     if (!live || pendingPointsRef.current.length === 0) return;
     const batch = pendingPointsRef.current.splice(0);
@@ -252,13 +275,22 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     }
     localLiveOpRef.current = null;
     pendingPointsRef.current = [];
+    liveInkUsedRef.current = 0;
+    onLiveInkChange?.(0);
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
     compositeVisible();
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawer || e.button > 0) return;
+    if (!isDrawer || locked || e.button > 0) return;
+    if (
+      maxInkRemaining !== null &&
+      tool !== 'eraser' &&
+      maxInkRemaining <= 0
+    ) {
+      return;
+    }
 
     if (e.pointerType === 'pen' && !stylusNotifiedRef.current) {
       stylusNotifiedRef.current = true;
@@ -289,14 +321,17 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     e.preventDefault();
     const pt = toLogicalPoint(e.nativeEvent);
+    const effectiveColor =
+      forcedColor && tool !== 'eraser' ? forcedColor : color;
 
     if (tool === 'fill') {
+      if (maxInkRemaining !== null && maxInkRemaining < 100) return;
       const op: FillOperation = {
         id: createId('fill'),
         type: 'fill',
         x: Math.floor(pt.x),
         y: Math.floor(pt.y),
-        color,
+        color: effectiveColor,
       };
       const { baseCtx, scratchCanvas } = getOffscreen();
       if (baseCtx) {
@@ -312,6 +347,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     activePointerIdRef.current = e.pointerId;
     activePointerTypeRef.current = e.pointerType;
     strokeStartedAtRef.current = Date.now();
+    liveInkUsedRef.current = tool === 'eraser' ? 0 : 6;
+    if (tool !== 'eraser') {
+      onLiveInkChange?.(liveInkUsedRef.current);
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     soundFX.startDrawStroke(tool);
     soundFX.updateDrawStroke(6);
@@ -320,7 +359,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       id: createId('stroke'),
       type: 'stroke',
       tool,
-      color,
+      color: effectiveColor,
       size,
       points: [pt],
       seed: (Math.random() * 0xffffffff) >>> 0,
@@ -330,23 +369,26 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     pendingPointsRef.current = [];
     scheduleComposite();
 
-    const startPayload: StrokeStartPayload = {
-      id: op.id,
-      tool: op.tool,
-      color: op.color,
-      size: op.size,
-      point: pt,
-      seed: op.seed,
-    };
-    socket.emit('draw:stroke_start', startPayload);
+    if (!localOnly) {
+      const startPayload: StrokeStartPayload = {
+        id: op.id,
+        tool: op.tool,
+        color: op.color,
+        size: op.size,
+        point: pt,
+        seed: op.seed,
+      };
+      socket.emit('draw:stroke_start', startPayload);
 
-    if (flushTimerRef.current) clearInterval(flushTimerRef.current);
-    flushTimerRef.current = setInterval(flushPendingPoints, 20);
+      if (flushTimerRef.current) clearInterval(flushTimerRef.current);
+      flushTimerRef.current = setInterval(flushPendingPoints, 20);
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (
       !isDrawer ||
+      locked ||
       !localLiveOpRef.current ||
       e.pointerId !== activePointerIdRef.current
     ) {
@@ -363,14 +405,25 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     const events = coalesced.length > 0 ? coalesced : [nativeEv];
 
     const pts = localLiveOpRef.current.points;
+    const isInkLimited =
+      maxInkRemaining !== null && localLiveOpRef.current.tool !== 'eraser';
     let added = false;
     let totalDist = 0;
+    let inkExhausted = false;
+
     for (const ev of events) {
       const pt = toLogicalPoint(ev);
       const last = pts[pts.length - 1];
       const dist = last ? Math.hypot(pt.x - last.x, pt.y - last.y) : 0;
       if (last && dist < 1.5) {
         continue;
+      }
+      if (isInkLimited && maxInkRemaining !== null) {
+        if (liveInkUsedRef.current + dist >= maxInkRemaining) {
+          inkExhausted = true;
+          break;
+        }
+        liveInkUsedRef.current += dist;
       }
       totalDist += dist;
       pts.push(pt);
@@ -379,8 +432,15 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     }
 
     if (added) {
+      if (isInkLimited) {
+        onLiveInkChange?.(Math.round(liveInkUsedRef.current));
+      }
       soundFX.updateDrawStroke(totalDist);
       scheduleComposite();
+    }
+
+    if (inkExhausted) {
+      finishStroke();
     }
   };
 
@@ -395,6 +455,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     const finished = localLiveOpRef.current;
     localLiveOpRef.current = null;
+    liveInkUsedRef.current = 0;
+    onLiveInkChange?.(0);
     activePointerIdRef.current = null;
     activePointerTypeRef.current = null;
 
@@ -408,6 +470,14 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     const payload: StrokeCommitPayload = { operation: finished };
     onStrokeCommit(payload.operation);
   };
+
+  // Auto-commit active stroke if drawer loses turn or canvas locks (e.g. 5s relay handoff)
+  useEffect(() => {
+    if ((!isDrawer || locked) && localLiveOpRef.current) {
+      finishStroke();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDrawer, locked]);
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerId !== activePointerIdRef.current) return;
@@ -444,13 +514,21 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         onPointerCancel={handlePointerCancel}
         onContextMenu={(e) => e.preventDefault()}
         style={{ touchAction: 'none' }}
-        className={`w-full h-full block bg-white touch-none select-none ${isDrawer
+        className={`w-full h-full block bg-white touch-none select-none ${
+          isDrawer && !locked
             ? tool === 'fill'
               ? 'cursor-cell'
               : 'cursor-crosshair'
             : 'cursor-default'
-          }`}
+        }`}
       />
+      {locked && lockMessage && (
+        <div className="absolute inset-0 bg-[#1E1B4B]/20 backdrop-blur-[1px] flex items-center justify-center p-4 pointer-events-none">
+          <div className="px-4 py-2.5 rounded-2xl bg-white/95 border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] font-display font-bold text-sm sm:text-base text-[#1E1B4B] animate-pop-in">
+            {lockMessage}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

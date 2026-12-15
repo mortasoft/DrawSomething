@@ -18,7 +18,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  CollaborativeStyle,
+  GameMode,
+  LimitedInkBudget,
   MAX_PLAYERS,
+  MIN_PLAYERS,
+  MIN_PLAYERS_COLLABORATIVE,
+  OneLineMaxStrokes,
   PlayerAvatar,
   RoomMemberRole,
   RoomSettings,
@@ -74,7 +80,49 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const meSpectator = state.spectators.find((s) => s.id === state.meId);
   const meMember = mePlayer ?? meSpectator;
   const isHost = Boolean(mePlayer?.isHost);
-  const readyToStart = state.players.length >= 2;
+  const minPlayersRequired =
+    state.settings.gameMode === 'collaborative'
+      ? MIN_PLAYERS_COLLABORATIVE
+      : MIN_PLAYERS;
+  const readyToStart = state.players.length >= minPlayersRequired;
+
+  const GAME_MODES: Array<{
+    id: GameMode;
+    emoji: string;
+    label: string;
+    desc: string;
+  }> = [
+    {
+      id: 'classic',
+      emoji: '🎯',
+      label: 'Clásico',
+      desc: '1 dibujante por turno · Scrabble',
+    },
+    {
+      id: 'collaborative',
+      emoji: '🤝',
+      label: 'Colaborativo',
+      desc: '2 dibujantes en 1 lienzo (mín. 3 jug.)',
+    },
+    {
+      id: 'telephone',
+      emoji: '📞',
+      label: 'Teléfono Descompuesto',
+      desc: 'Frase → Dibujo → Adivina + Álbum',
+    },
+    {
+      id: 'one_line',
+      emoji: '✏️',
+      label: 'Trazo Único',
+      desc: 'Sin levantar el lápiz (1 o 3 trazos)',
+    },
+    {
+      id: 'limited_ink',
+      emoji: '🖋️',
+      label: 'Tinta Limitada',
+      desc: 'Barra de tinta por píxeles recorridos',
+    },
+  ];
 
   const copyText = async (text: string, type: 'code' | 'link' | 'tv') => {
     soundFX.playCopy();
@@ -442,12 +490,153 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
                               </div>
 
+                              {/* Game Mode Selector */}
+                              <div className="space-y-2.5">
+                                <div className="text-xs font-extrabold uppercase text-slate-600">
+                                  Modo de Juego
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                  {GAME_MODES.map((m) => {
+                                    const active = state.settings.gameMode === m.id;
+                                    return (
+                                      <button
+                                        key={m.id}
+                                        type="button"
+                                        disabled={!isHost}
+                                        onClick={() => {
+                                          soundFX.playOptionSelect();
+                                          onUpdateSettings({ gameMode: m.id });
+                                        }}
+                                        className={`p-3 rounded-2xl border-[2.5px] border-[#1E1B4B] text-left transition-colors cursor-pointer ${
+                                          active
+                                            ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                            : 'bg-slate-50 text-slate-800 hover:bg-slate-100'
+                                        }`}
+                                      >
+                                        <div className="font-display font-bold text-sm flex items-center gap-1.5">
+                                          <span>{m.emoji}</span>
+                                          <span>{m.label}</span>
+                                        </div>
+                                        <div className="text-[11px] font-bold text-slate-700 mt-0.5">
+                                          {m.desc}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {state.settings.gameMode === 'collaborative' && (
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-extrabold text-indigo-950">
+                                      Estilo colaborativo:
+                                    </span>
+                                    <div className="flex gap-1.5">
+                                      {(
+                                        [
+                                          { id: 'simultaneous', label: 'Simultáneo (2 colores)' },
+                                          { id: 'relay', label: 'Relevos (cada 5s)' },
+                                        ] as { id: CollaborativeStyle; label: string }[]
+                                      ).map((opt) => (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          disabled={!isHost}
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({ collaborativeStyle: opt.id });
+                                          }}
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                            state.settings.collaborativeStyle === opt.id
+                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              : 'bg-white text-slate-700'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {state.settings.gameMode === 'one_line' && (
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-extrabold text-indigo-950">
+                                      Trazos permitidos:
+                                    </span>
+                                    <div className="flex gap-1.5">
+                                      {([1, 3] as OneLineMaxStrokes[]).map((n) => (
+                                        <button
+                                          key={n}
+                                          type="button"
+                                          disabled={!isHost}
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({ oneLineMaxStrokes: n });
+                                          }}
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                            state.settings.oneLineMaxStrokes === n
+                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              : 'bg-white text-slate-700'
+                                          }`}
+                                        >
+                                          {n === 1 ? '1 trazo único' : '3 trazos máx.'}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {state.settings.gameMode === 'limited_ink' && (
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-extrabold text-indigo-950">
+                                      Presupuesto de tinta:
+                                    </span>
+                                    <div className="flex gap-1.5">
+                                      {(
+                                        [
+                                          { val: 1200, label: '1200 px (Difícil)' },
+                                          { val: 2000, label: '2000 px (Normal)' },
+                                          { val: 3200, label: '3200 px (Amplia)' },
+                                        ] as { val: LimitedInkBudget; label: string }[]
+                                      ).map((opt) => (
+                                        <button
+                                          key={opt.val}
+                                          type="button"
+                                          disabled={!isHost}
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({ limitedInkBudget: opt.val });
+                                          }}
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                            state.settings.limitedInkBudget === opt.val
+                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              : 'bg-white text-slate-700'
+                                          }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                {/* Rounds */}
+                                {/* Rounds (or Telephone chain info) */}
                                 <div className="space-y-2">
                                   <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
-                                    <Repeat className="w-3.5 h-3.5" /> Rondas totales
+                                    <Repeat className="w-3.5 h-3.5" />{' '}
+                                    {state.settings.gameMode === 'telephone'
+                                      ? 'Cadena de pasos'
+                                      : 'Rondas totales'}
                                   </div>
+                                  {state.settings.gameMode === 'telephone' ? (
+                                    <div className="py-2 px-3 rounded-xl border-[2.5px] border-[#1E1B4B] bg-indigo-50 text-xs font-extrabold text-indigo-950">
+                                      {state.players.length >= 4
+                                        ? '5 pasos (Frase → Dibujo → Adivina → Dibujo → Adivina)'
+                                        : '3 pasos (Frase → Dibujo → Adivina)'}
+                                    </div>
+                                  ) : (
                                       <div className="grid grid-cols-5 gap-1.5">
                                         {([4, 6, 8, 10, 12] as const).map((r) => (
                                           <button
@@ -467,6 +656,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           </button>
                                         ))}
                                       </div>
+                                  )}
             </div>
 
                                   {/* Turn Time */}
@@ -621,7 +811,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                       <Play className="w-6 h-6 fill-current" />
                                       {readyToStart
                                       ? `¡Empezar Partida! (${state.players.length} jugadores)`
-                  : 'Esperando al menos 2 jugadores...'}
+                  : state.settings.gameMode === 'collaborative'
+                    ? 'Modo Colaborativo necesita al menos 3 jugadores...'
+                    : 'Esperando al menos 2 jugadores...'}
                                     </button>
                                   ) : (
                                     <div className="w-full py-3.5 rounded-2xl bg-indigo-50 border-[2.5px] border-[#1E1B4B] text-center font-extrabold text-indigo-950">

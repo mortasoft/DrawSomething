@@ -24,6 +24,8 @@ import { ScrabbleRack } from './components/ScrabbleRack';
 import { RoundResultModal } from './components/RoundResultModal';
 import { GameOverGallery } from './components/GameOverGallery';
 import { GameQuickInteractions } from './components/GameQuickInteractions';
+import { TelephoneStage } from './components/TelephoneStage';
+import { TelephoneAlbumView } from './components/TelephoneAlbumView';
 import { AdminPage } from './components/AdminPage';
 
 interface GameAppProps {
@@ -53,6 +55,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   // Toast for wrong guess or disconnect info
   const [toast, setToast] = useState<string | null>(null);
+  const [liveStrokeInk, setLiveStrokeInk] = useState(0);
+  const [relaySecLeft, setRelaySecLeft] = useState<number | null>(null);
   const [isDisconnected, setIsDisconnected] = useState(!socket.connected);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
@@ -446,6 +450,33 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   };
 
   useEffect(() => {
+    setLiveStrokeInk(0);
+  }, [roomState?.inkUsed, roomState?.currentRound, roomState?.phase]);
+
+  useEffect(() => {
+    if (
+      roomState?.settings.gameMode === 'one_line' &&
+      (tool === 'eraser' || tool === 'fill')
+    ) {
+      setTool('pencil');
+    }
+  }, [roomState?.settings.gameMode, tool]);
+
+  useEffect(() => {
+    const endsAt = roomState?.relayTurnEndsAt;
+    if (!endsAt) {
+      setRelaySecLeft(null);
+      return;
+    }
+    const update = () => {
+      setRelaySecLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
+    };
+    update();
+    const t = setInterval(update, 150);
+    return () => clearInterval(t);
+  }, [roomState?.relayTurnEndsAt]);
+
+  useEffect(() => {
     const phase = roomState?.phase;
     if (!phase || phase === 'lobby' || phase === 'game_over') {
       musicEngine.setUrgent(false);
@@ -554,6 +585,23 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   }
 
   if (roomState.phase === 'game_over') {
+    if (roomState.settings.gameMode === 'telephone') {
+      return (
+        <TelephoneAlbumView
+          state={roomState}
+          onNavigateAlbum={(chainIndex, visibleSteps) =>
+            void emitWithAck('telephone:album_navigate', {
+              chainIndex,
+              visibleSteps,
+            })
+          }
+          onRematch={() => void emitWithAck('game:rematch')}
+          onSwitchToPlayer={() => handleSwitchRole('player')}
+          onLeave={handleLeaveRoom}
+          {...audioProps}
+        />
+      );
+    }
     return (
       <GameOverGallery
         state={roomState}
@@ -566,12 +614,60 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   }
 
   const isSpectator = roomState.meRole === 'spectator';
-  const isDrawer = !isSpectator && roomState.meId === roomState.drawerId;
+  const gameMode = roomState.settings.gameMode;
+  const isTelephonePhase =
+    roomState.phase === 'telephone_prompt' ||
+    roomState.phase === 'telephone_draw' ||
+    roomState.phase === 'telephone_guess';
+  const isDrawer = !isSpectator && roomState.drawerIds.includes(roomState.meId);
+  const canDrawNow =
+    !isSpectator && roomState.activeDrawerIds.includes(roomState.meId);
+  const forcedColor =
+    gameMode === 'collaborative' &&
+    roomState.settings.collaborativeStyle === 'simultaneous'
+      ? roomState.drawerAssignedColors[roomState.meId] ?? null
+      : null;
+
+  const isOneLine = gameMode === 'one_line';
+  const strokesLimit = roomState.strokesLimit ?? roomState.settings.oneLineMaxStrokes;
+  const strokesRemaining = Math.max(0, strokesLimit - roomState.strokesUsed);
+
+  const isLimitedInk = gameMode === 'limited_ink';
+  const inkBudget = roomState.inkBudget ?? roomState.settings.limitedInkBudget;
+  const inkRemaining = Math.max(
+    0,
+    inkBudget - roomState.inkUsed - liveStrokeInk
+  );
+  const inkPct = Math.round((inkRemaining / Math.max(1, inkBudget)) * 100);
+
+  const isRelayWaiting =
+    gameMode === 'collaborative' &&
+    roomState.settings.collaborativeStyle === 'relay' &&
+    isDrawer &&
+    !canDrawNow;
+
+  const canvasLocked =
+    (isOneLine && strokesRemaining <= 0) ||
+    (isLimitedInk && inkRemaining <= 0 && tool !== 'eraser') ||
+    isRelayWaiting;
+
+  const canvasLockMessage =
+    isOneLine && strokesRemaining <= 0
+      ? '🔒 Lienzo bloqueado · Trazos agotados'
+      : isLimitedInk && inkRemaining <= 0
+        ? '🖋️ ¡Sin tinta! Espera a que adivinen'
+        : isRelayWaiting
+          ? '⏳ Turno de tu pareja...'
+          : undefined;
+
   const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
-  const totalGuessers = Math.max(1, roomState.players.length - 1);
+  const totalGuessers = Math.max(1, roomState.players.length - roomState.drawerIds.length);
   const drawerPlayer = roomState.players.find(
     (p) => p.id === roomState.drawerId
   );
+  const coDrawerPlayer = roomState.drawerIds[1]
+    ? roomState.players.find((p) => p.id === roomState.drawerIds[1])
+    : null;
 
   return (
     <div
@@ -594,7 +690,40 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         {...audioProps}
       />
 
-      {roomState.phase === 'choosing_word' ? (
+      {isTelephonePhase ? (
+        <TelephoneStage
+          state={roomState}
+          tool={tool}
+          color={color}
+          size={size}
+          stylusOnly={stylusOnly}
+          stylusDetected={stylusDetected}
+          onSelectTool={setTool}
+          onSelectColor={setColor}
+          onSelectSize={setSize}
+          onToggleStylusOnly={handleToggleStylusOnly}
+          onStylusDetected={handleStylusDetected}
+          onRequestRandomPrompt={async () => {
+            const res = await emitWithAck<{ prompt: string }>(
+              'telephone:random_prompt'
+            );
+            return res.ok && res.data?.prompt ? res.data.prompt : null;
+          }}
+          onSubmitText={async (text) => {
+            const res = await emitWithAck('telephone:submit_text', { text });
+            return res.ok;
+          }}
+          onSaveDraft={(operations) => {
+            void emitWithAck('telephone:save_draft', { operations });
+          }}
+          onSubmitDrawing={async (operations) => {
+            const res = await emitWithAck('telephone:submit_drawing', {
+              operations,
+            });
+            return res.ok;
+          }}
+        />
+      ) : roomState.phase === 'choosing_word' ? (
         <div className="flex-1 flex items-center justify-center py-4">
           <WordPickerOverlay
             state={roomState}
@@ -637,6 +766,71 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             )}
           </div>
 
+          {/* Mode HUD Bar (One-Line / Limited Ink / Collaborative) */}
+          {isOneLine && (
+            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-amber-50 border-2 border-[#1E1B4B] flex items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+              <span>✏️ Modo Trazo Único</span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full border border-[#1E1B4B] font-display ${
+                  strokesRemaining > 0 ? 'bg-[#06D6A0]' : 'bg-rose-500 text-white'
+                }`}
+              >
+                {strokesRemaining} / {strokesLimit} trazos restantes
+              </span>
+            </div>
+          )}
+
+          {isLimitedInk && (
+            <div className="w-full max-w-[880px] mx-auto px-3 py-2 rounded-2xl bg-white border-2 border-[#1E1B4B] flex items-center gap-3 shrink-0">
+              <span className="text-xs font-extrabold whitespace-nowrap">
+                🖋️ Tinta: {inkPct}%
+              </span>
+              <div className="flex-1 h-3 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-100 ${
+                    inkPct > 45
+                      ? 'bg-[#06D6A0]'
+                      : inkPct > 15
+                        ? 'bg-[#FFBE0B]'
+                        : 'bg-[#FF4D6D]'
+                  }`}
+                  style={{ width: `${inkPct}%` }}
+                />
+              </div>
+              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+                {inkRemaining} / {inkBudget} px
+              </span>
+            </div>
+          )}
+
+          {gameMode === 'collaborative' && (
+            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+              <span>
+                🤝 Dibujo Colaborativo:{' '}
+                <strong className="text-[#1E1B4B]">
+                  {drawerPlayer?.nickname}
+                </strong>{' '}
+                &amp;{' '}
+                <strong className="text-[#1E1B4B]">
+                  {coDrawerPlayer?.nickname}
+                </strong>
+              </span>
+              {roomState.settings.collaborativeStyle === 'relay' ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FFBE0B] border border-[#1E1B4B] font-display">
+                  Relevo:{' '}
+                  {roomState.players.find(
+                    (p) => p.id === roomState.activeDrawerIds[0]
+                  )?.nickname ?? ''}{' '}
+                  ({relaySecLeft ?? 0}s)
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#06D6A0] border border-[#1E1B4B]">
+                  Simultáneo · 2 colores
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Canvas expands to fill all remaining vertical space on mobile */}
           <div
             className={`relative flex-1 min-h-[200px] sm:flex-none w-full mx-auto flex ${
@@ -645,11 +839,16 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           >
             <DrawingCanvas
               roundKey={roundKey}
-              isDrawer={isDrawer}
+              isDrawer={canDrawNow}
               tool={tool}
-              color={color}
+              color={forcedColor ?? color}
               size={size}
               stylusOnly={stylusOnly}
+              locked={canvasLocked}
+              lockMessage={canvasLockMessage}
+              forcedColor={forcedColor}
+              maxInkRemaining={isLimitedInk ? Math.max(0, inkBudget - roomState.inkUsed) : null}
+              onLiveInkChange={isLimitedInk ? setLiveStrokeInk : undefined}
               onStylusDetected={handleStylusDetected}
               operations={roomState.operations}
               onStrokeCommit={(op: StrokeOperation) => {
@@ -678,12 +877,22 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             {isDrawer ? (
               <ToolPalette
                 tool={tool}
-                color={color}
+                color={forcedColor ?? color}
                 size={size}
-                canUndo={roomState.operations.length > 0}
+                canUndo={
+                  gameMode === 'collaborative'
+                    ? roomState.operations.some((op) => op.authorId === roomState.meId)
+                    : roomState.operations.length > 0
+                }
                 canRedo={roomState.canRedo}
                 stylusOnly={stylusOnly}
                 stylusDetected={stylusDetected}
+                disableEraser={isOneLine}
+                disableFill={isOneLine}
+                disableUndo={isOneLine}
+                disableRedo={isOneLine || gameMode === 'collaborative'}
+                disableClear={isOneLine || gameMode === 'collaborative'}
+                lockedColor={forcedColor}
                 onSelectTool={setTool}
                 onSelectColor={setColor}
                 onSelectSize={setSize}
