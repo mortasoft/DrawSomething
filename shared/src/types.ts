@@ -6,6 +6,7 @@ export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
 export const REMATCH_DELAY_SEC = 10;
 export const COLLABORATIVE_RELAY_TURN_SEC = 5;
 export const TELEPHONE_TEXT_DURATION_SEC = 35;
+export const CHAOS_GIANT_BRUSH_SIZE = 32;
 export const MIN_PLAYERS = 2;
 export const MIN_PLAYERS_COLLABORATIVE = 3;
 export const MAX_PLAYERS = 4;
@@ -16,7 +17,69 @@ export type GameMode =
   | 'collaborative'
   | 'telephone'
   | 'one_line'
-  | 'limited_ink';
+  | 'limited_ink'
+  | 'chaos';
+
+export type ChaosModifierId =
+  | 'mirror_x'
+  | 'upside_down'
+  | 'giant_brush'
+  | 'two_colors'
+  | 'no_eraser'
+  | 'blind_ink'
+  | 'speed_turbo';
+
+export interface ChaosModifierDefinition {
+  id: ChaosModifierId;
+  emoji: string;
+  label: string;
+  shortRule: string;
+}
+
+export const CHAOS_MODIFIERS: readonly ChaosModifierDefinition[] = [
+  {
+    id: 'mirror_x',
+    emoji: '🪞',
+    label: 'Espejo Horizontal',
+    shortRule: 'Tus trazos se reflejan de izquierda a derecha',
+  },
+  {
+    id: 'upside_down',
+    emoji: '🙃',
+    label: 'Lienzo al Revés',
+    shortRule: 'Quienes adivinan ven el lienzo girado 180°',
+  },
+  {
+    id: 'giant_brush',
+    emoji: '🖌️',
+    label: 'Pincel Gigante',
+    shortRule: 'Grosor fijo gigante (32px) y sin relleno',
+  },
+  {
+    id: 'two_colors',
+    emoji: '🎨',
+    label: 'Solo 2 Colores',
+    shortRule: 'Solo puedes usar los 2 colores sorteados',
+  },
+  {
+    id: 'no_eraser',
+    emoji: '🚫',
+    label: 'Sin Borrador',
+    shortRule: 'Sin borrador, sin deshacer y sin limpiar',
+  },
+  {
+    id: 'blind_ink',
+    emoji: '👻',
+    label: 'Tinta Invisible',
+    shortRule: 'Cada trazo desaparece para el dibujante al soltar',
+  },
+  {
+    id: 'speed_turbo',
+    emoji: '⚡',
+    label: 'Ronda Turbo',
+    shortRule: 'Mitad de tiempo · +50% puntos extra',
+  },
+] as const;
 
 export type CollaborativeStyle = 'simultaneous' | 'relay';
 export type OneLineMaxStrokes = 1 | 3;
@@ -240,6 +303,7 @@ export interface RoundRecord {
   roundNumber: number;
   drawerId: string;
   coDrawerId?: string | null;
+  chaosModifier?: ChaosModifierId | null;
   guesserId: string | null;
   word: string;
   normalizedWord: string;
@@ -333,6 +397,9 @@ export interface RoomStateView {
   telephoneTask: TelephoneTaskView | null;
   telephoneChains: TelephoneChain[];
   telephoneAlbum: TelephoneAlbumState | null;
+  chaosModifier: ChaosModifierId | null;
+  chaosColors: string[];
+  activeTurnDurationSec: number;
   guesserId: string | null;
   guessedPlayerIds: string[];
   gaveUpPlayerIds: string[];

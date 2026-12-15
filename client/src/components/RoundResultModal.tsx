@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Bomb, Clock, Flag, PartyPopper, Trophy } from 'lucide-react';
 import {
+  CHAOS_MODIFIERS,
   ROUND_RESULT_AUTO_ADVANCE_SEC,
   RoomStateView,
 } from '@drawsomething/shared';
@@ -75,6 +76,16 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                 ? 'Turno Rendido'
                 : '¡Tiempo Agotado!'}
           </h2>
+          {result.chaosModifier && (() => {
+            const mod = CHAOS_MODIFIERS.find((m) => m.id === result.chaosModifier);
+            return mod ? (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+                <span>🎲</span>
+                <span>{mod.emoji}</span>
+                <span>{mod.label}</span>
+              </div>
+            ) : null;
+          })()}
         </div>
 
         {/* Compact Timelapse Preview */}

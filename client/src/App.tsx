@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Eye, Flag, Maximize2, Minimize2, Monitor, Sparkles, WifiOff } from 'lucide-react';
 import {
+  CHAOS_GIANT_BRUSH_SIZE,
   DrawOperation,
   FillOperation,
   PlayerAvatar,
@@ -24,6 +25,7 @@ import { ScrabbleRack } from './components/ScrabbleRack';
 import { RoundResultModal } from './components/RoundResultModal';
 import { GameOverGallery } from './components/GameOverGallery';
 import { GameQuickInteractions } from './components/GameQuickInteractions';
+import { ChaosRouletteBanner } from './components/ChaosRouletteBanner';
 import { TelephoneStage } from './components/TelephoneStage';
 import { TelephoneAlbumView } from './components/TelephoneAlbumView';
 import { AdminPage } from './components/AdminPage';
@@ -460,7 +462,33 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     ) {
       setTool('pencil');
     }
-  }, [roomState?.settings.gameMode, tool]);
+    if (roomState?.settings.gameMode === 'chaos') {
+      if (roomState.chaosModifier === 'no_eraser' && tool === 'eraser') {
+        setTool('pencil');
+      }
+      if (roomState.chaosModifier === 'giant_brush' && tool === 'fill') {
+        setTool('pencil');
+      }
+    }
+  }, [roomState?.settings.gameMode, roomState?.chaosModifier, tool]);
+
+  useEffect(() => {
+    if (
+      roomState?.settings.gameMode === 'chaos' &&
+      roomState.chaosModifier === 'two_colors' &&
+      roomState.chaosColors.length > 0 &&
+      !roomState.chaosColors.some(
+        (c) => c.toUpperCase() === color.toUpperCase()
+      )
+    ) {
+      setColor(roomState.chaosColors[0]);
+    }
+  }, [
+    roomState?.settings.gameMode,
+    roomState?.chaosModifier,
+    roomState?.chaosColors,
+    color,
+  ]);
 
   useEffect(() => {
     const endsAt = roomState?.relayTurnEndsAt;
@@ -632,6 +660,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const strokesLimit = roomState.strokesLimit ?? roomState.settings.oneLineMaxStrokes;
   const strokesRemaining = Math.max(0, strokesLimit - roomState.strokesUsed);
 
+  const chaosMod = gameMode === 'chaos' ? roomState.chaosModifier : null;
+  const isChaosMirror = chaosMod === 'mirror_x';
+  const isChaosUpsideDown = chaosMod === 'upside_down';
+  const isChaosGiantBrush = chaosMod === 'giant_brush';
+  const isChaosTwoColors = chaosMod === 'two_colors';
+  const isChaosNoEraser = chaosMod === 'no_eraser';
+  const isChaosBlindInk = chaosMod === 'blind_ink';
+
   const isLimitedInk = gameMode === 'limited_ink';
   const inkBudget = roomState.inkBudget ?? roomState.settings.limitedInkBudget;
   const inkRemaining = Math.max(
@@ -766,7 +802,16 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             )}
           </div>
 
-          {/* Mode HUD Bar (One-Line / Limited Ink / Collaborative) */}
+          {/* Mode HUD Bar (One-Line / Limited Ink / Collaborative / Chaos) */}
+          {chaosMod && (
+            <ChaosRouletteBanner
+              roundKey={roundKey}
+              modifierId={chaosMod}
+              chaosColors={roomState.chaosColors}
+              compact
+            />
+          )}
+
           {isOneLine && (
             <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-amber-50 border-2 border-[#1E1B4B] flex items-center justify-between gap-2 text-xs font-extrabold shrink-0">
               <span>✏️ Modo Trazo Único</span>
@@ -847,6 +892,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
               locked={canvasLocked}
               lockMessage={canvasLockMessage}
               forcedColor={forcedColor}
+              forcedSize={isChaosGiantBrush ? CHAOS_GIANT_BRUSH_SIZE : null}
+              mirrorHorizontal={isDrawer && isChaosMirror}
+              rotateView180={!isDrawer && isChaosUpsideDown}
+              hideCommitted={isDrawer && isChaosBlindInk}
               maxInkRemaining={isLimitedInk ? Math.max(0, inkBudget - roomState.inkUsed) : null}
               onLiveInkChange={isLimitedInk ? setLiveStrokeInk : undefined}
               onStylusDetected={handleStylusDetected}
@@ -887,12 +936,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 canRedo={roomState.canRedo}
                 stylusOnly={stylusOnly}
                 stylusDetected={stylusDetected}
-                disableEraser={isOneLine}
-                disableFill={isOneLine}
-                disableUndo={isOneLine}
-                disableRedo={isOneLine || gameMode === 'collaborative'}
-                disableClear={isOneLine || gameMode === 'collaborative'}
+                disableEraser={isOneLine || isChaosNoEraser}
+                disableFill={isOneLine || isChaosGiantBrush}
+                disableUndo={isOneLine || isChaosNoEraser}
+                disableRedo={isOneLine || gameMode === 'collaborative' || isChaosNoEraser}
+                disableClear={isOneLine || gameMode === 'collaborative' || isChaosNoEraser}
                 lockedColor={forcedColor}
+                allowedColors={isChaosTwoColors ? roomState.chaosColors : null}
+                lockedSize={isChaosGiantBrush ? CHAOS_GIANT_BRUSH_SIZE : null}
                 onSelectTool={setTool}
                 onSelectColor={setColor}
                 onSelectSize={setSize}

@@ -371,14 +371,11 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       if (!meta || !roomManager.isActiveDrawer(meta.roomCode, meta.playerToken)) {
         return;
       }
-      const assignedColor = roomManager.getDrawerAssignedColor(
+      const nextPayload = roomManager.sanitizeLiveStrokeStart(
         meta.roomCode,
-        meta.playerToken
+        meta.playerToken,
+        payload
       );
-      const nextPayload =
-        assignedColor && payload.tool !== 'eraser'
-          ? { ...payload, color: assignedColor }
-          : payload;
       socket.to(meta.roomCode).emit('draw:stroke_start', nextPayload);
     });
 

@@ -1393,3 +1393,120 @@ test('RoomManager runs Telephone mode chains (3-step and 5-step) and syncs anima
     rm.dispose();
   }
 });
+
+test('RoomManager runs Chaos Mode without immediate modifier repeats and enforces modifier rules', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('c1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'c2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'c1', {
+        gameMode: 'chaos',
+        totalRounds: 8,
+        turnDurationSec: 60,
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'c1').ok, true);
+
+    const seenModifiers: string[] = [];
+    for (let r = 1; r <= 8; r++) {
+      const view = rm.getStateView(roomCode, 'c1')!;
+      const drawerId = view.drawerId!;
+      const guesserId = view.guesserId!;
+      const mod = view.chaosModifier!;
+      assert.ok(mod);
+      if (r > 1) {
+        assert.notEqual(
+          mod,
+          seenModifiers[seenModifiers.length - 1],
+          'Chaos modifier should not repeat immediately'
+        );
+      }
+      seenModifiers.push(mod);
+
+      const word = rm.getStateView(roomCode, drawerId)!.wordChoices![0];
+      assert.equal(rm.pickWord(roomCode, drawerId, word.normalized).ok, true);
+
+      const drawingView = rm.getStateView(roomCode, drawerId)!;
+      if (mod === 'speed_turbo') {
+        assert.equal(drawingView.activeTurnDurationSec, 30);
+      } else {
+        assert.equal(drawingView.activeTurnDurationSec, 60);
+      }
+
+      if (mod === 'giant_brush') {
+        assert.equal(
+          rm.commitOperation(roomCode, drawerId, {
+            id: `g-fill-${r}`,
+            type: 'fill',
+            x: 10,
+            y: 10,
+            color: '#FF4D6D',
+          }).ok,
+          false
+        );
+        const strokeRes = rm.commitOperation(roomCode, drawerId, {
+          id: `g-stroke-${r}`,
+          type: 'stroke',
+          tool: 'pen',
+          color: '#111827',
+          size: 4,
+          points: [{ x: 10, y: 10 }],
+          seed: 1,
+        });
+        assert.equal(strokeRes.ok, true);
+        if (strokeRes.ok && strokeRes.operation.type === 'stroke') {
+          assert.equal(strokeRes.operation.size, 32);
+        }
+      } else if (mod === 'two_colors') {
+        assert.equal(drawingView.chaosColors.length, 2);
+        assert.equal(drawingView.chaosColors.includes('#FFFFFF'), false);
+        const twoRes = rm.commitOperation(roomCode, drawerId, {
+          id: `tc-stroke-${r}`,
+          type: 'stroke',
+          tool: 'pen',
+          color: '#FFFFFF',
+          size: 6,
+          points: [{ x: 10, y: 10 }],
+          seed: 1,
+        });
+        assert.equal(twoRes.ok, true);
+        if (twoRes.ok && twoRes.operation.type === 'stroke') {
+          assert.equal(twoRes.operation.color, drawingView.chaosColors[0]);
+        }
+      } else if (mod === 'no_eraser') {
+        assert.equal(
+          rm.commitOperation(roomCode, drawerId, {
+            id: `ne-eraser-${r}`,
+            type: 'stroke',
+            tool: 'eraser',
+            color: '#FFFFFF',
+            size: 10,
+            points: [{ x: 10, y: 10 }],
+            seed: 1,
+          }).ok,
+          false
+        );
+        assert.equal(rm.undo(roomCode, drawerId).ok, false);
+      }
+
+      assert.equal(rm.submitGuess(roomCode, guesserId, word.normalized).ok, true);
+      const endView = rm.getStateView(roomCode, drawerId)!;
+      assert.equal(endView.lastRoundResult?.chaosModifier, mod);
+
+      if (r < 8) {
+        assert.equal(rm.advanceRound(roomCode, drawerId).ok, true);
+      }
+    }
+
+    // All 7 modifiers appeared at least once across 8 rounds
+    assert.equal(new Set(seenModifiers).size, 7);
+  } finally {
+    rm.dispose();
+  }
+});

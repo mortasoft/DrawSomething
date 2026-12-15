@@ -30,6 +30,10 @@ interface DrawingCanvasProps {
   locked?: boolean;
   lockMessage?: string;
   forcedColor?: string | null;
+  forcedSize?: number | null;
+  mirrorHorizontal?: boolean;
+  rotateView180?: boolean;
+  hideCommitted?: boolean;
   maxInkRemaining?: number | null;
   onLiveInkChange?: (liveStrokeInk: number) => void;
   onStylusDetected?: () => void;
@@ -57,6 +61,10 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   locked = false,
   lockMessage,
   forcedColor = null,
+  forcedSize = null,
+  mirrorHorizontal = false,
+  rotateView180 = false,
+  hideCommitted = false,
   maxInkRemaining = null,
   onLiveInkChange,
   onStylusDetected,
@@ -112,7 +120,11 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     const { baseCanvas, scratchCanvas } = getOffscreen();
 
     vctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    vctx.drawImage(baseCanvas, 0, 0);
+    if (hideCommitted) {
+      clearCanvasWhite(vctx);
+    } else {
+      vctx.drawImage(baseCanvas, 0, 0);
+    }
 
     for (const remoteOp of remoteLiveOpsRef.current.values()) {
       drawStrokeOperation(vctx, remoteOp, scratchCanvas);
@@ -183,7 +195,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     renderedOpsRef.current = operations.map((op) => ({ ...op }));
     compositeVisible();
-  }, [operations]);
+  }, [operations, hideCommitted]);
 
   // Listen to live remote drawing events (supports co-drawers and viewers)
   useEffect(() => {
@@ -243,7 +255,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   ): Point => {
     const canvas = visibleCanvasRef.current!;
     const rect = canvas.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * CANVAS_WIDTH;
+    const rawX = ((ev.clientX - rect.left) / rect.width) * CANVAS_WIDTH;
+    const x = mirrorHorizontal ? CANVAS_WIDTH - rawX : rawX;
     const y = ((ev.clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
     const pt: Point = {
       x: Math.max(0, Math.min(CANVAS_WIDTH, Math.round(x * 10) / 10)),
@@ -355,12 +368,15 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     soundFX.startDrawStroke(tool);
     soundFX.updateDrawStroke(6);
 
+    const effectiveSize =
+      forcedSize !== null && tool !== 'eraser' ? forcedSize : size;
+
     const op: StrokeOperation = {
       id: createId('stroke'),
       type: 'stroke',
       tool,
       color: effectiveColor,
-      size,
+      size: effectiveSize,
       points: [pt],
       seed: (Math.random() * 0xffffffff) >>> 0,
     };
@@ -515,6 +531,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         onContextMenu={(e) => e.preventDefault()}
         style={{ touchAction: 'none' }}
         className={`w-full h-full block bg-white touch-none select-none ${
+          rotateView180 ? 'rotate-180' : ''
+        } ${
           isDrawer && !locked
             ? tool === 'fill'
               ? 'cursor-cell'

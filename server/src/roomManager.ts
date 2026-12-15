@@ -3,8 +3,11 @@ import {
   AVATAR_COLORS,
   AVATAR_ICONS,
   AvatarIcon,
+  CHAOS_GIANT_BRUSH_SIZE,
+  CHAOS_MODIFIERS,
   COLLABORATIVE_RELAY_TURN_SEC,
   CategorySummary,
+  ChaosModifierId,
   ChatMessage,
   ClearOperation,
   CollaborativeStyle,
@@ -17,6 +20,7 @@ import {
   MIN_PLAYERS,
   MIN_PLAYERS_COLLABORATIVE,
   OneLineMaxStrokes,
+  PRESET_PALETTE,
   PlayerAvatar,
   PlayerInfo,
   QUICK_MESSAGES,
@@ -35,6 +39,7 @@ import {
   ScrabbleTile,
   SpectatorInfo,
   StrokeOperation,
+  StrokeStartPayload,
   TELEPHONE_TEXT_DURATION_SEC,
   TelephoneAlbumState,
   TelephoneChain,
@@ -98,6 +103,11 @@ interface InternalRoom {
   telephoneSubmissions: Map<string, { text?: string; operations?: DrawOperation[] }>;
   telephoneDrafts: Map<string, DrawOperation[]>;
   telephoneAlbum: TelephoneAlbumState | null;
+  chaosModifier: ChaosModifierId | null;
+  chaosColors: string[];
+  chaosQueue: ChaosModifierId[];
+  lastChaosModifier: ChaosModifierId | null;
+  activeTurnDurationSec: number;
   phaseEndsAt: number | null;
   roundStartedAt: number | null;
   wordChoices: WordEntry[] | null;
@@ -340,6 +350,11 @@ export class RoomManager {
       telephoneSubmissions: new Map(),
       telephoneDrafts: new Map(),
       telephoneAlbum: null,
+      chaosModifier: null,
+      chaosColors: [],
+      chaosQueue: [],
+      lastChaosModifier: null,
+      activeTurnDurationSec: 90,
       phaseEndsAt: null,
       roundStartedAt: null,
       wordChoices: null,
@@ -696,6 +711,8 @@ export class RoomManager {
         room.telephoneSubmissions.clear();
         room.telephoneDrafts.clear();
         room.telephoneAlbum = null;
+        room.chaosModifier = null;
+        room.chaosColors = [];
         room.phaseEndsAt = null;
         room.roundStartedAt = null;
         room.wordChoices = null;
@@ -795,7 +812,7 @@ export class RoomManager {
 
     if (
       partial.gameMode &&
-      (['classic', 'collaborative', 'telephone', 'one_line', 'limited_ink'] as const).includes(
+      (['classic', 'collaborative', 'telephone', 'one_line', 'limited_ink', 'chaos'] as const).includes(
         partial.gameMode as GameMode
       )
     ) {
@@ -965,6 +982,11 @@ export class RoomManager {
     room.telephoneSubmissions.clear();
     room.telephoneDrafts.clear();
     room.telephoneAlbum = null;
+    room.chaosModifier = null;
+    room.chaosColors = [];
+    room.chaosQueue = [];
+    room.lastChaosModifier = null;
+    room.activeTurnDurationSec = room.settings.turnDurationSec;
     room.baseTiles = [];
     room.guesserStates.clear();
     room.guessCounter = 0;
@@ -975,9 +997,44 @@ export class RoomManager {
     room.reactionCooldowns.clear();
   }
 
+  private rollNextChaosModifier(room: InternalRoom): void {
+    if (room.settings.gameMode !== 'chaos') {
+      room.chaosModifier = null;
+      room.chaosColors = [];
+      return;
+    }
+
+    if (room.chaosQueue.length === 0) {
+      const nextQueue = shuffleArray(
+        CHAOS_MODIFIERS.map((m) => m.id),
+        cryptoRandom
+      );
+      if (
+        nextQueue.length > 1 &&
+        room.lastChaosModifier !== null &&
+        nextQueue[0] === room.lastChaosModifier
+      ) {
+        [nextQueue[0], nextQueue[1]] = [nextQueue[1], nextQueue[0]];
+      }
+      room.chaosQueue = nextQueue;
+    }
+
+    const next = room.chaosQueue.shift()!;
+    room.chaosModifier = next;
+    room.lastChaosModifier = next;
+
+    if (next === 'two_colors') {
+      const candidates = PRESET_PALETTE.filter((c) => c !== '#FFFFFF');
+      room.chaosColors = shuffleArray(candidates, cryptoRandom).slice(0, 2);
+    } else {
+      room.chaosColors = [];
+    }
+  }
+
   private beginChoosingWord(room: InternalRoom): void {
     this.clearPhaseTimer(room);
     room.phase = 'choosing_word';
+    this.rollNextChaosModifier(room);
     const pair = this.wordSelector.drawPair(
       room.wordDeck,
       room.settings.language,
@@ -1069,6 +1126,13 @@ export class RoomManager {
         room.settings.language,
         cryptoRandom
       );
+    const turnSec =
+      room.settings.gameMode === 'chaos' &&
+      room.chaosModifier === 'speed_turbo'
+        ? Math.max(20, Math.round(room.settings.turnDurationSec / 2))
+        : room.settings.turnDurationSec;
+    room.activeTurnDurationSec = turnSec;
+
     room.inkUsed = 0;
     room.activeRelayIndex = 0;
     room.guesserStates.clear();
@@ -1082,13 +1146,13 @@ export class RoomManager {
         gaveUp: false,
         points: 0,
         speedBonus: 0,
-        durationUsedSec: room.settings.turnDurationSec,
+        durationUsedSec: turnSec,
         guessOrder: null,
       });
     }
     room.phase = 'drawing';
     room.roundStartedAt = Date.now();
-    const durationMs = room.settings.turnDurationSec * 1000;
+    const durationMs = turnSec * 1000;
     room.phaseEndsAt = Date.now() + durationMs;
     room.lastActivityAt = Date.now();
 
@@ -1141,6 +1205,39 @@ export class RoomManager {
       return null;
     }
     return room.drawerAssignedColors[playerToken] ?? null;
+  }
+
+  public sanitizeLiveStrokeStart(
+    roomCode: string,
+    playerToken: string,
+    payload: StrokeStartPayload
+  ): StrokeStartPayload {
+    const room = this.rooms.get(roomCode.toUpperCase());
+    if (!room) return payload;
+    let next = payload;
+
+    const assignedColor = this.getDrawerAssignedColor(roomCode, playerToken);
+    if (assignedColor && next.tool !== 'eraser') {
+      next = { ...next, color: assignedColor };
+    }
+
+    if (room.settings.gameMode === 'chaos') {
+      if (room.chaosModifier === 'giant_brush' && next.tool !== 'eraser') {
+        next = { ...next, size: CHAOS_GIANT_BRUSH_SIZE };
+      }
+      if (
+        room.chaosModifier === 'two_colors' &&
+        next.tool !== 'eraser' &&
+        room.chaosColors.length > 0 &&
+        !room.chaosColors.some(
+          (c) => c.toUpperCase() === next.color.toUpperCase()
+        )
+      ) {
+        next = { ...next, color: room.chaosColors[0] };
+      }
+    }
+
+    return next;
   }
 
   public isActiveDrawer(roomCode: string, playerToken: string): boolean {
@@ -1242,6 +1339,48 @@ export class RoomManager {
       }
     }
 
+    if (room.settings.gameMode === 'chaos') {
+      if (room.chaosModifier === 'giant_brush') {
+        if (nextOp.type === 'fill') {
+          return {
+            ok: false,
+            error: 'El relleno está desactivado en Pincel Gigante.',
+          };
+        }
+        if (nextOp.type === 'stroke' && nextOp.tool !== 'eraser') {
+          nextOp = { ...nextOp, size: CHAOS_GIANT_BRUSH_SIZE };
+        }
+      } else if (room.chaosModifier === 'two_colors' && room.chaosColors.length > 0) {
+        if (nextOp.type === 'fill') {
+          const fillColor = nextOp.color;
+          const allowed = room.chaosColors.some(
+            (c) => c.toUpperCase() === fillColor.toUpperCase()
+          );
+          if (!allowed) {
+            nextOp = { ...nextOp, color: room.chaosColors[0] };
+          }
+        } else if (nextOp.type === 'stroke' && nextOp.tool !== 'eraser') {
+          const strokeColor = nextOp.color;
+          const allowed = room.chaosColors.some(
+            (c) => c.toUpperCase() === strokeColor.toUpperCase()
+          );
+          if (!allowed) {
+            nextOp = { ...nextOp, color: room.chaosColors[0] };
+          }
+        }
+      } else if (room.chaosModifier === 'no_eraser') {
+        if (
+          nextOp.type === 'clear' ||
+          (nextOp.type === 'stroke' && nextOp.tool === 'eraser')
+        ) {
+          return {
+            ok: false,
+            error: 'El borrador está desactivado en esta ronda.',
+          };
+        }
+      }
+    }
+
     room.operations.push(nextOp);
     room.redoStack = [];
     room.lastActivityAt = Date.now();
@@ -1258,8 +1397,11 @@ export class RoomManager {
       return { ok: false, error: 'Solo el dibujante puede deshacer.' };
     }
 
-    if (room.settings.gameMode === 'one_line') {
-      return { ok: false, error: 'Deshacer está desactivado en Trazo Único.' };
+    if (
+      room.settings.gameMode === 'one_line' ||
+      (room.settings.gameMode === 'chaos' && room.chaosModifier === 'no_eraser')
+    ) {
+      return { ok: false, error: 'Deshacer está desactivado en esta ronda.' };
     }
 
     if (room.settings.gameMode === 'collaborative') {
@@ -1305,7 +1447,8 @@ export class RoomManager {
 
     if (
       room.settings.gameMode === 'one_line' ||
-      room.settings.gameMode === 'collaborative'
+      room.settings.gameMode === 'collaborative' ||
+      (room.settings.gameMode === 'chaos' && room.chaosModifier === 'no_eraser')
     ) {
       return { ok: false, error: 'Rehacer está desactivado en este modo.' };
     }
@@ -1414,19 +1557,28 @@ export class RoomManager {
           room.lastActivityAt = now;
 
           if (normalizedGuess === room.currentWord.normalized) {
-            const totalMs = room.settings.turnDurationSec * 1000;
+            const turnSec =
+              room.activeTurnDurationSec || room.settings.turnDurationSec;
+            const totalMs = turnSec * 1000;
             const remainingMs = Math.max(0, (room.phaseEndsAt ?? now) - now);
             const durationUsedSec = room.roundStartedAt
               ? Math.min(
-                room.settings.turnDurationSec,
+                turnSec,
                 Math.max(1, Math.round((now - room.roundStartedAt) / 1000))
               )
-              : room.settings.turnDurationSec;
+              : turnSec;
 
             const basePoints = room.currentWord.points;
             const speedBonus = Math.round((remainingMs / totalMs) * 100);
+            const turboMult =
+              room.settings.gameMode === 'chaos' &&
+              room.chaosModifier === 'speed_turbo'
+                ? 1.5
+                : 1;
             const points = Math.round(
-              (basePoints + speedBonus) * (gState.bombUsed ? 0.75 : 1)
+              (basePoints + speedBonus) *
+                (gState.bombUsed ? 0.75 : 1) *
+                turboMult
             );
 
             room.guessCounter += 1;
@@ -1488,12 +1640,13 @@ export class RoomManager {
     if (!room.currentWord || !room.drawerId) return;
 
     const now = Date.now();
+    const turnSec = room.activeTurnDurationSec || room.settings.turnDurationSec;
     const roundDurationSec = room.roundStartedAt
       ? Math.min(
-        room.settings.turnDurationSec,
+        turnSec,
         Math.max(1, Math.round((now - room.roundStartedAt) / 1000))
       )
-      : room.settings.turnDurationSec;
+      : turnSec;
 
     const guesses: RoundGuessEntry[] = [];
     for (const p of room.players) {
@@ -1535,6 +1688,12 @@ export class RoomManager {
       drawerPoints = Math.round(
         (basePoints * 0.75 + avgSpeedBonus * 0.5) * (0.6 + 0.4 * solveRatio)
       );
+      if (
+        room.settings.gameMode === 'chaos' &&
+        room.chaosModifier === 'speed_turbo'
+      ) {
+        drawerPoints = Math.round(drawerPoints * 1.5);
+      }
     }
 
     for (const dId of room.drawerIds) {
@@ -1548,6 +1707,7 @@ export class RoomManager {
       roundNumber: room.currentRound,
       drawerId: room.drawerId,
       coDrawerId: room.drawerIds[1] ?? null,
+      chaosModifier: room.chaosModifier,
       guesserId: primaryGuess?.playerId ?? null,
       word: room.currentWord.word,
       normalizedWord: room.currentWord.normalized,
@@ -2062,6 +2222,10 @@ export class RoomManager {
       telephoneTask,
       telephoneChains: showTelephoneAlbum ? room.telephoneChains : [],
       telephoneAlbum: showTelephoneAlbum ? room.telephoneAlbum : null,
+      chaosModifier: room.chaosModifier,
+      chaosColors: [...room.chaosColors],
+      activeTurnDurationSec:
+        room.activeTurnDurationSec || room.settings.turnDurationSec,
       guesserId: singleGuesserId,
       guessedPlayerIds,
       gaveUpPlayerIds,

@@ -30,6 +30,8 @@ interface ToolPaletteProps {
   disableRedo?: boolean;
   disableClear?: boolean;
   lockedColor?: string | null;
+  allowedColors?: string[] | null;
+  lockedSize?: number | null;
   onSelectTool: (tool: ToolType) => void;
   onSelectColor: (color: string) => void;
   onSelectSize: (size: number) => void;
@@ -69,6 +71,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
   disableRedo = false,
   disableClear = false,
   lockedColor = null,
+  allowedColors = null,
+  lockedSize = null,
   onSelectTool,
   onSelectColor,
   onSelectSize,
@@ -201,7 +205,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
 
       {/* Row 2: Colors (2 full rows of 8 on mobile so nothing is cut off) & Stroke Size */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 pt-2 border-t-2 border-slate-100">
-        {/* Preset Colors (or locked color badge in Collaborative Simultaneous) */}
+        {/* Preset Colors (or locked/allowed colors in Collaborative/Chaos) */}
         {lockedColor ? (
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B]">
             <span
@@ -211,6 +215,31 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             <span className="text-xs font-extrabold text-indigo-950">
               Tu color asignado en modo Colaborativo
             </span>
+          </div>
+        ) : allowedColors && allowedColors.length > 0 ? (
+          <div className="flex items-center gap-2 py-0.5">
+            <span className="text-xs font-extrabold text-indigo-950">
+              🎨 Solo 2 colores:
+            </span>
+            {allowedColors.map((c) => {
+              const active = color.toUpperCase() === c.toUpperCase() && tool !== 'eraser';
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Color ${c}`}
+                  onClick={() => {
+                    soundFX.playOptionSelect();
+                    onSelectColor(c);
+                    if (tool === 'eraser') onSelectTool('pen');
+                  }}
+                  className={`w-9 h-9 rounded-full border-[3px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
+                    active ? 'scale-110 ring-3 ring-[#FFBE0B]' : 'hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: c }}
+                />
+              );
+            })}
           </div>
         ) : (
         <div className="grid grid-cols-8 sm:flex sm:flex-wrap items-center justify-items-center gap-2 sm:gap-1.5 py-0.5">
@@ -253,6 +282,11 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
         )}
 
         {/* Size Controls (+ mobile custom color picker) */}
+        {lockedSize !== null ? (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+            🖌️ Grosor fijo: {lockedSize}px
+          </div>
+        ) : (
         <div className="flex items-center justify-between sm:justify-end gap-2">
           <div className="flex items-center gap-1.5 shrink-0">
             {QUICK_SIZES.map((s) => (
@@ -305,6 +339,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             />
           </label>
         </div>
+        )}
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  CHAOS_MODIFIERS,
   CollaborativeStyle,
   GameMode,
   LimitedInkBudget,
@@ -121,6 +122,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       emoji: '🖋️',
       label: 'Tinta Limitada',
       desc: 'Barra de tinta por píxeles recorridos',
+    },
+    {
+      id: 'chaos',
+      emoji: '🎲',
+      label: 'Modo Caos',
+      desc: 'Modificador sorpresa cada ronda',
     },
   ];
 
@@ -615,6 +622,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         >
                                           {opt.label}
                                         </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {state.settings.gameMode === 'chaos' && (
+                                  <div className="p-3 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-[#1E1B4B] space-y-2">
+                                    <div className="text-xs font-extrabold text-[#1E1B4B]">
+                                      🎲 En cada ronda gira la ruleta con uno de estos modificadores:
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {CHAOS_MODIFIERS.map((m) => (
+                                        <span
+                                          key={m.id}
+                                          className="px-2.5 py-1 rounded-xl bg-white border border-[#1E1B4B] text-[11px] font-extrabold text-slate-800 inline-flex items-center gap-1"
+                                        >
+                                          <span>{m.emoji}</span>
+                                          <span>{m.label}</span>
+                                        </span>
                                       ))}
                                     </div>
                                   </div>

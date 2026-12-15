@@ -68,7 +68,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
       ? WORD_PICK_DURATION_SEC
       : state.phase === 'telephone_prompt' || state.phase === 'telephone_guess'
         ? TELEPHONE_TEXT_DURATION_SEC
-        : state.settings.turnDurationSec;
+        : state.activeTurnDurationSec || state.settings.turnDurationSec;
   const remainingSec = Math.ceil(remainingMs / 1000);
   const pct = Math.min(100, Math.max(0, (remainingMs / (totalSec * 1000)) * 100));
 

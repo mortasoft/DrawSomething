@@ -2,6 +2,7 @@ import React from 'react';
 import { Brush, RefreshCw, Sparkles, Star } from 'lucide-react';
 import { RoomStateView } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
+import { ChaosRouletteBanner } from './ChaosRouletteBanner';
 
 interface WordPickerOverlayProps {
   state: RoomStateView;
@@ -21,10 +22,20 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
     !isPrimaryDrawer &&
     state.drawerIds.includes(state.meId);
   const drawer = state.players.find((p) => p.id === state.drawerId);
+  const roundKey = `${state.roomCode}-${state.currentRound}`;
+  const showChaosBanner =
+    state.settings.gameMode === 'chaos' && Boolean(state.chaosModifier);
 
   if (!isPrimaryDrawer) {
     return (
       <div className="arcade-card rounded-3xl p-8 sm:p-12 max-w-lg w-full mx-auto text-center space-y-5 animate-pop-in">
+        {showChaosBanner && state.chaosModifier && (
+          <ChaosRouletteBanner
+            roundKey={roundKey}
+            modifierId={state.chaosModifier}
+            chaosColors={state.chaosColors}
+          />
+        )}
         <div className="w-20 h-20 mx-auto rounded-3xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center animate-float-slow">
           <Brush className="w-10 h-10 text-[#1E1B4B]" />
         </div>
@@ -69,6 +80,14 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
           Las palabras difíciles otorgan el doble de puntos base.
         </p>
       </div>
+
+      {showChaosBanner && state.chaosModifier && (
+        <ChaosRouletteBanner
+          roundKey={roundKey}
+          modifierId={state.chaosModifier}
+          chaosColors={state.chaosColors}
+        />
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {choices.map((entry) => {

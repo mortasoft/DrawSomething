@@ -13,6 +13,7 @@ import {
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  CHAOS_MODIFIERS,
   MAX_PLAYERS,
   REMATCH_DELAY_SEC,
   RoomStateView,
@@ -96,6 +97,15 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
           <div className="text-xs font-extrabold text-slate-500">
             Dibujó: {drawerName}
           </div>
+          {record.chaosModifier && (() => {
+            const mod = CHAOS_MODIFIERS.find((m) => m.id === record.chaosModifier);
+            return mod ? (
+              <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-fuchsia-100 border border-[#1E1B4B] text-[10px] font-extrabold text-[#1E1B4B]">
+                <span>{mod.emoji}</span>
+                <span>{mod.label}</span>
+              </div>
+            ) : null;
+          })()}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {record.operations.length > 0 && (
