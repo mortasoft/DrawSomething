@@ -2,11 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Eye, Flag, Maximize2, Minimize2, Monitor, Sparkles, WifiOff } from 'lucide-react';
 import {
   CHAOS_GIANT_BRUSH_SIZE,
+  ChatMessage,
+  DrawCommitData,
   DrawOperation,
   FillOperation,
   PlayerAvatar,
   RoomMemberRole,
   RoomSettings,
+  RoomStatePatch,
   RoomStateView,
   StrokeOperation,
   ToolType,
@@ -124,11 +127,40 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     });
   };
 
+  const applyAuthoritativeDrawCommit = (data?: DrawCommitData) => {
+    if (!data?.operation) return;
+    const authoritative = data.operation;
+    setRoomState((prev) => {
+      if (!prev) return prev;
+      const idx = prev.operations.findIndex((op) => op.id === authoritative.id);
+      let operations = prev.operations;
+      if (idx === -1) {
+        operations = [...prev.operations, authoritative];
+      } else if (operations[idx] !== authoritative) {
+        operations = operations.slice();
+        operations[idx] = authoritative;
+      }
+      return {
+        ...prev,
+        operations,
+        inkUsed:
+          typeof data.inkUsed === 'number' ? data.inkUsed : prev.inkUsed,
+        strokesUsed:
+          typeof data.strokesUsed === 'number'
+            ? data.strokesUsed
+            : prev.strokesUsed,
+      };
+    });
+  };
+
   const flushPendingDrawerOps = async () => {
     while (pendingDrawerOpsRef.current.length > 0 && socket.connected) {
       const next = pendingDrawerOpsRef.current[0];
-      const res = await emitWithAck(next.event, { operation: next.op });
+      const res = await emitWithAck<DrawCommitData>(next.event, {
+        operation: next.op,
+      });
       if (!res.ok) break;
+      applyAuthoritativeDrawCommit(res.data);
       pendingDrawerOpsRef.current.shift();
     }
   };
@@ -196,16 +228,18 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     op: DrawOperation
   ) => {
     appendLocalOperation(op);
-    const res = await emitWithAck(event, { operation: op });
-    if (!res.ok) {
-      if (!pendingDrawerOpsRef.current.some((item) => item.op.id === op.id)) {
-        pendingDrawerOpsRef.current.push({ event, op });
-      }
-      if (!socket.connected) {
-        socket.connect();
-      } else {
-        void syncOrRejoinRoom();
-      }
+    const res = await emitWithAck<DrawCommitData>(event, { operation: op });
+    if (res.ok) {
+      applyAuthoritativeDrawCommit(res.data);
+      return;
+    }
+    if (!pendingDrawerOpsRef.current.some((item) => item.op.id === op.id)) {
+      pendingDrawerOpsRef.current.push({ event, op });
+    }
+    if (!socket.connected) {
+      socket.connect();
+    } else {
+      void syncOrRejoinRoom();
     }
   };
 
@@ -263,6 +297,31 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       appendLocalOperation(op);
     };
 
+    const onStatePatch = (patch: RoomStatePatch) => {
+      if (!patch) return;
+      setRoomState((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev };
+        if (typeof patch.inkUsed === 'number') next.inkUsed = patch.inkUsed;
+        if (typeof patch.strokesUsed === 'number') {
+          next.strokesUsed = patch.strokesUsed;
+        }
+        return next;
+      });
+    };
+
+    const onChatReceived = (message: ChatMessage) => {
+      if (!message?.id) return;
+      setRoomState((prev) => {
+        if (!prev) return prev;
+        if (prev.messages.some((m) => m.id === message.id)) return prev;
+        return {
+          ...prev,
+          messages: [...prev.messages, message].slice(-30),
+        };
+      });
+    };
+
     const onConnect = () => {
       setIsDisconnected(false);
       void syncOrRejoinRoom();
@@ -290,6 +349,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     };
 
     socket.on('room:state', onState);
+    socket.on('room:state_patch', onStatePatch);
+    socket.on('chat:received', onChatReceived);
     socket.on('guess:wrong', onWrongGuess);
     socket.on('draw:op_committed', onRemoteOpCommitted);
     socket.on('connect', onConnect);
@@ -304,6 +365,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
     return () => {
       socket.off('room:state', onState);
+      socket.off('room:state_patch', onStatePatch);
+      socket.off('chat:received', onChatReceived);
       socket.off('guess:wrong', onWrongGuess);
       socket.off('draw:op_committed', onRemoteOpCommitted);
       socket.off('connect', onConnect);

@@ -5,13 +5,16 @@ import { io as ioClient, Socket } from 'socket.io-client';
 import {
   AckResult,
   ChatMessage,
+  DrawCommitData,
   ReactionBroadcast,
+  RoomStatePatch,
   RoomStateView,
   SCRABBLE_RACK_SIZE,
   StrokeOperation,
   WORD_BANK,
   generateScrabbleTiles,
   normalizeWord,
+  validateWordInput,
 } from '@drawsomething/shared';
 import { RoomManager } from './roomManager.js';
 import { createDrawServer } from './index.js';
@@ -34,7 +37,7 @@ test('normalizeWord preserves Ñ and strips accents across word bank', () => {
     for (const diff of ['easy', 'hard'] as const) {
       for (const entry of WORD_BANK[lang][diff]) {
         assert.ok(
-          entry.normalized.length >= 3 && entry.normalized.length <= 10,
+          entry.normalized.length >= 3 && entry.normalized.length <= SCRABBLE_RACK_SIZE,
           `Invalid word length: ${entry.word} -> ${entry.normalized}`
         );
         assert.match(entry.normalized, /^[A-ZÑ]+$/);
@@ -170,6 +173,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
   let latest2: RoomStateView | null = null;
   let chatReceivedOn2: ChatMessage | null = null;
   let reactionReceivedOn2: ReactionBroadcast | null = null;
+  let drawPatchOn2: RoomStatePatch | null = null;
   c1.on('room:state', (s: RoomStateView) => {
     latest1 = s;
   });
@@ -181,6 +185,9 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
   });
   c2.on('reaction:received', (reaction: ReactionBroadcast) => {
     reactionReceivedOn2 = reaction;
+  });
+  c2.on('room:state_patch', (patch: RoomStatePatch) => {
+    drawPatchOn2 = patch;
   });
 
   const emitAck = <T = undefined>(
@@ -227,17 +234,27 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     });
     assert.equal(joined.ok, true);
 
-    // Quick lobby chat + reactions are validated and broadcast
+    // Quick lobby chat + reactions are validated and broadcast incrementally
     const lobbyChat = await emitAck(c1, 'chat:send', { messageId: 'hello' });
     assert.equal(lobbyChat.ok, true);
-    await waitFor(
-      () =>
-        chatReceivedOn2 !== null &&
-        (latest2?.messages.length ?? 0) === 1
-    );
+    await waitFor(() => chatReceivedOn2 !== null);
     assert.equal(chatReceivedOn2!.text, '¡Hola! 👋');
     assert.equal(chatReceivedOn2!.nickname, 'Sofi');
     assert.equal(chatReceivedOn2!.context, 'lobby');
+    assert.equal(chatReceivedOn2!.playerId, 'tok-1');
+
+    // Chat history is still present when a client resynchronizes
+    assert.equal(
+      (
+        await emitAck(c2, 'room:sync', {
+          roomCode,
+          playerToken: 'tok-2',
+          nickname: 'Mateo',
+        })
+      ).ok,
+      true
+    );
+    await waitFor(() => (latest2?.messages.length ?? 0) === 1);
     assert.equal(latest2!.messages[0].playerId, 'tok-1');
 
     const invalidChat = await emitAck(c2, 'chat:send', {
@@ -338,10 +355,18 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
         ],
         seed: 42,
       };
-      const committed = await emitAck(drawerSocket, 'draw:stroke_commit', {
-        operation: op,
-      });
+      const committed = await emitAck<DrawCommitData>(
+        drawerSocket,
+        'draw:stroke_commit',
+        {
+          operation: op,
+        }
+      );
       assert.equal(committed.ok, true);
+      assert.equal(committed.data?.operation.id, op.id);
+      assert.equal(typeof committed.data?.inkUsed, 'number');
+      assert.equal(typeof committed.data?.strokesUsed, 'number');
+      await waitFor(() => drawPatchOn2 !== null);
 
       if (round === 1) {
         assert.equal((await emitAck(drawerSocket, 'draw:undo')).ok, true);
@@ -1508,5 +1533,62 @@ test('RoomManager runs Chaos Mode without immediate modifier repeats and enforce
     assert.equal(new Set(seenModifiers).size, 7);
   } finally {
     rm.dispose();
+  }
+});
+
+test('WORD_BANK has zero duplicates, valid words, long 10-12 letter words, and populated themes', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const seen = new Set<string>();
+    const catCounts = new Map<string, { easy: number; hard: number }>();
+    let len10Plus = 0;
+    let len11Plus = 0;
+
+    for (const difficulty of ['easy', 'hard'] as const) {
+      for (const entry of WORD_BANK[lang][difficulty]) {
+        const validation = validateWordInput({
+          word: entry.word,
+          category: entry.category,
+          language: lang,
+          difficulty,
+        });
+        assert.equal(
+          validation.ok,
+          true,
+          `Invalid word ${entry.word} (${lang}/${difficulty})`
+        );
+        assert.equal(
+          seen.has(entry.normalized),
+          false,
+          `Duplicate word ${entry.normalized} in ${lang}`
+        );
+        seen.add(entry.normalized);
+        if (entry.normalized.length >= 10) len10Plus += 1;
+        if (entry.normalized.length >= 11) len11Plus += 1;
+
+        const c = catCounts.get(entry.category) ?? { easy: 0, hard: 0 };
+        c[difficulty] += 1;
+        catCounts.set(entry.category, c);
+      }
+    }
+
+    assert.ok(len10Plus >= 100, `Expected >= 100 words of 10+ letters in ${lang}, got ${len10Plus}`);
+    assert.ok(len11Plus >= 30, `Expected >= 30 words of 11+ letters in ${lang}, got ${len11Plus}`);
+
+    for (const [cat, counts] of catCounts.entries()) {
+      assert.ok(
+        counts.easy + counts.hard >= 28,
+        `Category ${cat} in ${lang} has only ${counts.easy + counts.hard} words`
+      );
+      assert.ok(counts.easy >= 6, `Category ${cat} easy count too low in ${lang}`);
+      assert.ok(counts.hard >= 10, `Category ${cat} hard count too low in ${lang}`);
+    }
+
+    const requiredCats =
+      lang === 'es'
+        ? ['Anime', 'Cine', 'Series', 'Ciberseguridad']
+        : ['Anime', 'Movies', 'Series', 'Cybersecurity'];
+    for (const cat of requiredCats) {
+      assert.ok(catCounts.has(cat), `Missing category ${cat} in ${lang}`);
+    }
   }
 });

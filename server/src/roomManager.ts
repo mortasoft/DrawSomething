@@ -1246,11 +1246,26 @@ export class RoomManager {
     return this.getActiveDrawerIds(room).includes(playerToken);
   }
 
+  private getStrokesUsed(room: InternalRoom): number {
+    return room.settings.gameMode === 'one_line'
+      ? room.operations.filter(
+          (o) => o.type === 'stroke' && o.tool !== 'eraser'
+        ).length
+      : 0;
+  }
+
   public commitOperation(
     roomCode: string,
     playerToken: string,
     op: StrokeOperation | FillOperation | ClearOperation
-  ): { ok: true; operation: DrawOperation } | { ok: false; error: string } {
+  ):
+    | {
+        ok: true;
+        operation: DrawOperation;
+        inkUsed: number;
+        strokesUsed: number;
+      }
+    | { ok: false; error: string } {
     const room = this.rooms.get(roomCode);
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
     if (room.phase !== 'drawing' || !this.getActiveDrawerIds(room).includes(playerToken)) {
@@ -1259,7 +1274,12 @@ export class RoomManager {
 
     if (room.operations.some((existing) => existing.id === op.id)) {
       const existing = room.operations.find((e) => e.id === op.id)!;
-      return { ok: true, operation: existing };
+      return {
+        ok: true,
+        operation: existing,
+        inkUsed: room.inkUsed,
+        strokesUsed: this.getStrokesUsed(room),
+      };
     }
 
     let nextOp: DrawOperation = { ...op, authorId: playerToken };
@@ -1384,7 +1404,12 @@ export class RoomManager {
     room.operations.push(nextOp);
     room.redoStack = [];
     room.lastActivityAt = Date.now();
-    return { ok: true, operation: nextOp };
+    return {
+      ok: true,
+      operation: nextOp,
+      inkUsed: room.inkUsed,
+      strokesUsed: this.getStrokesUsed(room),
+    };
   }
 
   public undo(
@@ -2131,12 +2156,7 @@ export class RoomManager {
         : null;
 
     const activeDrawerIds = this.getActiveDrawerIds(room);
-    const strokesUsed =
-      room.settings.gameMode === 'one_line'
-        ? room.operations.filter(
-            (o) => o.type === 'stroke' && o.tool !== 'eraser'
-          ).length
-        : 0;
+    const strokesUsed = this.getStrokesUsed(room);
 
     let telephoneTask: TelephoneTaskView | null = null;
     if (

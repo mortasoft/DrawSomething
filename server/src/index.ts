@@ -8,11 +8,13 @@ import { Server, Socket } from 'socket.io';
 import {
   AckResult,
   ClearPayload,
+  DrawCommitData,
   DrawOperation,
   FillPayload,
   PlayerAvatar,
   RoomMemberRole,
   RoomSettings,
+  RoomStatePatch,
   StrokeCommitPayload,
   StrokePointsPayload,
   StrokeStartPayload,
@@ -77,7 +79,16 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   let roomManager: RoomManager;
 
-  const broadcastRoomState = (roomCode: string) => {
+  const ROOM_STATE_MIN_INTERVAL_MS = 40;
+  const pendingRoomBroadcasts = new Map<
+    string,
+    {
+      timer: ReturnType<typeof setTimeout> | null;
+      lastSentAt: number;
+    }
+  >();
+
+  const emitRoomState = (roomCode: string) => {
     const tokens = roomManager.getRoomMemberTokens(roomCode);
     for (const token of tokens) {
       const view = roomManager.getStateView(roomCode, token);
@@ -89,6 +100,43 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       }
     }
   };
+
+  const broadcastRoomState = (roomCode: string) => {
+    const now = Date.now();
+    let entry = pendingRoomBroadcasts.get(roomCode);
+    if (!entry) {
+      entry = { timer: null, lastSentAt: 0 };
+      pendingRoomBroadcasts.set(roomCode, entry);
+    }
+
+    if (!entry.timer && now - entry.lastSentAt >= ROOM_STATE_MIN_INTERVAL_MS) {
+      emitRoomState(roomCode);
+      entry.lastSentAt = Date.now();
+      return;
+    }
+
+    // Coalesce rapid bursts (chat, guesses, sequential actions) into one
+    // trailing broadcast so every client still receives the latest state.
+    if (entry.timer) return;
+    const delay = Math.max(0, ROOM_STATE_MIN_INTERVAL_MS - (now - entry.lastSentAt));
+    entry.timer = setTimeout(() => {
+      const current = pendingRoomBroadcasts.get(roomCode);
+      if (!current) return;
+      current.timer = null;
+      emitRoomState(roomCode);
+      current.lastSentAt = Date.now();
+      if (roomManager.getRoomMemberTokens(roomCode).length === 0) {
+        pendingRoomBroadcasts.delete(roomCode);
+      }
+    }, delay);
+  };
+
+  server.on('close', () => {
+    for (const entry of pendingRoomBroadcasts.values()) {
+      if (entry.timer) clearTimeout(entry.timer);
+    }
+    pendingRoomBroadcasts.clear();
+  });
 
   roomManager = new RoomManager({
     ...options,
@@ -389,7 +437,10 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
     socket.on(
       'draw:stroke_commit',
-      (payload: StrokeCommitPayload, ack?: (res: AckResult) => void) => {
+      (
+        payload: StrokeCommitPayload,
+        ack?: (res: AckResult<DrawCommitData>) => void
+      ) => {
         const meta = socketMetaById.get(socket.id);
         if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
         const res = roomManager.commitOperation(
@@ -399,14 +450,28 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         );
         if (!res.ok) return ack?.({ ok: false, error: res.error });
         socket.to(meta.roomCode).emit('draw:op_committed', res.operation);
-        broadcastRoomState(meta.roomCode);
-        ack?.({ ok: true });
+        const patch: RoomStatePatch = {
+          inkUsed: res.inkUsed,
+          strokesUsed: res.strokesUsed,
+        };
+        socket.to(meta.roomCode).emit('room:state_patch', patch);
+        ack?.({
+          ok: true,
+          data: {
+            operation: res.operation,
+            inkUsed: res.inkUsed,
+            strokesUsed: res.strokesUsed,
+          },
+        });
       }
     );
 
     socket.on(
       'draw:fill',
-      (payload: FillPayload, ack?: (res: AckResult) => void) => {
+      (
+        payload: FillPayload,
+        ack?: (res: AckResult<DrawCommitData>) => void
+      ) => {
         const meta = socketMetaById.get(socket.id);
         if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
         const res = roomManager.commitOperation(
@@ -416,8 +481,19 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         );
         if (!res.ok) return ack?.({ ok: false, error: res.error });
         socket.to(meta.roomCode).emit('draw:op_committed', res.operation);
-        broadcastRoomState(meta.roomCode);
-        ack?.({ ok: true });
+        const patch: RoomStatePatch = {
+          inkUsed: res.inkUsed,
+          strokesUsed: res.strokesUsed,
+        };
+        socket.to(meta.roomCode).emit('room:state_patch', patch);
+        ack?.({
+          ok: true,
+          data: {
+            operation: res.operation,
+            inkUsed: res.inkUsed,
+            strokesUsed: res.strokesUsed,
+          },
+        });
       }
     );
 
@@ -485,11 +561,16 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
             playerId: meta.playerToken,
             nickname: res.nickname,
           });
+          ack?.({
+            ok: true,
+            data: { correct: false, guess: res.normalizedGuess },
+          });
+          return;
         }
         broadcastRoomState(meta.roomCode);
         ack?.({
           ok: true,
-          data: { correct: res.correct, guess: res.normalizedGuess },
+          data: { correct: true, guess: res.normalizedGuess },
         });
       }
     );
@@ -518,7 +599,6 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         );
         if (!res.ok) return ack?.({ ok: false, error: res.error });
         io.to(meta.roomCode).emit('chat:received', res.message);
-        broadcastRoomState(meta.roomCode);
         ack?.({ ok: true, data: { message: res.message } });
       }
     );

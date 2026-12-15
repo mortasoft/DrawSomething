@@ -16,6 +16,7 @@ interface TimelapsePlayerProps {
   autoPlay?: boolean;
   loop?: boolean;
   compact?: boolean;
+  startAtEnd?: boolean;
   downloadFilename?: string;
 }
 
@@ -33,6 +34,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
   autoPlay = true,
   loop = false,
   compact = false,
+  startAtEnd = false,
   downloadFilename,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -60,10 +62,16 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
     autoPlay && timeline.totalUnits > 0
   );
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(
+    startAtEnd && timeline.totalUnits > 0 ? 1 : 0
+  );
 
-  const unitCursorRef = useRef(0);
-  const committedOpCountRef = useRef(0);
+  const unitCursorRef = useRef(
+    startAtEnd && timeline.totalUnits > 0 ? timeline.totalUnits : 0
+  );
+  const committedOpCountRef = useRef(
+    startAtEnd && timeline.totalUnits > 0 ? operations.length : 0
+  );
   const playingRef = useRef(playing);
   const speedRef = useRef(speed);
   const loopRef = useRef(loop);
@@ -166,16 +174,23 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
 
   // Reset when operations change
   useEffect(() => {
-    unitCursorRef.current = 0;
-    committedOpCountRef.current = 0;
-    const { base } = ensureOffscreenCanvases();
+    const initialAtEnd = startAtEnd && timeline.totalUnits > 0;
+    unitCursorRef.current = initialAtEnd ? timeline.totalUnits : 0;
+    committedOpCountRef.current = initialAtEnd ? operations.length : 0;
+    const { base, scratch } = ensureOffscreenCanvases();
     const baseCtx = base.getContext('2d');
-    if (baseCtx) clearCanvasWhite(baseCtx);
-    renderAtUnit(0);
-    setProgress(0);
+    if (baseCtx) {
+      if (initialAtEnd) {
+        renderOperations(baseCtx, operations, scratch);
+      } else {
+        clearCanvasWhite(baseCtx);
+      }
+    }
+    renderAtUnit(unitCursorRef.current);
+    setProgress(initialAtEnd ? 1 : 0);
     setPlaying(autoPlay && timeline.totalUnits > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeline, autoPlay]);
+  }, [timeline, autoPlay, startAtEnd]);
 
   useEffect(() => {
     if (!playing || timeline.totalUnits === 0) return;
@@ -282,6 +297,14 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
         {timeline.totalUnits === 0 && (
           <div className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-slate-400">
             Sin trazos en esta ronda
+          </div>
+        )}
+        {compact && timeline.totalUnits > 0 && (
+          <div className="absolute left-0 right-0 bottom-0 h-1.5 bg-slate-200/70 pointer-events-none">
+            <div
+              className="h-full bg-[#FFBE0B] transition-[width] duration-75"
+              style={{ width: `${Math.round(progress * 100)}%` }}
+            />
           </div>
         )}
         {compact && timeline.totalUnits > 0 && !playing && (

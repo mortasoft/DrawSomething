@@ -461,6 +461,17 @@ export interface AckResult<T = undefined> {
   data?: T;
 }
 
+export interface DrawCommitData {
+  operation: DrawOperation;
+  inkUsed: number;
+  strokesUsed: number;
+}
+
+export interface RoomStatePatch {
+  inkUsed?: number;
+  strokesUsed?: number;
+}
+
 export const AVATAR_COLORS = [
   '#FF4D6D',
   '#FF9F1C',

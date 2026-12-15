@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -23,6 +23,7 @@ import {
 import { AudioControls } from './AudioControls';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 import { TimelapseModal } from './TimelapseModal';
+import { TimelapsePlayer } from './TimelapsePlayer';
 import { soundFX } from '../utils/sound';
 
 interface GalleryCardProps {
@@ -36,19 +37,13 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
   drawerName,
   onWatchTimelapse,
 }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const handleDownload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     renderOperations(ctx, record.operations);
-  }, [record]);
-
-  const handleDownload = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
     soundFX.playCopy();
     const link = document.createElement('a');
     link.download = `dibujaya-ronda-${record.roundNumber}-${record.normalizedWord.toLowerCase()}.png`;
@@ -58,18 +53,18 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
 
   return (
     <div className="arcade-card-sm rounded-3xl p-3.5 space-y-3 flex flex-col">
-      <div className="relative rounded-2xl border-2 border-[#1E1B4B] overflow-hidden bg-white aspect-[3/2]">
-        <canvas
-          ref={canvasRef}
-          width={CANVAS_WIDTH}
-          height={CANVAS_HEIGHT}
-          className="w-full h-full block"
+      <div className="relative">
+        <TimelapsePlayer
+          operations={record.operations}
+          compact
+          autoPlay={false}
+          startAtEnd
         />
-        <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs">
+        <span className="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs">
           Ronda {record.roundNumber}
         </span>
         <span
-          className={`absolute top-2 right-2 px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 ${record.guessed
+          className={`absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 ${record.guessed
               ? 'bg-[#06D6A0] text-[#1E1B4B]'
               : 'bg-rose-500 text-white'
             }`}
