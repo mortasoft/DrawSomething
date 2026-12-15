@@ -14,7 +14,8 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
   onPickWord,
   onReroll,
 }) => {
-  const isDrawer = state.meId === state.drawerId;
+  const isSpectator = state.meRole === 'spectator';
+  const isDrawer = state.meRole === 'player' && state.meId === state.drawerId;
   const drawer = state.players.find((p) => p.id === state.drawerId);
 
   if (!isDrawer) {
@@ -25,17 +26,19 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
         </div>
         <div className="space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold">
-            ¡Prepárate para adivinar!
+            {isSpectator ? 'Esperando el siguiente dibujo...' : '¡Prepárate para adivinar!'}
           </h2>
           <p className="font-bold text-slate-600 text-base">
             <span className="text-[#FF4D6D] font-extrabold">
-              {drawer?.nickname ?? 'Tu rival'}
+              {drawer?.nickname ?? 'El dibujante'}
             </span>{' '}
             está eligiendo entre 2 palabras para dibujar...
           </p>
         </div>
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-indigo-950">
-          Usa el mouse o tu teclado físico cuando aparezcan las fichas
+          {isSpectator
+            ? 'Modo Espectador · Disfruta el dibujo en vivo'
+            : 'Usa el mouse o tu teclado físico cuando aparezcan las fichas'}
         </div>
       </div>
     );

@@ -6,6 +6,53 @@ export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
 export const REMATCH_DELAY_SEC = 10;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
+export const MAX_SPECTATORS = 12;
+
+export const AVATAR_ICONS = [
+  '🎨',
+  '🦊',
+  '🐱',
+  '🐶',
+  '🐸',
+  '🦁',
+  '🐼',
+  '🦄',
+  '🐙',
+  '🦖',
+  '🤖',
+  '👽',
+  '👻',
+  '🧙',
+  '👑',
+  '⚡',
+  '🔥',
+  '🌟',
+  '🍕',
+  '🎮',
+] as const;
+
+export type AvatarIcon = (typeof AVATAR_ICONS)[number];
+export type AvatarMode = 'initial' | 'icon' | 'drawing';
+
+export interface PlayerAvatar {
+  mode: AvatarMode;
+  icon?: AvatarIcon | null;
+  imageData?: string | null;
+}
+
+export interface CategorySummary {
+  name: string;
+  easy: number;
+  hard: number;
+  total: number;
+}
+
+export interface ThemePack {
+  id: string;
+  label: string;
+  emoji: string;
+  categories: readonly string[];
+}
 
 export type Language = 'es' | 'en';
 export type WordDifficulty = 'easy' | 'hard';
@@ -90,16 +137,28 @@ export interface RoomSettings {
   totalRounds: 4 | 6 | 8 | 10 | 12;
   turnDurationSec: 60 | 90 | 120;
   language: Language;
+  selectedCategories: string[];
 }
 
 export interface PlayerInfo {
   id: string;
   nickname: string;
   avatarColor: string;
+  avatar?: PlayerAvatar;
   score: number;
   connected: boolean;
   isHost: boolean;
 }
+
+export interface SpectatorInfo {
+  id: string;
+  nickname: string;
+  avatarColor: string;
+  avatar?: PlayerAvatar;
+  connected: boolean;
+}
+
+export type RoomMemberRole = 'player' | 'spectator';
 
 export type RoomPhase =
   | 'lobby'
@@ -177,6 +236,7 @@ export interface ChatMessage {
   playerId: string;
   nickname: string;
   avatarColor: string;
+  avatar?: PlayerAvatar;
   text: string;
   context: QuickMessageContext;
   createdAt: number;
@@ -188,6 +248,7 @@ export interface ReactionBroadcast {
   playerId: string;
   nickname: string;
   avatarColor: string;
+  avatar?: PlayerAvatar;
   createdAt: number;
 }
 
@@ -196,7 +257,10 @@ export interface RoomStateView {
   phase: RoomPhase;
   settings: RoomSettings;
   players: PlayerInfo[];
+  spectators: SpectatorInfo[];
   meId: string;
+  meRole: RoomMemberRole;
+  availableCategories: CategorySummary[];
   currentRound: number;
   drawerId: string | null;
   guesserId: string | null;
@@ -256,6 +320,7 @@ export interface GuessResultPayload {
 export interface AckResult<T = undefined> {
   ok: boolean;
   error?: string;
+  canSpectate?: boolean;
   data?: T;
 }
 

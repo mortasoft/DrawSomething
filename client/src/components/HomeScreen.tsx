@@ -1,16 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Brush, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
-import { AVATAR_COLORS } from '@drawsomething/shared';
+import { Brush, Eye, Pencil, ShieldCheck, Sparkles, Tv, Users, X, Zap } from 'lucide-react';
+import { AVATAR_COLORS, PlayerAvatar } from '@drawsomething/shared';
 import { AudioControls } from './AudioControls';
+import { AvatarEditorModal } from './AvatarEditorModal';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { loadSavedAvatar, saveAvatar } from '../utils/avatarStorage';
 import { soundFX } from '../utils/sound';
 
 interface HomeScreenProps {
   initialRoomCode?: string;
   inviteRoomCode?: string;
+  inviteAsSpectator?: boolean;
+  canSpectateRoomCode?: string | null;
   loading: boolean;
   error: string | null;
-  onCreateRoom: (nickname: string, avatarColor: string) => void;
-  onJoinRoom: (roomCode: string, nickname: string, avatarColor: string) => void;
+  onCreateRoom: (nickname: string, avatarColor: string, avatar: PlayerAvatar) => void;
+  onJoinRoom: (
+    roomCode: string,
+    nickname: string,
+    avatarColor: string,
+    asSpectator?: boolean,
+    avatar?: PlayerAvatar
+  ) => void;
   onDismissInvite?: () => void;
   onOpenAdmin?: () => void;
   musicEnabled: boolean;
@@ -24,6 +35,8 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   initialRoomCode = '',
   inviteRoomCode = '',
+  inviteAsSpectator = false,
+  canSpectateRoomCode = null,
   loading,
   error,
   onCreateRoom,
@@ -50,6 +63,8 @@ const [avatarColor, setAvatarColor] = useState<string>(
     localStorage.getItem('drawsomething_color') ||
     AVATAR_COLORS[0]
 );
+const [avatar, setAvatar] = useState<PlayerAvatar>(() => loadSavedAvatar());
+const [showAvatarEditor, setShowAvatarEditor] = useState(false);
 const [localError, setLocalError] = useState<string | null>(null);
 
 useEffect(() => {
@@ -75,10 +90,10 @@ const handleCreate = (e: React.FormEvent) => {
   const clean = validateNickname();
   if (!clean) return;
   soundFX.playConfirm();
-  onCreateRoom(clean, avatarColor);
+  onCreateRoom(clean, avatarColor, avatar);
 };
 
-const handleJoin = (e: React.FormEvent) => {
+const handleJoin = (e: React.FormEvent, asSpectator = false) => {
   e.preventDefault();
   const clean = validateNickname();
   if (!clean) return;
@@ -89,15 +104,22 @@ const handleJoin = (e: React.FormEvent) => {
     return;
   }
   soundFX.playConfirm();
-  onJoinRoom(code, clean, avatarColor);
+  onJoinRoom(code, clean, avatarColor, asSpectator, avatar);
 };
 
-const handleInviteJoin = (e: React.FormEvent) => {
+const handleInviteJoin = (e: React.FormEvent, asSpectator = inviteAsSpectator) => {
   e.preventDefault();
   const clean = validateNickname();
   if (!clean || !inviteRoomCode) return;
   soundFX.playConfirm();
-  onJoinRoom(inviteRoomCode, clean, avatarColor);
+  onJoinRoom(inviteRoomCode, clean, avatarColor, asSpectator, avatar);
+};
+
+const handleSpectateFallback = () => {
+  if (!canSpectateRoomCode) return;
+  const clean = nickname.trim().length >= 2 ? nickname.trim() : 'Espectador';
+  soundFX.playConfirm();
+  onJoinRoom(canSpectateRoomCode, clean, avatarColor, true, avatar);
 };
 
 const shownError = localError || error;
@@ -141,12 +163,25 @@ return (
           </label>
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
             <div className="flex items-center gap-3 flex-1">
-              <div
-                className="w-12 h-12 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] shrink-0 flex items-center justify-center text-white font-display text-xl font-bold"
-                style={{ backgroundColor: avatarColor }}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playButtonClick();
+                  setShowAvatarEditor(true);
+                }}
+                title="Personalizar avatar"
+                className="relative group cursor-pointer shrink-0"
               >
-                {(nickname.trim()[0] || '?').toUpperCase()}
-              </div>
+                <PlayerAvatarBadge
+                  nickname={nickname}
+                  avatarColor={avatarColor}
+                  avatar={avatar}
+                  size="lg"
+                />
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
+                  <Pencil className="w-2.5 h-2.5 text-[#1E1B4B]" />
+                </span>
+              </button>
               <input
                 type="text"
                 maxLength={18}
@@ -178,8 +213,19 @@ return (
         </div>
 
         {shownError && (
-          <div className="p-3 rounded-2xl bg-rose-100 border-[2.5px] border-rose-600 text-rose-800 font-extrabold text-sm text-center">
-            {shownError}
+          <div className="p-3 rounded-2xl bg-rose-100 border-[2.5px] border-rose-600 text-rose-800 font-extrabold text-sm text-center space-y-2">
+            <div>{shownError}</div>
+            {canSpectateRoomCode && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleSpectateFallback}
+                className="arcade-btn px-4 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Eye className="w-4 h-4" />
+                Entrar como Espectador / TV
+              </button>
+            )}
           </div>
         )}
 
@@ -219,13 +265,24 @@ return (
                 className="mt-2 w-full px-3 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-display font-bold text-center tracking-widest uppercase focus:outline-none focus:ring-3 focus:ring-[#3A86FF]/40"
               />
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#2EC4B6] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
-            >
-              {loading ? 'Entrando...' : 'Entrar a Jugar'}
-            </button>
+            <div className="space-y-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#2EC4B6] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
+              >
+                {loading ? 'Entrando...' : 'Entrar a Jugar'}
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={(e) => handleJoin(e, true)}
+                className="arcade-btn w-full py-2 px-3 rounded-xl bg-white text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Tv className="w-3.5 h-3.5 text-[#3A86FF]" />
+                Ver como Espectador / TV
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -309,12 +366,25 @@ return (
 
           <div className="space-y-3">
             <div className="flex items-center gap-2.5">
-              <div
-                className="w-11 h-11 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] shrink-0 flex items-center justify-center text-white font-display text-xl font-bold"
-                style={{ backgroundColor: avatarColor }}
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playButtonClick();
+                  setShowAvatarEditor(true);
+                }}
+                title="Personalizar avatar"
+                className="relative cursor-pointer shrink-0"
               >
-                {(nickname.trim()[0] || '?').toUpperCase()}
-              </div>
+                <PlayerAvatarBadge
+                  nickname={nickname}
+                  avatarColor={avatarColor}
+                  avatar={avatar}
+                  size="lg"
+                />
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
+                  <Pencil className="w-2.5 h-2.5 text-[#1E1B4B]" />
+                </span>
+              </button>
               <input
                 type="text"
                 autoFocus
@@ -357,10 +427,39 @@ return (
             disabled={loading}
             className="arcade-btn w-full py-3.5 px-4 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
           >
-            {loading ? 'Entrando a la sala...' : '¡Entrar a la Sala!'}
+            {loading
+              ? 'Entrando a la sala...'
+              : inviteAsSpectator
+                ? 'Entrar como Espectador'
+                : '¡Entrar a la Sala!'}
           </button>
+          {!inviteAsSpectator && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={(e) => handleInviteJoin(e, true)}
+              className="arcade-btn w-full py-2.5 px-4 rounded-xl bg-indigo-50 text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Tv className="w-4 h-4 text-[#3A86FF]" />
+              Entrar como Espectador / TV
+            </button>
+          )}
         </form>
       </div>
+    )}
+
+    {showAvatarEditor && (
+      <AvatarEditorModal
+        nickname={nickname}
+        initialColor={avatarColor}
+        initialAvatar={avatar}
+        onSave={({ avatarColor: nextColor, avatar: nextAvatar }) => {
+          setAvatarColor(nextColor);
+          setAvatar(nextAvatar);
+          saveAvatar(nextAvatar);
+        }}
+        onClose={() => setShowAvatarEditor(false)}
+      />
     )}
   </div>
 );

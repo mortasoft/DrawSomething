@@ -1,7 +1,9 @@
 import {
+  CategorySummary,
   Language,
   SCRABBLE_RACK_SIZE,
   ScrabbleTile,
+  ThemePack,
   WordBankMap,
   WordDifficulty,
   WordEntry,
@@ -1216,4 +1218,103 @@ export function generateScrabbleTiles(
     letter,
     eliminated: false,
   }));
+}
+
+export const THEME_PACKS: Record<Language, readonly ThemePack[]> = {
+  es: [
+    { id: 'all', label: 'Todas', emoji: '🎲', categories: [] },
+    {
+      id: 'nature',
+      label: 'Animales y Naturaleza',
+      emoji: '🦁',
+      categories: ['Animales', 'Naturaleza', 'Lugares'],
+    },
+    {
+      id: 'pop',
+      label: 'Cultura Pop y Fantasía',
+      emoji: '🎬',
+      categories: ['Personajes', 'Videojuegos', 'Cine', 'Fantasía', 'Mitología'],
+    },
+    {
+      id: 'everyday',
+      label: 'Comida y Cotidiano',
+      emoji: '🍕',
+      categories: ['Comida', 'Objetos', 'Ropa', 'Cuerpo', 'Transporte'],
+    },
+    {
+      id: 'brainy',
+      label: 'Ciencia, Arte y Acción',
+      emoji: '🚀',
+      categories: [
+        'Ciencia',
+        'Tecnología',
+        'Espacio',
+        'Deportes',
+        'Profesiones',
+        'Música',
+        'Juegos',
+      ],
+    },
+  ],
+  en: [
+    { id: 'all', label: 'All Words', emoji: '🎲', categories: [] },
+    {
+      id: 'nature',
+      label: 'Animals & Nature',
+      emoji: '🦁',
+      categories: ['Animals', 'Nature', 'Places'],
+    },
+    {
+      id: 'pop',
+      label: 'Pop Culture & Fantasy',
+      emoji: '🎬',
+      categories: ['Characters', 'Video Games', 'Movies', 'Fantasy', 'Mythology'],
+    },
+    {
+      id: 'everyday',
+      label: 'Food & Everyday',
+      emoji: '🍕',
+      categories: ['Food', 'Objects', 'Clothes', 'Body', 'Transport'],
+    },
+    {
+      id: 'brainy',
+      label: 'Science, Arts & Action',
+      emoji: '🚀',
+      categories: [
+        'Science',
+        'Tech',
+        'Space',
+        'Sports',
+        'Jobs',
+        'Music',
+        'Games',
+      ],
+    },
+  ],
+};
+
+export function getCategorySummariesFromBank(
+  bank: WordBankMap,
+  language: Language
+): CategorySummary[] {
+  const counts = new Map<string, { easy: number; hard: number }>();
+  for (const entry of bank[language].easy) {
+    const cur = counts.get(entry.category) ?? { easy: 0, hard: 0 };
+    cur.easy += 1;
+    counts.set(entry.category, cur);
+  }
+  for (const entry of bank[language].hard) {
+    const cur = counts.get(entry.category) ?? { easy: 0, hard: 0 };
+    cur.hard += 1;
+    counts.set(entry.category, cur);
+  }
+
+  return Array.from(counts.entries())
+    .map(([name, c]) => ({
+      name,
+      easy: c.easy,
+      hard: c.hard,
+      total: c.easy + c.hard,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, language));
 }

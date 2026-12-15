@@ -835,3 +835,207 @@ test('Socket.IO room:sync resynchronizes strokes after disconnect/reconnect and 
     await new Promise<void>((resolve) => io.close(() => resolve()));
   }
 });
+
+test('RoomManager filters words by selectedCategories, handles single-difficulty buckets, and resets on language change', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+
+    const lobbyView = rm.getStateView(roomCode, 'p1')!;
+    assert.ok(lobbyView.availableCategories.length > 5);
+    assert.deepEqual(lobbyView.settings.selectedCategories, []);
+
+    // Filter to a single category with both easy & hard words
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', { selectedCategories: ['Animales'] }).ok,
+      true
+    );
+    assert.deepEqual(
+      rm.getStateView(roomCode, 'p1')!.settings.selectedCategories,
+      ['Animales']
+    );
+
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const choosing1 = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(choosing1.wordChoices!.length, 2);
+    for (const w of choosing1.wordChoices!) {
+      assert.equal(w.category, 'Animales');
+    }
+
+    // Also test a category with 0 easy words ('Ciencia' only has hard words in ES)
+    const { roomCode: room2 } = rm.createRoom('p3', 'Sofi');
+    assert.equal(rm.joinRoom(room2, 'p4', 'Mateo').ok, true);
+    assert.equal(
+      rm.updateSettings(room2, 'p3', { selectedCategories: ['Ciencia'] }).ok,
+      true
+    );
+    assert.equal(rm.startGame(room2, 'p3').ok, true);
+    const choosing2 = rm.getStateView(room2, 'p3')!;
+    assert.equal(choosing2.wordChoices!.length, 2);
+    assert.notEqual(
+      choosing2.wordChoices![0].normalized,
+      choosing2.wordChoices![1].normalized
+    );
+    for (const w of choosing2.wordChoices!) {
+      assert.equal(w.category, 'Ciencia');
+    }
+
+    // Switching language resets selectedCategories
+    const { roomCode: room3 } = rm.createRoom('p5', 'Leo');
+    assert.equal(
+      rm.updateSettings(room3, 'p5', { selectedCategories: ['Comida'] }).ok,
+      true
+    );
+    assert.equal(rm.updateSettings(room3, 'p5', { language: 'en' }).ok, true);
+    const view3 = rm.getStateView(room3, 'p5')!;
+    assert.equal(view3.settings.language, 'en');
+    assert.deepEqual(view3.settings.selectedCategories, []);
+    assert.ok(view3.availableCategories.some((c) => c.name === 'Animals'));
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager supports spectators joining mid-game, hides secrets, allows chat/reactions, and supports role switching', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', { totalRounds: 4 }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+
+    // Late joiner as normal player gets canSpectate: true
+    const latePlayerAttempt = rm.joinRoom(roomCode, 'spec-1', 'TV Sala');
+    assert.equal(latePlayerAttempt.ok, false);
+    if (!latePlayerAttempt.ok) {
+      assert.equal(latePlayerAttempt.canSpectate, true);
+    }
+
+    // Joining as spectator succeeds mid-game
+    const specJoin = rm.joinRoom(roomCode, 'spec-1', 'TV Sala', undefined, {
+      asSpectator: true,
+    });
+    assert.equal(specJoin.ok, true);
+
+    const specViewChoosing = rm.getStateView(roomCode, 'spec-1')!;
+    assert.equal(specViewChoosing.meRole, 'spectator');
+    assert.equal(specViewChoosing.wordChoices, null);
+    assert.equal(specViewChoosing.currentWord, null);
+    assert.equal(specViewChoosing.spectators.length, 1);
+
+    // Drawer picks word -> enter drawing phase
+    const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    const specViewDrawing = rm.getStateView(roomCode, 'spec-1')!;
+    assert.equal(specViewDrawing.currentWord, null);
+    assert.equal(specViewDrawing.wordLength, word.normalized.length);
+    assert.equal(specViewDrawing.wordCategory, word.category);
+
+    // Spectator cannot draw, guess, use bomb, or give up
+    assert.equal(
+      rm.submitGuess(roomCode, 'spec-1', word.normalized).ok,
+      false
+    );
+    assert.equal(rm.useBomb(roomCode, 'spec-1').ok, false);
+    assert.equal(rm.giveUp(roomCode, 'spec-1').ok, false);
+    assert.equal(
+      rm.commitOperation(roomCode, 'spec-1', {
+        id: 'spec-op',
+        type: 'clear',
+      }).ok,
+      false
+    );
+
+    // Spectator CAN send quick chat and reactions
+    assert.equal(rm.sendChatMessage(roomCode, 'spec-1', 'wow').ok, true);
+    assert.equal(rm.sendReaction(roomCode, 'spec-1', '🔥').ok, true);
+
+    // Finish 4 rounds to reach game_over
+    for (let r = 1; r <= 4; r++) {
+      if (r > 1) {
+        const dId = rm.getStateView(roomCode, 'p1')!.drawerId!;
+        const w = rm.getStateView(roomCode, dId)!.wordChoices![0];
+        assert.equal(rm.pickWord(roomCode, dId, w.normalized).ok, true);
+      }
+      const view = rm.getStateView(roomCode, 'p1')!;
+      const guesserId = view.drawerId === 'p1' ? 'p2' : 'p1';
+      assert.equal(rm.giveUp(roomCode, guesserId).ok, true);
+      assert.equal(rm.advanceRound(roomCode, 'p1').ok, true);
+    }
+
+    assert.equal(rm.getStateView(roomCode, 'spec-1')!.phase, 'game_over');
+
+    // Spectator switches to player at game_over
+    assert.equal(rm.switchRole(roomCode, 'spec-1', 'player').ok, true);
+    const afterSwitch = rm.getStateView(roomCode, 'spec-1')!;
+    assert.equal(afterSwitch.meRole, 'player');
+    assert.equal(afterSwitch.players.length, 3);
+    assert.equal(afterSwitch.spectators.length, 0);
+
+    // Rematch and switch back to spectator in lobby after leaving
+    assert.equal(rm.rematch(roomCode, 'p1').ok, true);
+    assert.equal(rm.leaveRoom(roomCode, 'p1').deleted, false);
+    assert.equal(rm.leaveRoom(roomCode, 'p2').deleted, false);
+    // Only spec-1 remains (< MIN_PLAYERS) -> resets to lobby
+    assert.equal(rm.getStateView(roomCode, 'spec-1')!.phase, 'lobby');
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager sanitizes and updates custom player avatars (icon, drawing, initial)', () => {
+  const rm = new RoomManager();
+  try {
+    const validPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    const { roomCode } = rm.createRoom('p1', 'Ana', '#FF4D6D', {
+      mode: 'icon',
+      icon: '🦊',
+    });
+    assert.equal(
+      rm.joinRoom(roomCode, 'p2', 'Luis', '#3A86FF', {
+        avatar: { mode: 'drawing', imageData: validPng },
+      }).ok,
+      true
+    );
+
+    const view = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(view.players[0].avatar?.mode, 'icon');
+    assert.equal(view.players[0].avatar?.icon, '🦊');
+    assert.equal(view.players[1].avatar?.mode, 'drawing');
+    assert.equal(view.players[1].avatar?.imageData, validPng);
+
+    // Invalid SVG/script data URL is sanitized back to 'initial'
+    assert.equal(
+      rm.updateAvatar(roomCode, 'p1', {
+        avatarColor: '#06D6A0',
+        avatar: {
+          mode: 'drawing',
+          imageData: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        },
+      }).ok,
+      true
+    );
+    const updated = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(updated.players[0].avatarColor, '#06D6A0');
+    assert.equal(updated.players[0].avatar?.mode, 'initial');
+    assert.equal(updated.players[0].avatar?.imageData, null);
+  } finally {
+    rm.dispose();
+  }
+});

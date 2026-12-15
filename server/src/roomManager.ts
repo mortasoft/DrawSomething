@@ -1,12 +1,17 @@
 import crypto from 'node:crypto';
 import {
   AVATAR_COLORS,
+  AVATAR_ICONS,
+  AvatarIcon,
+  CategorySummary,
   ChatMessage,
   ClearOperation,
   DrawOperation,
   FillOperation,
   MAX_PLAYERS,
+  MAX_SPECTATORS,
   MIN_PLAYERS,
+  PlayerAvatar,
   PlayerInfo,
   QUICK_MESSAGES,
   QUICK_REACTION_EMOJIS,
@@ -15,16 +20,20 @@ import {
   REMATCH_DELAY_SEC,
   ROUND_RESULT_AUTO_ADVANCE_SEC,
   ReactionBroadcast,
+  RoomMemberRole,
   RoomPhase,
   RoomSettings,
   RoomStateView,
   RoundGuessEntry,
   RoundRecord,
   ScrabbleTile,
+  SpectatorInfo,
   StrokeOperation,
+  WORD_BANK,
   WORD_PICK_DURATION_SEC,
   WordEntry,
   generateScrabbleTiles,
+  getCategorySummariesFromBank,
   normalizeWord,
   shuffleArray,
 } from '@drawsomething/shared';
@@ -37,6 +46,10 @@ import {
 } from './wordSelector.js';
 
 interface InternalPlayer extends PlayerInfo {
+  token: string;
+}
+
+interface InternalSpectator extends SpectatorInfo {
   token: string;
 }
 
@@ -56,6 +69,7 @@ interface InternalRoom {
   phase: RoomPhase;
   settings: RoomSettings;
   players: InternalPlayer[];
+  spectators: InternalSpectator[];
   currentRound: number;
   drawerId: string | null;
   phaseEndsAt: number | null;
@@ -106,6 +120,32 @@ function createRoomCode(): string {
 export function sanitizeNickname(raw: string): string {
   const trimmed = raw.trim().replace(/\s+/g, ' ');
   return trimmed.slice(0, 18) || 'Jugador';
+}
+
+const AVATAR_IMAGE_DATA_RE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR_IMAGE_DATA_LEN = 60_000;
+
+export function sanitizeAvatar(raw: unknown): PlayerAvatar {
+  if (!raw || typeof raw !== 'object') {
+    return { mode: 'initial', icon: null, imageData: null };
+  }
+  const obj = raw as Partial<PlayerAvatar>;
+  if (
+    obj.mode === 'icon' &&
+    typeof obj.icon === 'string' &&
+    AVATAR_ICONS.includes(obj.icon as AvatarIcon)
+  ) {
+    return { mode: 'icon', icon: obj.icon as AvatarIcon, imageData: null };
+  }
+  if (
+    obj.mode === 'drawing' &&
+    typeof obj.imageData === 'string' &&
+    obj.imageData.length <= MAX_AVATAR_IMAGE_DATA_LEN &&
+    AVATAR_IMAGE_DATA_RE.test(obj.imageData)
+  ) {
+    return { mode: 'drawing', icon: null, imageData: obj.imageData };
+  }
+  return { mode: 'initial', icon: null, imageData: null };
 }
 
 export class RoomManager {
@@ -159,6 +199,27 @@ export class RoomManager {
     return room.players.find((p) => p.token === playerToken);
   }
 
+  private findSpectator(
+    room: InternalRoom,
+    playerToken: string
+  ): InternalSpectator | undefined {
+    return room.spectators.find((s) => s.token === playerToken);
+  }
+
+  private findMember(
+    room: InternalRoom,
+    playerToken: string
+  ): InternalPlayer | InternalSpectator | undefined {
+    return this.findPlayer(room, playerToken) ?? this.findSpectator(room, playerToken);
+  }
+
+  private getAvailableCategories(room: InternalRoom): CategorySummary[] {
+    if (this.wordStore) {
+      return this.wordStore.getCategorySummaries(room.settings.language);
+    }
+    return getCategorySummariesFromBank(WORD_BANK, room.settings.language);
+  }
+
   private notify(roomCode: string): void {
     this.onRoomUpdated?.(roomCode);
   }
@@ -177,10 +238,20 @@ export class RoomManager {
     return room.players.map((p) => p.token);
   }
 
+  public getRoomMemberTokens(roomCode: string): string[] {
+    const room = this.rooms.get(roomCode.toUpperCase());
+    if (!room) return [];
+    return [
+      ...room.players.map((p) => p.token),
+      ...room.spectators.map((s) => s.token),
+    ];
+  }
+
   public createRoom(
     playerToken: string,
     nickname: string,
-    avatarColor?: string
+    avatarColor?: string,
+    avatar?: PlayerAvatar
   ): { roomCode: string } {
     const roomCode = this.generateUniqueCode();
     const color =
@@ -193,6 +264,7 @@ export class RoomManager {
       token: playerToken,
       nickname: sanitizeNickname(nickname),
       avatarColor: color,
+      avatar: sanitizeAvatar(avatar),
       score: 0,
       connected: true,
       isHost: true,
@@ -205,8 +277,10 @@ export class RoomManager {
         totalRounds: 6,
         turnDurationSec: 90,
         language: 'es',
+        selectedCategories: [],
       },
       players: [host],
+      spectators: [],
       currentRound: 0,
       drawerId: null,
       phaseEndsAt: null,
@@ -239,8 +313,11 @@ export class RoomManager {
     rawRoomCode: string,
     playerToken: string,
     nickname: string,
-    avatarColor?: string
-  ): { ok: true; roomCode: string; reconnected: boolean } | { ok: false; error: string } {
+    avatarColor?: string,
+    options?: { asSpectator?: boolean; avatar?: PlayerAvatar }
+  ):
+    | { ok: true; roomCode: string; reconnected: boolean; role: RoomMemberRole }
+    | { ok: false; error: string; canSpectate?: boolean } {
     const roomCode = rawRoomCode.trim().toUpperCase();
     const room = this.rooms.get(roomCode);
     if (!room) {
@@ -250,60 +327,231 @@ export class RoomManager {
     room.lastActivityAt = Date.now();
     this.clearCleanupTimer(room);
 
-    const existing = this.findPlayer(room, playerToken);
-    if (existing) {
-      existing.connected = true;
+    const existingPlayer = this.findPlayer(room, playerToken);
+    if (existingPlayer) {
+      existingPlayer.connected = true;
       if (room.phase === 'lobby' && nickname.trim()) {
-        existing.nickname = sanitizeNickname(nickname);
-        if (avatarColor) existing.avatarColor = avatarColor;
+        existingPlayer.nickname = sanitizeNickname(nickname);
+        if (avatarColor) existingPlayer.avatarColor = avatarColor;
+        if (options?.avatar) existingPlayer.avatar = sanitizeAvatar(options.avatar);
       }
-      return { ok: true, roomCode, reconnected: true };
+      return { ok: true, roomCode, reconnected: true, role: 'player' };
     }
 
-      if (room.phase !== 'lobby') {
-        return { ok: false, error: 'La partida ya comenzó. Espera a que termine.' };
+    const existingSpectator = this.findSpectator(room, playerToken);
+    if (existingSpectator) {
+      existingSpectator.connected = true;
+      if (nickname.trim()) {
+        existingSpectator.nickname = sanitizeNickname(nickname);
       }
+      if (avatarColor) existingSpectator.avatarColor = avatarColor;
+      if (options?.avatar) {
+        existingSpectator.avatar = sanitizeAvatar(options.avatar);
+      }
+      return { ok: true, roomCode, reconnected: true, role: 'spectator' };
+    }
 
+    if (options?.asSpectator) {
+      if (room.spectators.length >= MAX_SPECTATORS) {
+        return {
+          ok: false,
+          error: `La sala ya alcanzó el máximo de ${MAX_SPECTATORS} espectadores.`,
+        };
+      }
+      const chosenColor =
+        avatarColor &&
+        AVATAR_COLORS.includes(avatarColor as (typeof AVATAR_COLORS)[number])
+          ? avatarColor
+          : AVATAR_COLORS[(room.players.length + room.spectators.length) % AVATAR_COLORS.length];
+
+      room.spectators.push({
+        id: playerToken,
+        token: playerToken,
+        nickname: sanitizeNickname(nickname),
+        avatarColor: chosenColor,
+        avatar: sanitizeAvatar(options?.avatar),
+        connected: true,
+      });
+      return { ok: true, roomCode, reconnected: false, role: 'spectator' };
+    }
+
+    if (room.phase !== 'lobby') {
+      return {
+        ok: false,
+        error: 'La partida ya comenzó. Puedes entrar como espectador.',
+        canSpectate: true,
+      };
+    }
+
+    if (room.players.length >= MAX_PLAYERS) {
+      return {
+        ok: false,
+        error: `La sala ya está llena (máximo ${MAX_PLAYERS} jugadores). Puedes entrar como espectador.`,
+        canSpectate: true,
+      };
+    }
+
+    const usedColors = new Set(room.players.map((p) => p.avatarColor));
+    const fallbackColor =
+      AVATAR_COLORS.find((c) => !usedColors.has(c)) ??
+      AVATAR_COLORS[room.players.length % AVATAR_COLORS.length];
+    const chosenColor =
+      avatarColor && !usedColors.has(avatarColor) ? avatarColor : fallbackColor;
+
+    room.players.push({
+      id: playerToken,
+      token: playerToken,
+      nickname: sanitizeNickname(nickname),
+      avatarColor: chosenColor,
+      avatar: sanitizeAvatar(options?.avatar),
+      score: 0,
+      connected: true,
+      isHost: false,
+    });
+
+    return { ok: true, roomCode, reconnected: false, role: 'player' };
+  }
+
+  public switchRole(
+    rawRoomCode: string,
+    playerToken: string,
+    targetRole: RoomMemberRole
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    if (targetRole === 'player') {
+      if (room.phase !== 'lobby' && room.phase !== 'game_over') {
+        return {
+          ok: false,
+          error: 'Solo puedes unirte como jugador en el lobby o al terminar la partida.',
+        };
+      }
+      if (this.findPlayer(room, playerToken)) {
+        return { ok: true };
+      }
+      const specIdx = room.spectators.findIndex((s) => s.token === playerToken);
+      if (specIdx === -1) {
+        return { ok: false, error: 'No perteneces a esta sala.' };
+      }
       if (room.players.length >= MAX_PLAYERS) {
         return {
           ok: false,
           error: `La sala ya está llena (máximo ${MAX_PLAYERS} jugadores).`,
         };
       }
-
-      const usedColors = new Set(room.players.map((p) => p.avatarColor));
-      const fallbackColor =
-      AVATAR_COLORS.find((c) => !usedColors.has(c)) ??
-        AVATAR_COLORS[room.players.length % AVATAR_COLORS.length];
-      const chosenColor =
-      avatarColor && !usedColors.has(avatarColor) ? avatarColor : fallbackColor;
-
+      const [spec] = room.spectators.splice(specIdx, 1);
       room.players.push({
-        id: playerToken,
-        token: playerToken,
-        nickname: sanitizeNickname(nickname),
-        avatarColor: chosenColor,
+        id: spec.id,
+        token: spec.token,
+        nickname: spec.nickname,
+        avatarColor: spec.avatarColor,
+        avatar: spec.avatar,
         score: 0,
-        connected: true,
-        isHost: false,
+        connected: spec.connected,
+        isHost: room.players.length === 0,
       });
-
-      return { ok: true, roomCode, reconnected: false };
+      room.lastActivityAt = Date.now();
+      return { ok: true };
     }
+
+    if (room.phase !== 'lobby') {
+      return {
+        ok: false,
+        error: 'Solo puedes cambiar a espectador desde el lobby.',
+      };
+    }
+    if (this.findSpectator(room, playerToken)) {
+      return { ok: true };
+    }
+    const pIdx = room.players.findIndex((p) => p.token === playerToken);
+    if (pIdx === -1) {
+      return { ok: false, error: 'No perteneces a esta sala.' };
+    }
+    if (room.players.length < 2) {
+      return {
+        ok: false,
+        error: 'Debe quedar al menos 1 jugador en la sala.',
+      };
+    }
+    if (room.spectators.length >= MAX_SPECTATORS) {
+      return {
+        ok: false,
+        error: `La sala ya alcanzó el máximo de ${MAX_SPECTATORS} espectadores.`,
+      };
+    }
+
+    const [player] = room.players.splice(pIdx, 1);
+    if (!room.players.some((p) => p.isHost) && room.players.length > 0) {
+      room.players[0].isHost = true;
+    }
+    room.spectators.push({
+      id: player.id,
+      token: player.token,
+      nickname: player.nickname,
+      avatarColor: player.avatarColor,
+      avatar: player.avatar,
+      connected: player.connected,
+    });
+    room.lastActivityAt = Date.now();
+    return { ok: true };
+  }
+
+  public updateAvatar(
+    rawRoomCode: string,
+    playerToken: string,
+    payload: { avatarColor?: string; avatar?: PlayerAvatar }
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = this.findPlayer(room, playerToken);
+    const spectator = !player ? this.findSpectator(room, playerToken) : undefined;
+    const member = player ?? spectator;
+    if (!member) {
+      return { ok: false, error: 'No perteneces a esta sala.' };
+    }
+
+    if (player && room.phase !== 'lobby' && room.phase !== 'game_over') {
+      return {
+        ok: false,
+        error: 'Solo puedes cambiar tu avatar en el lobby o al terminar la partida.',
+      };
+    }
+
+    if (
+      payload.avatarColor &&
+      AVATAR_COLORS.includes(payload.avatarColor as (typeof AVATAR_COLORS)[number])
+    ) {
+      member.avatarColor = payload.avatarColor;
+    }
+    if (payload.avatar !== undefined) {
+      member.avatar = sanitizeAvatar(payload.avatar);
+    }
+
+    room.lastActivityAt = Date.now();
+    return { ok: true };
+  }
 
   public markDisconnected(roomCode: string, playerToken: string): void {
     const room = this.rooms.get(roomCode);
     if (!room) return;
-    const player = this.findPlayer(room, playerToken);
-    if (!player) return;
-    player.connected = false;
+    const member = this.findMember(room, playerToken);
+    if (!member) return;
+    member.connected = false;
 
-    const anyoneConnected = room.players.some((p) => p.connected);
+    const anyoneConnected =
+      room.players.some((p) => p.connected) ||
+      room.spectators.some((s) => s.connected);
     if (!anyoneConnected) {
       this.clearCleanupTimer(room);
       room.cleanupTimer = setTimeout(() => {
         const latest = this.rooms.get(roomCode);
-        if (latest && !latest.players.some((p) => p.connected)) {
+        if (
+          latest &&
+          !latest.players.some((p) => p.connected) &&
+          !latest.spectators.some((s) => s.connected)
+        ) {
           this.clearPhaseTimer(latest);
           this.rooms.delete(roomCode);
         }
@@ -315,12 +563,54 @@ export class RoomManager {
     const room = this.rooms.get(roomCode);
     if (!room) return { deleted: true };
 
+    const specIdx = room.spectators.findIndex((s) => s.token === playerToken);
+    if (specIdx !== -1) {
+      room.spectators.splice(specIdx, 1);
+      if (room.players.length === 0 && room.spectators.length === 0) {
+        this.clearPhaseTimer(room);
+        this.clearCleanupTimer(room);
+        this.rooms.delete(roomCode);
+        return { deleted: true };
+      }
+      return { deleted: false };
+    }
+
     const idx = room.players.findIndex((p) => p.token === playerToken);
     if (idx === -1) return { deleted: false };
 
     room.players.splice(idx, 1);
 
     if (room.players.length === 0) {
+      if (room.spectators.length > 0) {
+        const [promoted] = room.spectators.splice(0, 1);
+        this.clearPhaseTimer(room);
+        room.phase = 'lobby';
+        room.currentRound = 0;
+        room.drawerId = null;
+        room.phaseEndsAt = null;
+        room.roundStartedAt = null;
+        room.wordChoices = null;
+        room.currentWord = null;
+        room.baseTiles = [];
+        room.guesserStates.clear();
+        room.guessCounter = 0;
+        room.operations = [];
+        room.redoStack = [];
+        room.lastRoundResult = null;
+        room.history = [];
+        room.players.push({
+          id: promoted.id,
+          token: promoted.token,
+          nickname: promoted.nickname,
+          avatarColor: promoted.avatarColor,
+          avatar: promoted.avatar,
+          score: 0,
+          connected: promoted.connected,
+          isHost: true,
+        });
+        return { deleted: false };
+      }
+
       this.clearPhaseTimer(room);
       this.clearCleanupTimer(room);
       this.rooms.delete(roomCode);
@@ -396,8 +686,33 @@ export class RoomManager {
     ) {
       room.settings.turnDurationSec = partial.turnDurationSec;
     }
-    if (partial.language && (partial.language === 'es' || partial.language === 'en')) {
+    if (
+      partial.language &&
+      (partial.language === 'es' || partial.language === 'en') &&
+      partial.language !== room.settings.language
+    ) {
       room.settings.language = partial.language;
+      room.settings.selectedCategories = [];
+      room.wordDeck = createRoomWordDeck();
+    }
+
+    if (Array.isArray(partial.selectedCategories)) {
+      const available = this.getAvailableCategories(room);
+      const canonicalMap = new Map(
+        available.map((c) => [c.name.toLocaleLowerCase(room.settings.language), c.name])
+      );
+      const validSet = new Set<string>();
+      for (const rawCat of partial.selectedCategories) {
+        if (typeof rawCat !== 'string') continue;
+        const match = canonicalMap.get(
+          rawCat.trim().toLocaleLowerCase(room.settings.language)
+        );
+        if (match) validSet.add(match);
+      }
+      const nextCategories = Array.from(validSet);
+      room.settings.selectedCategories =
+        nextCategories.length >= available.length ? [] : nextCategories;
+      room.wordDeck = createRoomWordDeck();
     }
 
     room.lastActivityAt = Date.now();
@@ -484,7 +799,9 @@ export class RoomManager {
       room.wordDeck,
       room.settings.language,
       room.players.map((p) => p.token),
-      this.wordStore?.getBank()
+      this.wordStore?.getBank(),
+      undefined,
+      room.settings.selectedCategories
     );
     room.wordChoices = pair;
     room.rerollUsed = false;
@@ -533,7 +850,8 @@ export class RoomManager {
       room.settings.language,
       room.players.map((p) => p.token),
       this.wordStore?.getBank(),
-      currentChoices
+      currentChoices,
+      room.settings.selectedCategories
     );
     room.rerollUsed = true;
     room.lastActivityAt = Date.now();
@@ -964,8 +1282,8 @@ export class RoomManager {
   ): { ok: true; message: ChatMessage } | { ok: false; error: string } {
     const room = this.rooms.get(rawRoomCode.toUpperCase());
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    const player = this.findPlayer(room, playerToken);
-    if (!player) {
+    const member = this.findMember(room, playerToken);
+    if (!member) {
       return { ok: false, error: 'No perteneces a esta sala.' };
     }
 
@@ -991,9 +1309,10 @@ export class RoomManager {
 
     const message: ChatMessage = {
       id: crypto.randomUUID(),
-      playerId: player.id,
-      nickname: player.nickname,
-      avatarColor: player.avatarColor,
+      playerId: member.id,
+      nickname: member.nickname,
+      avatarColor: member.avatarColor,
+      avatar: member.avatar,
       text: definition.text,
       context,
       createdAt: now,
@@ -1013,8 +1332,8 @@ export class RoomManager {
   ): { ok: true; reaction: ReactionBroadcast } | { ok: false; error: string } {
     const room = this.rooms.get(rawRoomCode.toUpperCase());
     if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    const player = this.findPlayer(room, playerToken);
-    if (!player) {
+    const member = this.findMember(room, playerToken);
+    if (!member) {
       return { ok: false, error: 'No perteneces a esta sala.' };
     }
 
@@ -1035,9 +1354,10 @@ export class RoomManager {
     const reaction: ReactionBroadcast = {
       id: crypto.randomUUID(),
       emoji: rawEmoji as QuickReactionEmoji,
-      playerId: player.id,
-      nickname: player.nickname,
-      avatarColor: player.avatarColor,
+      playerId: member.id,
+      nickname: member.nickname,
+      avatarColor: member.avatarColor,
+      avatar: member.avatar,
       createdAt: now,
     };
     room.lastActivityAt = now;
@@ -1051,16 +1371,20 @@ export class RoomManager {
     const room = this.rooms.get(rawRoomCode.toUpperCase());
     if (!room) return null;
 
-    const me = this.findPlayer(room, playerToken);
+    const player = this.findPlayer(room, playerToken);
+    const spectator = !player ? this.findSpectator(room, playerToken) : undefined;
+    const me = player ?? spectator;
     if (!me) return null;
 
-    const isDrawer = me.id === room.drawerId;
-    const myGuessState = !isDrawer ? room.guesserStates.get(me.id) : undefined;
+    const meRole: RoomMemberRole = player ? 'player' : 'spectator';
+    const isDrawer = Boolean(player && player.id === room.drawerId);
+    const myGuessState =
+      player && !isDrawer ? room.guesserStates.get(player.id) : undefined;
     const meGuessed = Boolean(myGuessState?.guessed);
     const meGaveUp = Boolean(myGuessState?.gaveUp);
 
     const hideSecret =
-    !isDrawer &&
+      !isDrawer &&
       !meGuessed &&
       (room.phase === 'choosing_word' || room.phase === 'drawing');
 
@@ -1080,9 +1404,15 @@ export class RoomManager {
     return {
       roomCode: room.roomCode,
       phase: room.phase,
-      settings: { ...room.settings },
+      settings: {
+        ...room.settings,
+        selectedCategories: [...room.settings.selectedCategories],
+      },
       players: room.players.map(({ token: _t, ...pub }) => ({ ...pub })),
+      spectators: room.spectators.map(({ token: _t, ...pub }) => ({ ...pub })),
       meId: me.id,
+      meRole,
+      availableCategories: this.getAvailableCategories(room),
       currentRound: room.currentRound,
       drawerId: room.drawerId,
       guesserId: singleGuesserId,

@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Flag, LogOut, Palette, Puzzle } from 'lucide-react';
+import { CheckCircle2, Eye, Flag, LogOut, Monitor, Palette, Puzzle } from 'lucide-react';
 import { RoomStateView, WORD_PICK_DURATION_SEC } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
 import { musicEngine } from '../utils/music';
 import { AudioControls } from './AudioControls';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface GameHeaderProps {
   state: RoomStateView;
+  tvMode?: boolean;
+  onToggleTvMode?: () => void;
   onLeave: () => void;
   musicEnabled: boolean;
   musicVolume: number;
@@ -18,6 +21,8 @@ interface GameHeaderProps {
 
 export const GameHeader: React.FC<GameHeaderProps> = ({
   state,
+  tvMode = false,
+  onToggleTvMode,
   onLeave,
   musicEnabled,
   musicVolume,
@@ -86,10 +91,37 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               {state.wordCategory}
             </span>
           )}
+          {state.spectators.length > 0 && (
+            <span
+              title={`${state.spectators.length} espectador(es)`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-xl bg-sky-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-[#1E1B4B]"
+            >
+              <Eye className="w-3.5 h-3.5 text-[#3A86FF]" />
+              {state.spectators.length}
+            </span>
+          )}
         </div>
 
         {/* Timer + Controls (top-right on mobile so header stays compact) */}
         <div className="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
+          {state.meRole === 'spectator' && onToggleTvMode && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playToggle(!tvMode);
+                onToggleTvMode();
+              }}
+              title="Alternar Modo TV"
+              className={`arcade-btn px-2 sm:px-2.5 py-1 rounded-xl font-display font-bold text-xs flex items-center gap-1 cursor-pointer ${
+                tvMode
+                  ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">TV</span>
+            </button>
+          )}
           {state.phaseEndsAt && (
             <div
               className={`min-w-[44px] sm:min-w-[54px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-base ${
@@ -145,12 +177,12 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                       : 'bg-slate-50'
                 } ${!p.connected ? 'opacity-60' : ''}`}
               >
-                <div
-                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold text-xs shrink-0"
-                  style={{ backgroundColor: p.avatarColor }}
-                >
-                  {p.nickname[0]?.toUpperCase()}
-                </div>
+                <PlayerAvatarBadge
+                  nickname={p.nickname}
+                  avatarColor={p.avatarColor}
+                  avatar={p.avatar}
+                  size="sm"
+                />
                 <div className="leading-tight min-w-0 flex-1">
                   <div className="flex items-center gap-1 text-xs font-extrabold">
                     <span className="truncate">{p.nickname}</span>

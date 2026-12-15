@@ -5,6 +5,7 @@ import {
   RoomStateView,
 } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
+import { TimelapsePlayer } from './TimelapsePlayer';
 
 interface RoundResultModalProps {
   state: RoomStateView;
@@ -36,12 +37,13 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 
   const drawer = state.players.find((p) => p.id === result.drawerId);
   const isFinalRound = state.currentRound >= state.settings.totalRounds;
+  const isSpectator = state.meRole === 'spectator';
   const getName = (id: string) =>
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="arcade-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 animate-pop-in">
+    <div className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="arcade-card rounded-3xl p-5 sm:p-7 max-w-md w-full text-center space-y-4 animate-pop-in my-auto">
         {/* Status Banner */}
         <div className="space-y-2">
           <div
@@ -68,6 +70,16 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                 : '¡Tiempo Agotado!'}
           </h2>
         </div>
+
+        {/* Compact Timelapse Preview */}
+        {result.operations.length > 0 && (
+          <TimelapsePlayer
+            operations={result.operations}
+            autoPlay
+            loop={false}
+            compact
+          />
+        )}
 
         {/* Secret Word Reveal */}
         <div className="p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
@@ -138,26 +150,34 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
             </div>
         )}
 
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.playConfirm();
-                onNextRound();
-              }}
-              className="arcade-btn w-full py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isFinalRound ? (
-                <>
-                  <Trophy className="w-5 h-5" />
-                  Ver Resultados ({countdown}s)
-                </>
-              ) : (
-                <>
-                  Siguiente turno ({countdown}s)
-                  <ArrowRight className="w-5 h-5" />
-                </>
-              )}
-            </button>
+            {isSpectator ? (
+              <div className="w-full py-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-indigo-950 font-display font-bold text-sm">
+                {isFinalRound
+                  ? `Mostrando resultados en ${countdown}s...`
+                  : `Siguiente turno en ${countdown}s...`}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playConfirm();
+                  onNextRound();
+                }}
+                className="arcade-btn w-full py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isFinalRound ? (
+                  <>
+                    <Trophy className="w-5 h-5" />
+                    Ver Resultados ({countdown}s)
+                  </>
+                ) : (
+                  <>
+                    Siguiente turno ({countdown}s)
+                    <ArrowRight className="w-5 h-5" />
+                  </>
+                )}
+              </button>
+            )}
           </div>
     </div>
       );

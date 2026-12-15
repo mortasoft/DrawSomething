@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle, SmilePlus } from 'lucide-react';
 import {
   ChatMessage,
+  PlayerAvatar,
   QUICK_MESSAGES,
   QUICK_REACTION_EMOJIS,
   QuickReactionEmoji,
 } from '@drawsomething/shared';
 import { socket } from '../socket';
 import { FloatingReactions } from './FloatingReactions';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface GameQuickInteractionsProps {
   onSendReaction: (emoji: QuickReactionEmoji) => void;
@@ -18,6 +20,7 @@ interface ChatBubble {
   id: string;
   nickname: string;
   avatarColor: string;
+  avatar?: PlayerAvatar;
   text: string;
 }
 
@@ -41,6 +44,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
         id: message.id,
         nickname: message.nickname,
         avatarColor: message.avatarColor,
+        avatar: message.avatar,
         text: message.text,
       };
       setBubbles((prev) => [...prev.slice(-2), bubble]);
@@ -86,12 +90,12 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
             key={bubble.id}
             className="animate-pop-in inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white border-2 border-[#1E1B4B] shadow-[0_2px_0_#1E1B4B] text-xs font-extrabold max-w-[85%]"
           >
-            <span
-              className="w-5 h-5 rounded-md border-2 border-[#1E1B4B] flex items-center justify-center text-white text-[10px] font-display font-bold shrink-0"
-              style={{ backgroundColor: bubble.avatarColor }}
-            >
-              {bubble.nickname[0]?.toUpperCase()}
-            </span>
+            <PlayerAvatarBadge
+              nickname={bubble.nickname}
+              avatarColor={bubble.avatarColor}
+              avatar={bubble.avatar}
+              size="xs"
+            />
             <span className="text-slate-500 shrink-0">{bubble.nickname}:</span>
             <span className="truncate">{bubble.text}</span>
           </div>

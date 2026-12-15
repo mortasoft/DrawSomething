@@ -4,21 +4,40 @@ import {
   Clock,
   Copy,
   Crown,
+  Eye,
   Globe,
   Link2,
   LogOut,
+  Monitor,
+  Pencil,
   Play,
   Repeat,
+  Tag,
+  Tv,
   UserCheck,
+  UserPlus,
 } from 'lucide-react';
-import { RoomSettings, RoomStateView } from '@drawsomething/shared';
+import {
+  MAX_PLAYERS,
+  PlayerAvatar,
+  RoomMemberRole,
+  RoomSettings,
+  RoomStateView,
+  THEME_PACKS,
+} from '@drawsomething/shared';
 import { AudioControls } from './AudioControls';
+import { AvatarEditorModal } from './AvatarEditorModal';
 import { LobbyChat } from './LobbyChat';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 import { soundFX } from '../utils/sound';
 
 interface LobbyScreenProps {
   state: RoomStateView;
+  tvMode: boolean;
+  onToggleTvMode: () => void;
   onUpdateSettings: (settings: Partial<RoomSettings>) => void;
+  onUpdateAvatar: (payload: { avatarColor?: string; avatar?: PlayerAvatar }) => void;
+  onSwitchRole: (targetRole: RoomMemberRole) => void;
   onStartGame: () => void;
   onSendQuickMessage: (messageId: string) => void;
   onLeave: () => void;
@@ -32,7 +51,11 @@ interface LobbyScreenProps {
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   state,
+  tvMode,
+  onToggleTvMode,
   onUpdateSettings,
+  onUpdateAvatar,
+  onSwitchRole,
   onStartGame,
   onSendQuickMessage,
   onLeave,
@@ -43,12 +66,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onChangeMusicVolume,
   onToggleSfx,
 }) => {
-  const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
-  const me = state.players.find((p) => p.id === state.meId);
-  const isHost = Boolean(me?.isHost);
+  const [copiedType, setCopiedType] = useState<'code' | 'link' | 'tv' | null>(null);
+  const [showAvatarEditor, setShowAvatarEditor] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const isSpectator = state.meRole === 'spectator';
+  const mePlayer = state.players.find((p) => p.id === state.meId);
+  const meSpectator = state.spectators.find((s) => s.id === state.meId);
+  const meMember = mePlayer ?? meSpectator;
+  const isHost = Boolean(mePlayer?.isHost);
   const readyToStart = state.players.length >= 2;
 
-  const copyText = async (text: string, type: 'code' | 'link') => {
+  const copyText = async (text: string, type: 'code' | 'link' | 'tv') => {
     soundFX.playCopy();
     try {
       await navigator.clipboard.writeText(text);
@@ -60,6 +88,66 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   const inviteUrl = `${window.location.origin}/?room=${state.roomCode}`;
+  const tvUrl = `${window.location.origin}/?room=${state.roomCode}&tv=1`;
+
+  const availableCategoryNames = new Set(
+    state.availableCategories.map((c) => c.name)
+  );
+  const selectedSet = new Set(state.settings.selectedCategories);
+  const isAllCategories = selectedSet.size === 0;
+  const totalAvailableWords = state.availableCategories.reduce(
+    (sum, c) => sum + c.total,
+    0
+  );
+  const selectedWordsCount = isAllCategories
+    ? totalAvailableWords
+    : state.availableCategories
+        .filter((c) => selectedSet.has(c.name))
+        .reduce((sum, c) => sum + c.total, 0);
+
+  const visiblePacks = THEME_PACKS[state.settings.language].filter(
+    (pack) =>
+      pack.categories.length === 0 ||
+      pack.categories.some((cat) => availableCategoryNames.has(cat))
+  );
+
+  const isPackActive = (packCategories: readonly string[]) => {
+    if (packCategories.length === 0) return isAllCategories;
+    const valid = packCategories.filter((c) => availableCategoryNames.has(c));
+    return (
+      valid.length > 0 &&
+      selectedSet.size === valid.length &&
+      valid.every((c) => selectedSet.has(c))
+    );
+  };
+
+  const handleSelectPack = (packCategories: readonly string[]) => {
+    if (!isHost) return;
+    soundFX.playOptionSelect();
+    if (packCategories.length === 0) {
+      onUpdateSettings({ selectedCategories: [] });
+      return;
+    }
+    const valid = packCategories.filter((c) => availableCategoryNames.has(c));
+    onUpdateSettings({ selectedCategories: valid });
+  };
+
+  const handleToggleCategory = (catName: string) => {
+    if (!isHost) return;
+    soundFX.playOptionSelect();
+    if (isAllCategories) {
+      // Clicking a single category from "All" selects just that category
+      onUpdateSettings({ selectedCategories: [catName] });
+      return;
+    }
+    const next = new Set(selectedSet);
+    if (next.has(catName)) {
+      next.delete(catName);
+    } else {
+      next.add(catName);
+    }
+    onUpdateSettings({ selectedCategories: Array.from(next) });
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 py-8">
@@ -126,7 +214,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               )}
               {copiedType === 'link'
                 ? '¡Enlace copiado!'
-                : 'Copiar enlace de invitación'}
+                : 'Enlace de jugador'}
+            </button>
+            <button
+              type="button"
+              onClick={() => copyText(tvUrl, 'tv')}
+              className="arcade-btn px-4 py-2.5 rounded-xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer"
+            >
+              {copiedType === 'tv' ? (
+                <Check className="w-4 h-4" />
+              ) : (
+                <Tv className="w-4 h-4" />
+              )}
+              {copiedType === 'tv' ? '¡Enlace TV copiado!' : 'Enlace TV / Espectador'}
             </button>
           </div>
         </div>
@@ -181,12 +281,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               key={p.id}
                               className="arcade-card-sm rounded-3xl p-5 flex items-center gap-4 animate-pop-in"
                             >
-                                <div
-                                  className="w-14 h-14 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center text-white font-display text-2xl font-bold shrink-0"
-                                  style={{ backgroundColor: p.avatarColor }}
-                                >
-                                  {p.nickname[0]?.toUpperCase()}
-                                </div>
+                                <PlayerAvatarBadge
+                                  nickname={p.nickname}
+                                  avatarColor={p.avatarColor}
+                                  avatar={p.avatar}
+                                  size="xl"
+                                />
                                       <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
                                           <span className="font-display font-bold text-xl truncate">
@@ -210,9 +310,116 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           )}
                                         </div>
                                       </div>
+                                      {p.id === state.meId && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            soundFX.playButtonClick();
+                                            setShowAvatarEditor(true);
+                                          }}
+                                          title="Editar avatar"
+                                          className="arcade-btn p-2 rounded-xl bg-amber-50 text-[#1E1B4B] cursor-pointer shrink-0"
+                                        >
+                                          <Pencil className="w-4 h-4" />
+                                        </button>
+                                      )}
                                     </div>
                                 );
             })}
+                              </div>
+                            </div>
+
+                            {/* Spectators & Role Switch */}
+                            <div className="arcade-card-sm rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 bg-white/95">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-indigo-950">
+                                  <Eye className="w-4 h-4 text-[#3A86FF]" />
+                                  Espectadores ({state.spectators.length})
+                                </span>
+                                {state.spectators.length === 0 ? (
+                                  <span className="text-xs font-bold text-slate-500">
+                                    Nadie observando aún
+                                  </span>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {state.spectators.map((s) => (
+                                      <span
+                                        key={s.id}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold"
+                                      >
+                                        <PlayerAvatarBadge
+                                          nickname={s.nickname}
+                                          avatarColor={s.avatarColor}
+                                          avatar={s.avatar}
+                                          size="xs"
+                                        />
+                                        <span className="max-w-[110px] truncate">{s.nickname}</span>
+                                        {s.id === state.meId && (
+                                          <span className="text-[10px] text-indigo-700">(Tú)</span>
+                                        )}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isSpectator ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundFX.playButtonClick();
+                                        setShowAvatarEditor(true);
+                                      }}
+                                      className="arcade-btn px-3 py-1.5 rounded-xl bg-amber-50 text-[#1E1B4B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" /> Avatar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundFX.playToggle(!tvMode);
+                                        onToggleTvMode();
+                                      }}
+                                      className={`arcade-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                                        tvMode
+                                          ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                          : 'bg-slate-100 text-slate-700'
+                                      }`}
+                                    >
+                                      <Monitor className="w-3.5 h-3.5" />
+                                      {tvMode ? 'Modo TV: ON' : 'Modo TV'}
+                                    </button>
+                                    {state.players.length < MAX_PLAYERS && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          soundFX.playConfirm();
+                                          onSwitchRole('player');
+                                        }}
+                                        className="arcade-btn px-3 py-1.5 rounded-xl bg-[#06D6A0] text-[#1E1B4B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                                      >
+                                        <UserPlus className="w-3.5 h-3.5" />
+                                        Unirme como jugador
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  state.players.length >= 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundFX.playOptionSelect();
+                                        onSwitchRole('spectator');
+                                      }}
+                                      className="arcade-btn px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      Pasar a espectador
+                                    </button>
+                                  )
+                                )}
                               </div>
                             </div>
 
@@ -320,6 +527,86 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   </div>
                                 </div>
 
+                                {/* Theme Packs & Categories */}
+                                <div className="space-y-2.5 pt-2 border-t-2 border-slate-100">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
+                                      <Tag className="w-3.5 h-3.5" /> Categorías y Paquetes
+                                    </div>
+                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-[#1E1B4B] text-[11px] font-extrabold text-indigo-950">
+                                      {isAllCategories
+                                        ? `Todas (${totalAvailableWords} palabras)`
+                                        : `${state.settings.selectedCategories.length} cat. · ${selectedWordsCount} palabras`}
+                                    </span>
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {visiblePacks.map((pack) => {
+                                      const active = isPackActive(pack.categories);
+                                      return (
+                                        <button
+                                          key={pack.id}
+                                          type="button"
+                                          disabled={!isHost}
+                                          onClick={() => handleSelectPack(pack.categories)}
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                            active
+                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          <span>{pack.emoji}</span>
+                                          <span>{pack.label}</span>
+                                        </button>
+                                      );
+                                    })}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        soundFX.playButtonClick();
+                                        setShowAllCategories((v) => !v);
+                                      }}
+                                      className="px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1E1B4B] bg-white text-xs font-extrabold text-indigo-900 cursor-pointer hover:bg-indigo-50"
+                                    >
+                                      {showAllCategories
+                                        ? 'Ocultar categorías'
+                                        : `Personalizar (${state.availableCategories.length})`}
+                                    </button>
+                                  </div>
+
+                                  {showAllCategories && (
+                                    <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-[#1E1B4B] flex flex-wrap gap-1.5">
+                                      {state.availableCategories.map((cat) => {
+                                        const selected =
+                                          !isAllCategories && selectedSet.has(cat.name);
+                                        return (
+                                          <button
+                                            key={cat.name}
+                                            type="button"
+                                            disabled={!isHost}
+                                            onClick={() => handleToggleCategory(cat.name)}
+                                            className={`px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold transition-colors cursor-pointer ${
+                                              selected
+                                                ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                                : 'bg-white text-slate-700 hover:bg-amber-50'
+                                            }`}
+                                          >
+                                            {cat.name}{' '}
+                                            <span className="opacity-65">({cat.total})</span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {!isAllCategories &&
+                                    selectedWordsCount < state.settings.totalRounds * 2 && (
+                                      <p className="text-[11px] font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-300">
+                                        Esta selección tiene pocas palabras ({selectedWordsCount}) para {state.settings.totalRounds} rondas; podrían repetirse o mezclarse si es necesario.
+                                      </p>
+                                    )}
+                                </div>
+
                                 <div className="pt-2">
                                   {isHost ? (
                                     <button
@@ -344,6 +631,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 </div>
                               </div>
                             </div>
+                            {showAvatarEditor && meMember && (
+                              <AvatarEditorModal
+                                nickname={meMember.nickname}
+                                initialColor={meMember.avatarColor}
+                                initialAvatar={meMember.avatar}
+                                onSave={onUpdateAvatar}
+                                onClose={() => setShowAvatarEditor(false)}
+                              />
+                            )}
                           </div>
                           );
 };

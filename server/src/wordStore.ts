@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CategorySummary,
   Language,
   ManagedWord,
   WORD_BANK,
@@ -11,6 +12,7 @@ import {
   WordDifficulty,
   WordEntry,
   WordInput,
+  getCategorySummariesFromBank,
   getPointsForDifficulty,
   normalizeWord,
   validateWordInput,
@@ -181,6 +183,10 @@ export class WordStore {
     }
 
     return bank;
+  }
+
+  public getCategorySummaries(language: Language): CategorySummary[] {
+    return getCategorySummariesFromBank(this.getBank(), language);
   }
 
   public getStats(): WordBankStats {

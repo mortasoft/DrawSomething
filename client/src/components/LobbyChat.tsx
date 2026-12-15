@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { ChatMessage, QUICK_MESSAGES } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 interface LobbyChatProps {
   messages: ChatMessage[];
@@ -58,12 +59,12 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
                   isMe ? 'flex-row-reverse text-right' : ''
                 }`}
               >
-                <span
-                  className="w-6 h-6 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-white text-[10px] font-display font-bold shrink-0"
-                  style={{ backgroundColor: message.avatarColor }}
-                >
-                  {message.nickname[0]?.toUpperCase()}
-                </span>
+                <PlayerAvatarBadge
+                  nickname={message.nickname}
+                  avatarColor={message.avatarColor}
+                  avatar={message.avatar}
+                  size="sm"
+                />
                 <div
                   className={`max-w-[80%] px-2.5 py-1.5 rounded-2xl border-2 border-[#1E1B4B] text-xs font-extrabold ${
                     isMe ? 'bg-amber-100' : 'bg-white'

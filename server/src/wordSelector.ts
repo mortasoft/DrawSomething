@@ -281,24 +281,110 @@ export class WordSelector {
     language: Language,
     playerTokens: string[],
     wordBank: WordBankMap = WORD_BANK,
-    excludeNormalized?: Set<string>
+    excludeNormalized?: Set<string>,
+    selectedCategories?: string[]
   ): [WordEntry, WordEntry] {
     const bank = wordBank[language];
+    let easyPool = bank.easy;
+    let hardPool = bank.hard;
+
+    if (selectedCategories && selectedCategories.length > 0) {
+      const selectedSet = new Set(
+        selectedCategories.map((c) => c.trim().toLocaleLowerCase(language))
+      );
+      easyPool = bank.easy.filter((w) =>
+        selectedSet.has(w.category.toLocaleLowerCase(language))
+      );
+      hardPool = bank.hard.filter((w) =>
+        selectedSet.has(w.category.toLocaleLowerCase(language))
+      );
+    }
+
+    if (easyPool.length > 0 && hardPool.length > 0) {
+      const easy = this.drawFromBucket(
+        deck,
+        language,
+        'easy',
+        easyPool,
+        playerTokens,
+        excludeNormalized
+      );
+      const hard = this.drawFromBucket(
+        deck,
+        language,
+        'hard',
+        hardPool,
+        playerTokens,
+        excludeNormalized
+      );
+      return [easy, hard];
+    }
+
+    if (easyPool.length === 0 && hardPool.length >= 2) {
+      const first = this.drawFromBucket(
+        deck,
+        language,
+        'hard',
+        hardPool,
+        playerTokens,
+        excludeNormalized
+      );
+      const secondExclude = new Set(excludeNormalized ?? []);
+      secondExclude.add(first.normalized);
+      const second = this.drawFromBucket(
+        deck,
+        language,
+        'hard',
+        hardPool,
+        playerTokens,
+        secondExclude
+      );
+      return [first, second];
+    }
+
+    if (hardPool.length === 0 && easyPool.length >= 2) {
+      const first = this.drawFromBucket(
+        deck,
+        language,
+        'easy',
+        easyPool,
+        playerTokens,
+        excludeNormalized
+      );
+      const secondExclude = new Set(excludeNormalized ?? []);
+      secondExclude.add(first.normalized);
+      const second = this.drawFromBucket(
+        deck,
+        language,
+        'easy',
+        easyPool,
+        playerTokens,
+        secondExclude
+      );
+      return [first, second];
+    }
+
+    // Fallback when filtered pool has < 2 total words: draw from filtered if 1 exists,
+    // and fill the remaining slot(s) from the full language bank.
+    const fallbackEasyPool = easyPool.length > 0 ? easyPool : bank.easy;
     const easy = this.drawFromBucket(
       deck,
       language,
       'easy',
-      bank.easy,
+      fallbackEasyPool,
       playerTokens,
       excludeNormalized
     );
+    const hardExclude = new Set(excludeNormalized ?? []);
+    hardExclude.add(easy.normalized);
+    const fallbackHardPool = hardPool.length > 0 ? hardPool : bank.hard;
     const hard = this.drawFromBucket(
       deck,
       language,
       'hard',
-      bank.hard,
+      fallbackHardPool,
       playerTokens,
-      excludeNormalized
+      hardExclude
     );
     return [easy, hard];
   }

@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Eye, Flag, Sparkles, WifiOff } from 'lucide-react';
+import { CheckCircle2, Eye, Flag, Maximize2, Minimize2, Monitor, Sparkles, WifiOff } from 'lucide-react';
 import {
   DrawOperation,
   FillOperation,
+  PlayerAvatar,
+  RoomMemberRole,
   RoomSettings,
   RoomStateView,
   StrokeOperation,
@@ -11,6 +13,7 @@ import {
 import { emitWithAck, getPlayerToken, socket } from './socket';
 import { soundFX } from './utils/sound';
 import { musicEngine } from './utils/music';
+import { loadSavedAvatar, saveAvatar } from './utils/avatarStorage';
 import { HomeScreen } from './components/HomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameHeader } from './components/GameHeader';
@@ -65,11 +68,22 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   >([]);
   const syncingRef = useRef(false);
 
-  const initialUrlRoom = (() => {
+  const initialUrlParams = (() => {
     const params = new URLSearchParams(window.location.search);
-    return (params.get('room') ?? '').trim().toUpperCase();
+    const room = (params.get('room') ?? '').trim().toUpperCase();
+    const tvParam = params.get('tv');
+    const specParam = params.get('spectator');
+    const isTv = tvParam === '1' || tvParam === 'true';
+    const isSpectator = isTv || specParam === '1' || specParam === 'true';
+    return { room, isTv, isSpectator };
   })();
-  const [inviteRoomCode, setInviteRoomCode] = useState(initialUrlRoom);
+  const [inviteRoomCode, setInviteRoomCode] = useState(initialUrlParams.room);
+  const [inviteAsSpectator] = useState(initialUrlParams.isSpectator);
+  const [tvMode, setTvMode] = useState(initialUrlParams.isTv);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canSpectateRoomCode, setCanSpectateRoomCode] = useState<string | null>(
+    null
+  );
   const autoInviteAttemptedRef = useRef(false);
 
   const getSavedNickname = () =>
@@ -118,10 +132,27 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
     // If user opened an invite link (?room=XXXX), prioritize it over any old session room
     if (inviteRoomCode && !activeRoomRef.current) {
+      if (initialUrlParams.isTv && !autoInviteAttemptedRef.current) {
+        autoInviteAttemptedRef.current = true;
+        await handleJoinRoom(
+          inviteRoomCode,
+          '📺 Pantalla TV',
+          getSavedAvatarColor(),
+          true,
+          loadSavedAvatar()
+        );
+        return;
+      }
       const savedNick = getSavedNickname();
       if (savedNick.length >= 2 && !autoInviteAttemptedRef.current) {
         autoInviteAttemptedRef.current = true;
-        await handleJoinRoom(inviteRoomCode, savedNick, getSavedAvatarColor());
+        await handleJoinRoom(
+          inviteRoomCode,
+          savedNick,
+          getSavedAvatarColor(),
+          initialUrlParams.isSpectator,
+          loadSavedAvatar()
+        );
       }
       return;
     }
@@ -179,7 +210,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       prevPhaseRef.current = next.phase;
       prevMeGuessedRef.current = next.meGuessed;
 
-      const me = next.players.find((p) => p.id === next.meId);
+      const me =
+        next.players.find((p) => p.id === next.meId) ??
+        next.spectators.find((s) => s.id === next.meId);
       activeRoomRef.current = {
         roomCode: next.roomCode,
         nickname: me?.nickname ?? sessionStorage.getItem('drawsomething_nick') ?? 'Jugador',
@@ -274,17 +307,44 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     };
   }, []);
 
-  const handleCreateRoom = async (nickname: string, avatarColor: string) => {
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen API restrictions
+    }
+  };
+
+  const handleCreateRoom = async (
+    nickname: string,
+    avatarColor: string,
+    avatar?: PlayerAvatar
+  ) => {
     setLoading(true);
     setError(null);
+    setCanSpectateRoomCode(null);
     sessionStorage.setItem('drawsomething_nick', nickname);
     localStorage.setItem('drawsomething_nick', nickname);
     sessionStorage.setItem('drawsomething_color', avatarColor);
     localStorage.setItem('drawsomething_color', avatarColor);
+    if (avatar) saveAvatar(avatar);
     const res = await emitWithAck<{ roomCode: string }>('room:create', {
       playerToken: getPlayerToken(),
       nickname,
       avatarColor,
+      avatar,
     });
     setLoading(false);
     if (!res.ok) {
@@ -301,35 +361,55 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const handleJoinRoom = async (
     roomCode: string,
     nickname: string,
-    avatarColor: string
+    avatarColor: string,
+    asSpectator = false,
+    avatar?: PlayerAvatar
   ) => {
     setLoading(true);
     setError(null);
+    setCanSpectateRoomCode(null);
     sessionStorage.setItem('drawsomething_nick', nickname);
     localStorage.setItem('drawsomething_nick', nickname);
     sessionStorage.setItem('drawsomething_color', avatarColor);
     localStorage.setItem('drawsomething_color', avatarColor);
-    const res = await emitWithAck<{ roomCode: string }>('room:join', {
+    if (avatar) saveAvatar(avatar);
+    const res = await emitWithAck<{
+      roomCode: string;
+      reconnected: boolean;
+      role: RoomMemberRole;
+    }>('room:join', {
       roomCode,
       playerToken: getPlayerToken(),
       nickname,
       avatarColor,
+      asSpectator,
+      avatar,
     });
     setLoading(false);
     if (!res.ok) {
       setError(res.error ?? 'No se pudo entrar a la sala.');
+      if (res.canSpectate) {
+        setCanSpectateRoomCode(roomCode.trim().toUpperCase());
+      }
       return;
     }
     if (res.data?.roomCode) {
       setInviteRoomCode('');
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
-      window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
+      const suffix =
+        asSpectator && tvMode ? '&tv=1' : asSpectator ? '&spectator=1' : '';
+      window.history.replaceState(
+        null,
+        '',
+        `/?room=${res.data.roomCode}${suffix}`
+      );
     }
   };
 
   const handleDismissInvite = () => {
     setInviteRoomCode('');
     setError(null);
+    setCanSpectateRoomCode(null);
     window.history.replaceState(null, '', '/');
   };
 
@@ -338,11 +418,31 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     activeRoomRef.current = null;
     pendingDrawerOpsRef.current = [];
     setInviteRoomCode('');
+    setCanSpectateRoomCode(null);
+    setTvMode(false);
     sessionStorage.removeItem('drawsomething_room');
     window.history.replaceState(null, '', '/');
     prevPhaseRef.current = null;
     prevMeGuessedRef.current = false;
     setRoomState(null);
+  };
+
+  const handleUpdateAvatar = (payload: {
+    avatarColor?: string;
+    avatar?: PlayerAvatar;
+  }) => {
+    if (payload.avatarColor) {
+      sessionStorage.setItem('drawsomething_color', payload.avatarColor);
+      localStorage.setItem('drawsomething_color', payload.avatarColor);
+    }
+    if (payload.avatar) {
+      saveAvatar(payload.avatar);
+    }
+    void emitWithAck('player:update_avatar', payload);
+  };
+
+  const handleSwitchRole = (targetRole: RoomMemberRole) => {
+    void emitWithAck('room:switch_role', { targetRole });
   };
 
   useEffect(() => {
@@ -419,6 +519,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       <HomeScreen
         initialRoomCode={inviteRoomCode}
         inviteRoomCode={inviteRoomCode}
+        inviteAsSpectator={inviteAsSpectator}
+        canSpectateRoomCode={canSpectateRoomCode}
         loading={loading}
         error={error}
         onCreateRoom={handleCreateRoom}
@@ -434,9 +536,13 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     return (
       <LobbyScreen
         state={roomState}
+        tvMode={tvMode}
+        onToggleTvMode={() => setTvMode((v) => !v)}
         onUpdateSettings={(s: Partial<RoomSettings>) =>
           void emitWithAck('room:update_settings', s)
         }
+        onUpdateAvatar={handleUpdateAvatar}
+        onSwitchRole={handleSwitchRole}
         onStartGame={() => void emitWithAck('game:start')}
         onSendQuickMessage={(messageId) =>
           void emitWithAck('chat:send', { messageId })
@@ -452,17 +558,27 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       <GameOverGallery
         state={roomState}
         onRematch={() => void emitWithAck('game:rematch')}
+        onSwitchToPlayer={() => handleSwitchRole('player')}
         onLeave={handleLeaveRoom}
         {...audioProps}
       />
     );
   }
 
-  const isDrawer = roomState.meId === roomState.drawerId;
+  const isSpectator = roomState.meRole === 'spectator';
+  const isDrawer = !isSpectator && roomState.meId === roomState.drawerId;
   const roundKey = `${roomState.roomCode}-${roomState.currentRound}`;
+  const totalGuessers = Math.max(1, roomState.players.length - 1);
+  const drawerPlayer = roomState.players.find(
+    (p) => p.id === roomState.drawerId
+  );
 
   return (
-    <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 max-w-6xl mx-auto">
+    <div
+      className={`h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto ${
+        isSpectator && tvMode ? 'max-w-[1280px]' : 'max-w-6xl'
+      }`}
+    >
       {isDisconnected && (
         <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
           <WifiOff className="w-4 h-4 shrink-0" />
@@ -472,6 +588,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
       <GameHeader
         state={roomState}
+        tvMode={tvMode}
+        onToggleTvMode={() => setTvMode((v) => !v)}
         onLeave={handleLeaveRoom}
         {...audioProps}
       />
@@ -520,7 +638,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           </div>
 
           {/* Canvas expands to fill all remaining vertical space on mobile */}
-          <div className="relative flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] mx-auto flex">
+          <div
+            className={`relative flex-1 min-h-[200px] sm:flex-none w-full mx-auto flex ${
+              isSpectator && tvMode ? 'max-w-[1160px]' : 'max-w-[880px]'
+            }`}
+          >
             <DrawingCanvas
               roundKey={roundKey}
               isDrawer={isDrawer}
@@ -547,8 +669,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             />
           </div>
 
-          {/* Bottom Controls: ToolPalette (Drawer) or ScrabbleRack (Guesser) */}
-          <div className="w-full max-w-[880px] mx-auto shrink-0">
+          {/* Bottom Controls: ToolPalette (Drawer), Spectator/TV Bar, or ScrabbleRack (Guesser) */}
+          <div
+            className={`w-full mx-auto shrink-0 ${
+              isSpectator && tvMode ? 'max-w-[1160px]' : 'max-w-[880px]'
+            }`}
+          >
             {isDrawer ? (
               <ToolPalette
                 tool={tool}
@@ -569,6 +695,72 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                   void commitDrawOp('draw:clear', op);
                 }}
               />
+            ) : isSpectator ? (
+              <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 bg-white/95">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <span className="px-3 py-1 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5" />
+                    Espectador
+                  </span>
+                  {roomState.wordCategory && (
+                    <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
+                      {roomState.wordCategory}
+                    </span>
+                  )}
+                  {roomState.wordLength > 0 && (
+                    <div className="flex items-center gap-1" aria-label="Palabra oculta">
+                      {Array.from({ length: roomState.wordLength }).map((_, idx) => (
+                        <span
+                          key={idx}
+                          className="w-5 h-6 sm:w-6 sm:h-7 rounded-md bg-indigo-50 border-2 border-[#1E1B4B] flex items-center justify-center font-display font-bold text-xs text-indigo-900"
+                        >
+                          _
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-600">
+                    Dibujando:{' '}
+                    <strong className="text-[#1E1B4B]">
+                      {drawerPlayer?.nickname ?? 'Jugador'}
+                    </strong>{' '}
+                    · {roomState.guessedPlayerIds.length}/{totalGuessers} adivinaron
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playToggle(!tvMode);
+                      setTvMode((v) => !v);
+                    }}
+                    className={`arcade-btn px-3 py-1.5 rounded-xl font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
+                      tvMode
+                        ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <Monitor className="w-4 h-4" />
+                    {tvMode ? 'Modo TV: ON' : 'Modo TV'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleFullscreen()}
+                    title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                    className="arcade-btn px-3 py-1.5 rounded-xl bg-indigo-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="w-4 h-4" />
+                    ) : (
+                      <Maximize2 className="w-4 h-4" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {isFullscreen ? 'Salir' : 'Pantalla completa'}
+                    </span>
+                  </button>
+                </div>
+              </div>
             ) : roomState.meGuessed ? (
               <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
                 <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">

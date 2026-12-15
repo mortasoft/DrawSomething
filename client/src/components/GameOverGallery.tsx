@@ -3,28 +3,38 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Film,
   Home,
   RotateCcw,
   Trophy,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  MAX_PLAYERS,
   REMATCH_DELAY_SEC,
   RoomStateView,
   RoundRecord,
   renderOperations,
 } from '@drawsomething/shared';
 import { AudioControls } from './AudioControls';
+import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { TimelapseModal } from './TimelapseModal';
 import { soundFX } from '../utils/sound';
 
 interface GalleryCardProps {
   record: RoundRecord;
   drawerName: string;
+  onWatchTimelapse: () => void;
 }
 
-const GalleryCard: React.FC<GalleryCardProps> = ({ record, drawerName }) => {
+const GalleryCard: React.FC<GalleryCardProps> = ({
+  record,
+  drawerName,
+  onWatchTimelapse,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -87,14 +97,30 @@ const GalleryCard: React.FC<GalleryCardProps> = ({ record, drawerName }) => {
             Dibujó: {drawerName}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleDownload}
-          className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          PNG
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {record.operations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playButtonClick();
+                onWatchTimelapse();
+              }}
+              title="Ver timelapse"
+              className="arcade-btn px-2.5 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            >
+              <Film className="w-4 h-4" />
+              Timelapse
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleDownload}
+            className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            PNG
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -103,6 +129,7 @@ const GalleryCard: React.FC<GalleryCardProps> = ({ record, drawerName }) => {
 interface GameOverGalleryProps {
   state: RoomStateView;
   onRematch: () => void;
+  onSwitchToPlayer?: () => void;
   onLeave: () => void;
   musicEnabled: boolean;
   musicVolume: number;
@@ -115,6 +142,7 @@ interface GameOverGalleryProps {
 export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   state,
   onRematch,
+  onSwitchToPlayer,
   onLeave,
   musicEnabled,
   musicVolume,
@@ -126,7 +154,9 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
   const isTie = sorted.length >= 2 && sorted[0].score === sorted[1].score;
   const winner = sorted[0];
+  const isSpectator = state.meRole === 'spectator';
   const [countdown, setCountdown] = useState(REMATCH_DELAY_SEC);
+  const [timelapseRecord, setTimelapseRecord] = useState<RoundRecord | null>(null);
 
   useEffect(() => {
     const update = () => {
@@ -193,12 +223,12 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                 <span className="font-display font-bold text-xl text-slate-500">
                   #{idx + 1}
                 </span>
-                <div
-                  className="w-10 h-10 rounded-xl border-2 border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold"
-                  style={{ backgroundColor: p.avatarColor }}
-                >
-                  {p.nickname[0]?.toUpperCase()}
-                </div>
+                <PlayerAvatarBadge
+                  nickname={p.nickname}
+                  avatarColor={p.avatarColor}
+                  avatar={p.avatar}
+                  size="md"
+                />
                 <span className="font-display font-bold text-lg">
                   {p.nickname}
                 </span>
@@ -211,32 +241,53 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            disabled={rematchDisabled}
-            onClick={() => {
-              if (rematchDisabled) return;
-              soundFX.playConfirm();
-              onRematch();
-            }}
-            className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
-              rematchLocked
-                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
-            }`}
-          >
-            {rematchLocked ? (
-              <>
-                <Clock className="w-5 h-5" />
-                Revancha en {countdown}s
-              </>
-            ) : (
-              <>
-                <RotateCcw className="w-5 h-5" />
-                ¡Revancha Instantánea!
-              </>
-            )}
-          </button>
+          {isSpectator ? (
+            <>
+              {onSwitchToPlayer && state.players.length < MAX_PLAYERS && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.playConfirm();
+                    onSwitchToPlayer();
+                  }}
+                  className="arcade-btn px-6 py-3.5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+                >
+                  <UserPlus className="w-5 h-5" />
+                  Unirme como jugador ({state.players.length}/{MAX_PLAYERS})
+                </button>
+              )}
+              <div className="px-4 py-2.5 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs sm:text-sm font-extrabold text-indigo-950">
+                Esperando a que los jugadores inicien la revancha...
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={rematchDisabled}
+              onClick={() => {
+                if (rematchDisabled) return;
+                soundFX.playConfirm();
+                onRematch();
+              }}
+              className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
+                rematchLocked
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
+              }`}
+            >
+              {rematchLocked ? (
+                <>
+                  <Clock className="w-5 h-5" />
+                  Revancha en {countdown}s
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="w-5 h-5" />
+                  ¡Revancha Instantánea!
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -268,10 +319,19 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
               key={rec.roundNumber}
               record={rec}
               drawerName={getPlayerName(rec.drawerId)}
+              onWatchTimelapse={() => setTimelapseRecord(rec)}
             />
           ))}
         </div>
       </div>
+
+      {timelapseRecord && (
+        <TimelapseModal
+          record={timelapseRecord}
+          drawerName={getPlayerName(timelapseRecord.drawerId)}
+          onClose={() => setTimelapseRecord(null)}
+        />
+      )}
     </div>
   );
 };

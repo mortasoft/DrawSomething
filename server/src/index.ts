@@ -9,6 +9,8 @@ import {
   AckResult,
   ClearPayload,
   FillPayload,
+  PlayerAvatar,
+  RoomMemberRole,
   RoomSettings,
   StrokeCommitPayload,
   StrokePointsPayload,
@@ -75,7 +77,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   let roomManager: RoomManager;
 
   const broadcastRoomState = (roomCode: string) => {
-    const tokens = roomManager.getRoomPlayerTokens(roomCode);
+    const tokens = roomManager.getRoomMemberTokens(roomCode);
     for (const token of tokens) {
       const view = roomManager.getStateView(roomCode, token);
       if (!view) continue;
@@ -140,7 +142,12 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     socket.on(
       'room:create',
       (
-        payload: { playerToken: string; nickname: string; avatarColor?: string },
+        payload: {
+          playerToken: string;
+          nickname: string;
+          avatarColor?: string;
+          avatar?: PlayerAvatar;
+        },
         ack?: (res: AckResult<{ roomCode: string }>) => void
       ) => {
         try {
@@ -151,7 +158,8 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           const { roomCode } = roomManager.createRoom(
             payload.playerToken,
             payload.nickname ?? 'Jugador',
-            payload.avatarColor
+            payload.avatarColor,
+            payload.avatar
           );
           bindSocketToRoom(socket, roomCode, payload.playerToken);
           broadcastRoomState(roomCode);
@@ -170,8 +178,16 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           playerToken: string;
           nickname: string;
           avatarColor?: string;
+          asSpectator?: boolean;
+          avatar?: PlayerAvatar;
         },
-        ack?: (res: AckResult<{ roomCode: string; reconnected: boolean }>) => void
+        ack?: (
+          res: AckResult<{
+            roomCode: string;
+            reconnected: boolean;
+            role: RoomMemberRole;
+          }>
+        ) => void
       ) => {
         if (!payload?.roomCode || !payload?.playerToken) {
           ack?.({ ok: false, error: 'Código y token requeridos.' });
@@ -181,18 +197,69 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           payload.roomCode,
           payload.playerToken,
           payload.nickname ?? 'Jugador',
-          payload.avatarColor
+          payload.avatarColor,
+          {
+            asSpectator: Boolean(payload.asSpectator),
+            avatar: payload.avatar,
+          }
         );
         if (!res.ok) {
-          ack?.({ ok: false, error: res.error });
+          ack?.({
+            ok: false,
+            error: res.error,
+            canSpectate: res.canSpectate,
+          });
           return;
         }
         bindSocketToRoom(socket, res.roomCode, payload.playerToken);
         broadcastRoomState(res.roomCode);
         ack?.({
           ok: true,
-          data: { roomCode: res.roomCode, reconnected: res.reconnected },
+          data: {
+            roomCode: res.roomCode,
+            reconnected: res.reconnected,
+            role: res.role,
+          },
         });
+      }
+    );
+
+    socket.on(
+      'room:switch_role',
+      (
+        payload: { targetRole: RoomMemberRole },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const targetRole: RoomMemberRole =
+          payload?.targetRole === 'spectator' ? 'spectator' : 'player';
+        const res = roomManager.switchRole(
+          meta.roomCode,
+          meta.playerToken,
+          targetRole
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'player:update_avatar',
+      (
+        payload: { avatarColor?: string; avatar?: PlayerAvatar },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.updateAvatar(meta.roomCode, meta.playerToken, {
+          avatarColor: payload?.avatarColor,
+          avatar: payload?.avatar,
+        });
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true });
       }
     );
 
