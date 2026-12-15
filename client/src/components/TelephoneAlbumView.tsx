@@ -133,6 +133,9 @@ export const TelephoneAlbumView: React.FC<TelephoneAlbumViewProps> = ({
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1B4B]">
               Álbum Animado de Cadenas
             </h1>
+            <span className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] text-[10px] font-extrabold uppercase text-indigo-900">
+              Modo cooperativo · sin puntuación
+            </span>
           </div>
 
           {!isSpectator && currentChain && (

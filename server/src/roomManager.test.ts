@@ -9,9 +9,12 @@ import {
   ReactionBroadcast,
   RoomStatePatch,
   RoomStateView,
+  SCORING,
   SCRABBLE_RACK_SIZE,
   StrokeOperation,
   WORD_BANK,
+  computeDrawerPoints,
+  computeGuesserScore,
   generateScrabbleTiles,
   normalizeWord,
   validateWordInput,
@@ -1300,13 +1303,25 @@ test('RoomManager supports Collaborative mode (simultaneous colors, per-author u
     assert.equal(opsAfterUndo.length, 1);
     assert.equal(opsAfterUndo[0].id, 'col-2');
 
-    // p3 guesses -> both p1 and p2 receive drawerPoints
+    // p3 guesses -> both p1 and p2 split the drawer points equally
     assert.equal(rm.submitGuess(roomCode, 'p3', word.normalized).ok, true);
     const endView = rm.getStateView(roomCode, 'p3')!;
     assert.equal(endView.phase, 'round_end');
     assert.equal(endView.lastRoundResult?.coDrawerId, 'p2');
-    assert.ok(endView.players[0].score > 0);
-    assert.equal(endView.players[0].score, endView.players[1].score);
+    const collabRecord = endView.lastRoundResult!;
+    const expectedPerDrawer = computeDrawerPoints({
+      basePoints: collabRecord.basePoints,
+      solvedSpeedBonuses: collabRecord.guesses
+        .filter((g) => g.guessed)
+        .map((g) => g.speedBonus),
+      totalGuessers: collabRecord.guesses.length,
+      speedTurbo: false,
+      drawerCount: 2,
+    });
+    assert.equal(collabRecord.drawerPoints, expectedPerDrawer);
+    assert.equal(endView.players[0].score, expectedPerDrawer);
+    assert.equal(endView.players[1].score, expectedPerDrawer);
+    assert.ok(expectedPerDrawer > 0);
 
     // Test relay mode alternating activeDrawerIds
     const { roomCode: relayCode } = rm.createRoom('r1', 'Ana');
@@ -1326,6 +1341,223 @@ test('RoomManager supports Collaborative mode (simultaneous colors, per-author u
 
     await new Promise((r) => setTimeout(r, 65));
     assert.deepEqual(rm.getStateView(relayCode, 'r1')!.activeDrawerIds, ['r2']);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('Scoring formulas match the documented spec and round correctly', () => {
+  assert.equal(SCORING.easyWordPoints, 100);
+  assert.equal(SCORING.hardWordPoints, 200);
+
+  assert.deepEqual(
+    computeGuesserScore({
+      basePoints: 100,
+      remainingMs: 60_000,
+      totalDurationMs: 60_000,
+      bombUsed: false,
+      speedTurbo: false,
+    }),
+    { speedBonus: 100, points: 200 }
+  );
+  assert.deepEqual(
+    computeGuesserScore({
+      basePoints: 100,
+      remainingMs: 0,
+      totalDurationMs: 60_000,
+      bombUsed: false,
+      speedTurbo: false,
+    }),
+    { speedBonus: 0, points: 100 }
+  );
+  assert.deepEqual(
+    computeGuesserScore({
+      basePoints: 200,
+      remainingMs: 60_000,
+      totalDurationMs: 60_000,
+      bombUsed: false,
+      speedTurbo: false,
+    }),
+    { speedBonus: 100, points: 300 }
+  );
+  assert.deepEqual(
+    computeGuesserScore({
+      basePoints: 200,
+      remainingMs: 60_000,
+      totalDurationMs: 60_000,
+      bombUsed: true,
+      speedTurbo: false,
+    }),
+    { speedBonus: 100, points: 225 }
+  );
+  assert.deepEqual(
+    computeGuesserScore({
+      basePoints: 200,
+      remainingMs: 60_000,
+      totalDurationMs: 60_000,
+      bombUsed: false,
+      speedTurbo: true,
+    }),
+    { speedBonus: 100, points: 450 }
+  );
+
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 100,
+      solvedSpeedBonuses: [100],
+      totalGuessers: 1,
+      speedTurbo: false,
+    }),
+    125
+  );
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 200,
+      solvedSpeedBonuses: [100],
+      totalGuessers: 1,
+      speedTurbo: false,
+    }),
+    200
+  );
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 200,
+      solvedSpeedBonuses: [100],
+      totalGuessers: 1,
+      speedTurbo: true,
+    }),
+    300
+  );
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 200,
+      solvedSpeedBonuses: [50],
+      totalGuessers: 3,
+      speedTurbo: false,
+    }),
+    128
+  );
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 200,
+      solvedSpeedBonuses: [100],
+      totalGuessers: 1,
+      speedTurbo: false,
+      drawerCount: 2,
+    }),
+    100
+  );
+  assert.equal(
+    computeDrawerPoints({
+      basePoints: 200,
+      solvedSpeedBonuses: [],
+      totalGuessers: 2,
+      speedTurbo: true,
+    }),
+    0
+  );
+});
+
+test('Collaborative mode with 4 players rotates drawer pairs fairly across even rounds', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p3', 'Sofi').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p4', 'Mateo').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        gameMode: 'collaborative',
+        totalRounds: 6,
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+
+    const drawerCounts = new Map<string, number>();
+    for (let round = 1; round <= 6; round++) {
+      const view = rm.getStateView(roomCode, 'p1')!;
+      assert.equal(view.currentRound, round);
+      assert.equal(view.drawerIds.length, 2);
+      for (const id of view.drawerIds) {
+        drawerCounts.set(id, (drawerCounts.get(id) ?? 0) + 1);
+      }
+      const drawerId = view.drawerId!;
+      const chosen = rm.getStateView(roomCode, drawerId)!.wordChoices![0];
+      assert.equal(rm.pickWord(roomCode, drawerId, chosen.normalized).ok, true);
+      for (const p of view.players) {
+        if (view.drawerIds.includes(p.id)) continue;
+        assert.equal(rm.giveUp(roomCode, p.id).ok, true);
+      }
+      const endView = rm.getStateView(roomCode, 'p1')!;
+      assert.equal(endView.phase, 'round_end');
+      assert.equal(endView.lastRoundResult?.drawerPoints, 0);
+      assert.equal(rm.advanceRound(roomCode, 'p1').ok, true);
+    }
+
+    for (const id of ['p1', 'p2', 'p3', 'p4']) {
+      assert.equal(
+        drawerCounts.get(id),
+        3,
+        `Player ${id} should draw 3 of 6 rounds`
+      );
+    }
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('Scoring ignores guessers who leave mid-round in solve ratio and limits wrong guess spam', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p3', 'Sofi').ok, true);
+    assert.equal(rm.joinRoom(roomCode, 'p4', 'Mateo').ok, true);
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+
+    const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    // Wrong guesses are rate-limited, but a correct guess is never blocked
+    const wrong1 = rm.submitGuess(roomCode, 'p2', 'ZZZZZZ');
+    assert.equal(wrong1.ok, true);
+    if (wrong1.ok) assert.equal(wrong1.correct, false);
+    const wrong2 = rm.submitGuess(roomCode, 'p2', 'QQQQQQ');
+    assert.equal(wrong2.ok, false);
+
+    // p2 solves, p4 leaves without guessing, p3 gives up -> round ends
+    const right = rm.submitGuess(roomCode, 'p2', word.normalized);
+    assert.equal(right.ok, true);
+    assert.equal(rm.leaveRoom(roomCode, 'p4').deleted, false);
+    assert.equal(rm.giveUp(roomCode, 'p3').ok, true);
+
+    const endView = rm.getStateView(roomCode, 'p2')!;
+    assert.equal(endView.phase, 'round_end');
+    const record = endView.lastRoundResult!;
+    const solved = record.guesses.filter((g) => g.guessed);
+    const expected = computeDrawerPoints({
+      basePoints: record.basePoints,
+      solvedSpeedBonuses: solved.map((g) => g.speedBonus),
+      totalGuessers: 3, // original guesser snapshot despite p4 leaving
+      speedTurbo: false,
+      drawerCount: 1,
+    });
+    assert.equal(record.drawerPoints, expected);
+    assert.equal(
+      endView.players.find((p) => p.id === 'p1')!.score,
+      expected
+    );
   } finally {
     rm.dispose();
   }

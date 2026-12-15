@@ -47,6 +47,14 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   const isSpectator = state.meRole === 'spectator';
   const getName = (id: string) =>
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
+  const isTurbo = result.chaosModifier === 'speed_turbo';
+  const solvedGuesses = result.guesses.filter((g) => g.guessed);
+  const avgSpeedBonus = solvedGuesses.length
+    ? Math.round(
+        solvedGuesses.reduce((sum, g) => sum + g.speedBonus, 0) /
+          solvedGuesses.length
+      )
+    : 0;
 
   return (
     <div className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
@@ -119,29 +127,39 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         {result.guessed ? (
           <div className="space-y-2 text-sm font-bold bg-indigo-50/80 p-4 rounded-2xl border-2 border-[#1E1B4B]">
             <div className="flex justify-between">
-              <span>Base ({result.difficulty === 'easy' ? 'Fácil' : 'Difícil'})</span>
+              <span>Base de la palabra ({result.difficulty === 'easy' ? 'Fácil' : 'Difícil'})</span>
               <span className="font-display font-bold">+{result.basePoints}</span>
             </div>
-              <div className="border-t-2 border-indigo-200 pt-2 mt-2 space-y-1.5">
+              <div className="border-t-2 border-indigo-200 pt-2 mt-2 space-y-2">
                 {result.guesses.map((g) => (
                   <div
                     key={g.playerId}
-                    className="flex items-center justify-between gap-2 text-sm sm:text-base"
+                    className="flex items-start justify-between gap-2 text-sm sm:text-base"
                   >
-                    <span className="flex items-center gap-1.5 min-w-0 truncate">
-                      {g.guessOrder !== null && result.guesses.length > 1 && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-amber-200 border border-[#1E1B4B] text-xs font-display font-bold shrink-0">
-                          #{g.guessOrder}
+                    <div className="flex flex-col min-w-0 gap-0.5">
+                      <span className="flex items-center gap-1.5 min-w-0 truncate">
+                        {g.guessOrder !== null && result.guesses.length > 1 && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-amber-200 border border-[#1E1B4B] text-xs font-display font-bold shrink-0">
+                            #{g.guessOrder}
+                          </span>
+                        )}
+                        <span className="truncate">{getName(g.playerId)}</span>
+                        {g.guessed && g.bombUsed && (
+                          <Bomb
+                            className="w-3.5 h-3.5 text-amber-700 shrink-0"
+                            aria-label="Usó bomba (-25%)"
+                          />
+                        )}
+                      </span>
+                      {g.guessed && (
+                        <span className="text-[10px] font-bold text-slate-500 leading-tight">
+                          Base {result.basePoints} + velocidad {g.speedBonus}
+                          {g.bombUsed ? ' · bomba −25%' : ''}
+                          {isTurbo ? ' · turbo ×1.5' : ''}
+                          {` · ${g.durationUsedSec}s`}
                         </span>
                       )}
-                      <span className="truncate">{getName(g.playerId)}</span>
-                      {g.guessed && g.bombUsed && (
-                        <Bomb
-                          className="w-3.5 h-3.5 text-amber-700 shrink-0"
-                          aria-label="Usó bomba (-25%)"
-                        />
-                      )}
-                    </span>
+                    </div>
                     {g.guessed ? (
                       <span className="font-display font-bold text-[#3A86FF] shrink-0">
                         +{g.points} pts
@@ -154,11 +172,22 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                   </div>
                 ))}
               </div>
-              <div className="border-t-2 border-indigo-200 pt-2 mt-2 flex justify-between text-base">
-                <span>{drawerLabel} (Dibujó)</span>
-                <span className="font-display font-bold text-[#FF4D6D]">
-                  +{result.drawerPoints} pts
-                </span>
+              <div className="border-t-2 border-indigo-200 pt-2 mt-2 space-y-0.5">
+                <div className="flex justify-between gap-2 text-base">
+                  <span>
+                    {drawerLabel}{' '}
+                    {coDrawer ? '(Dibujaron · cada uno)' : '(Dibujó)'}
+                  </span>
+                  <span className="font-display font-bold text-[#FF4D6D] shrink-0">
+                    +{result.drawerPoints} pts
+                  </span>
+                </div>
+                <div className="text-[10px] font-bold text-slate-500 leading-tight text-right">
+                  Base {result.basePoints}×0.75 + vel. media {avgSpeedBonus}×0.5 ·
+                  aciertos {solvedGuesses.length}/{result.guesses.length}
+                  {isTurbo ? ' · turbo ×1.5' : ''}
+                  {coDrawer ? ' · repartido entre 2' : ''}
+                </div>
               </div>
             </div>
             ) : (

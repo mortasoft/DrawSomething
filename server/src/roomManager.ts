@@ -51,6 +51,8 @@ import {
   WordEntry,
   calculateStrokeLength,
   clipStrokeToInkBudget,
+  computeDrawerPoints,
+  computeGuesserScore,
   generateScrabbleTiles,
   getCategorySummariesFromBank,
   normalizeWord,
@@ -115,8 +117,10 @@ interface InternalRoom {
   currentWord: WordEntry | null;
   baseTiles: ScrabbleTile[];
   guesserStates: Map<string, InternalGuesserRoundState>;
+  roundGuesserIds: string[];
   guessCounter: number;
   lastWrongGuess: string | null;
+  lastWrongGuessAt: Map<string, number>;
   operations: DrawOperation[];
   redoStack: DrawOperation[];
   wordDeck: RoomWordDeck;
@@ -146,6 +150,7 @@ const COLLAB_COLORS = ['#3A86FF', '#FF4D6D', '#06D6A0', '#8338EC', '#FF9F1C'] as
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CHAT_COOLDOWN_MS = 500;
 const REACTION_COOLDOWN_MS = 250;
+const WRONG_GUESS_COOLDOWN_MS = 350;
 const MAX_STORED_MESSAGES = 40;
 const MAX_VISIBLE_MESSAGES = 30;
 
@@ -362,8 +367,10 @@ export class RoomManager {
       currentWord: null,
       baseTiles: [],
       guesserStates: new Map(),
+      roundGuesserIds: [],
       guessCounter: 0,
       lastWrongGuess: null,
+      lastWrongGuessAt: new Map(),
       operations: [],
       redoStack: [],
       wordDeck: createRoomWordDeck(),
@@ -665,7 +672,10 @@ export class RoomManager {
         room.currentWord = null;
         room.baseTiles = [];
         room.guesserStates.clear();
+        room.roundGuesserIds = [];
         room.guessCounter = 0;
+        room.lastWrongGuess = null;
+        room.lastWrongGuessAt.clear();
         room.operations = [];
         room.redoStack = [];
         room.lastRoundResult = null;
@@ -719,7 +729,10 @@ export class RoomManager {
         room.currentWord = null;
         room.baseTiles = [];
         room.guesserStates.clear();
+        room.roundGuesserIds = [];
         room.guessCounter = 0;
+        room.lastWrongGuess = null;
+        room.lastWrongGuessAt.clear();
         room.operations = [];
         room.redoStack = [];
         room.lastRoundResult = null;
@@ -935,10 +948,65 @@ export class RoomManager {
     return { ok: true };
   }
 
+  /**
+   * Balanced pair schedule for collaborative mode. For 3 players it cycles
+   * through all pairs; for 4 players the order keeps every even-length match
+   * (4, 6, 8, 10, 12 rounds) perfectly balanced between drawers/guessers.
+   */
+  private getCollaborativePairIndices(
+    playerCount: number,
+    roundNumber: number
+  ): [number, number] {
+    const safeRound = Math.max(1, roundNumber);
+    if (playerCount === 3) {
+      const pairs: Array<[number, number]> = [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ];
+      return pairs[(safeRound - 1) % pairs.length];
+    }
+    if (playerCount === 4) {
+      const pairs: Array<[number, number]> = [
+        [0, 1],
+        [2, 3],
+        [0, 2],
+        [1, 3],
+        [0, 3],
+        [1, 2],
+      ];
+      return pairs[(safeRound - 1) % pairs.length];
+    }
+    const first = (safeRound - 1) % playerCount;
+    return [first, (first + 1) % playerCount];
+  }
+
   private assignRoundDrawers(room: InternalRoom, primaryIdx: number): void {
-    const safeIdx =
-      room.players.length === 0 ? 0 : primaryIdx % room.players.length;
-    const primary = room.players[safeIdx];
+    if (room.players.length === 0) {
+      room.drawerId = null;
+      room.drawerIds = [];
+      room.drawerAssignedColors = {};
+      return;
+    }
+
+    const isCollaborative =
+      room.settings.gameMode === 'collaborative' &&
+      room.players.length >= MIN_PLAYERS_COLLABORATIVE;
+
+    const safeIdx = primaryIdx % room.players.length;
+    let resolvedPrimaryIdx = safeIdx;
+    let resolvedPartnerIdx: number | null = null;
+    if (isCollaborative) {
+      const [primaryPairIdx, partnerPairIdx] =
+        this.getCollaborativePairIndices(
+          room.players.length,
+          room.currentRound
+        );
+      resolvedPrimaryIdx = primaryPairIdx;
+      resolvedPartnerIdx = partnerPairIdx;
+    }
+
+    const primary = room.players[resolvedPrimaryIdx];
     if (!primary) {
       room.drawerId = null;
       room.drawerIds = [];
@@ -946,11 +1014,8 @@ export class RoomManager {
       return;
     }
 
-    if (
-      room.settings.gameMode === 'collaborative' &&
-      room.players.length >= MIN_PLAYERS_COLLABORATIVE
-    ) {
-      const partner = room.players[(safeIdx + 1) % room.players.length];
+    if (isCollaborative && resolvedPartnerIdx !== null) {
+      const partner = room.players[resolvedPartnerIdx];
       const color1 = primary.avatarColor || COLLAB_COLORS[0];
       const color2 =
         COLLAB_COLORS.find((c) => c.toUpperCase() !== color1.toUpperCase()) ??
@@ -989,7 +1054,10 @@ export class RoomManager {
     room.activeTurnDurationSec = room.settings.turnDurationSec;
     room.baseTiles = [];
     room.guesserStates.clear();
+    room.roundGuesserIds = [];
     room.guessCounter = 0;
+    room.lastWrongGuess = null;
+    room.lastWrongGuessAt.clear();
     room.history = [];
     room.lastRoundResult = null;
     room.messages = [];
@@ -1048,8 +1116,10 @@ export class RoomManager {
     room.currentWord = null;
     room.baseTiles = [];
     room.guesserStates.clear();
+    room.roundGuesserIds = [];
     room.guessCounter = 0;
     room.lastWrongGuess = null;
+    room.lastWrongGuessAt.clear();
     room.operations = [];
     room.redoStack = [];
     room.lastRoundResult = null;
@@ -1136,7 +1206,12 @@ export class RoomManager {
     room.inkUsed = 0;
     room.activeRelayIndex = 0;
     room.guesserStates.clear();
+    room.roundGuesserIds = room.players
+      .filter((p) => !room.drawerIds.includes(p.id))
+      .map((p) => p.id);
     room.guessCounter = 0;
+    room.lastWrongGuess = null;
+    room.lastWrongGuessAt.clear();
     for (const p of room.players) {
       if (room.drawerIds.includes(p.id)) continue;
       room.guesserStates.set(p.id, {
@@ -1593,18 +1668,16 @@ export class RoomManager {
               )
               : turnSec;
 
-            const basePoints = room.currentWord.points;
-            const speedBonus = Math.round((remainingMs / totalMs) * 100);
-            const turboMult =
+            const speedTurbo =
               room.settings.gameMode === 'chaos' &&
-              room.chaosModifier === 'speed_turbo'
-                ? 1.5
-                : 1;
-            const points = Math.round(
-              (basePoints + speedBonus) *
-                (gState.bombUsed ? 0.75 : 1) *
-                turboMult
-            );
+              room.chaosModifier === 'speed_turbo';
+            const { speedBonus, points } = computeGuesserScore({
+              basePoints: room.currentWord.points,
+              remainingMs,
+              totalDurationMs: totalMs,
+              bombUsed: gState.bombUsed,
+              speedTurbo,
+            });
 
             room.guessCounter += 1;
             gState.guessed = true;
@@ -1627,6 +1700,14 @@ export class RoomManager {
             };
           }
 
+          const lastWrongAt = room.lastWrongGuessAt.get(playerToken) ?? 0;
+          if (now - lastWrongAt < WRONG_GUESS_COOLDOWN_MS) {
+            return {
+              ok: false,
+              error: 'Espera un momento antes de intentar otra palabra.',
+            };
+          }
+          room.lastWrongGuessAt.set(playerToken, now);
           room.lastWrongGuess = normalizedGuess;
           return {
             ok: true,
@@ -1705,21 +1786,21 @@ export class RoomManager {
       !anyGuessed && guesses.length > 0 && guesses.every((g) => g.gaveUp);
 
     const basePoints = anyGuessed ? room.currentWord.points : 0;
-    let drawerPoints = 0;
-    if (anyGuessed) {
-      const avgSpeedBonus =
-        solved.reduce((acc, g) => acc + g.speedBonus, 0) / solved.length;
-      const solveRatio = solved.length / Math.max(1, guesses.length);
-      drawerPoints = Math.round(
-        (basePoints * 0.75 + avgSpeedBonus * 0.5) * (0.6 + 0.4 * solveRatio)
-      );
-      if (
-        room.settings.gameMode === 'chaos' &&
-        room.chaosModifier === 'speed_turbo'
-      ) {
-        drawerPoints = Math.round(drawerPoints * 1.5);
-      }
-    }
+    const totalGuessers = Math.max(
+      room.roundGuesserIds.length,
+      guesses.length
+    );
+    const drawerPoints = anyGuessed
+      ? computeDrawerPoints({
+          basePoints,
+          solvedSpeedBonuses: solved.map((g) => g.speedBonus),
+          totalGuessers,
+          speedTurbo:
+            room.settings.gameMode === 'chaos' &&
+            room.chaosModifier === 'speed_turbo',
+          drawerCount: room.drawerIds.length,
+        })
+      : 0;
 
     for (const dId of room.drawerIds) {
       const drawer = room.players.find((p) => p.id === dId);

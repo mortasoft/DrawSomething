@@ -9,6 +9,7 @@ import {
   WordEntry,
   WordInput,
 } from './types.js';
+import { getWordBasePoints } from './scoring.js';
 
 interface RawWord {
   word: string;
@@ -1041,7 +1042,7 @@ const ES_HARD: RawWord[] = [
   { word: 'PROGRAMADOR', category: 'Profesiones' },
   { word: 'EMPRENDEDOR', category: 'Profesiones' },
   { word: 'CARPINTERO', category: 'Profesiones' },
-  { word: 'ARQUITECTO', category: 'Profesiones' },
+  { word: 'METEORÓLOGO', category: 'Profesiones' },
   { word: 'PERIODISTA', category: 'Profesiones' },
   { word: 'AGRICULTOR', category: 'Profesiones' },
   { word: 'MAQUINISTA', category: 'Profesiones' },
@@ -1157,7 +1158,6 @@ const ES_HARD: RawWord[] = [
   { word: 'MANDOLINA', category: 'Música' },
   // Deportes (ES)
   { word: 'MARATONISTA', category: 'Deportes' },
-  { word: 'BALONCESTO', category: 'Deportes' },
   { word: 'SENDERISMO', category: 'Deportes' },
   { word: 'FUTBOLISTA', category: 'Deportes' },
   { word: 'ESGRIMISTA', category: 'Deportes' },
@@ -1206,12 +1206,9 @@ const ES_HARD: RawWord[] = [
   { word: 'UNIVERSIDAD', category: 'Lugares' },
   { word: 'INVERNADERO', category: 'Lugares' },
   { word: 'EMBARCADERO', category: 'Lugares' },
-  { word: 'AEROPUERTO', category: 'Lugares' },
   { word: 'ANFITEATRO', category: 'Lugares' },
   { word: 'CAMPAMENTO', category: 'Lugares' },
   { word: 'MONASTERIO', category: 'Lugares' },
-  { word: 'CEMENTERIO', category: 'Lugares' },
-  { word: 'ZOOLÓGICO', category: 'Lugares' },
   // Naturaleza (ES)
   { word: 'ARCHIPIÉLAGO', category: 'Naturaleza' },
   { word: 'FLORESCENCIA', category: 'Naturaleza' },
@@ -1231,7 +1228,6 @@ const ES_HARD: RawWord[] = [
   // Cuerpo (ES)
   { word: 'ARTICULACIÓN', category: 'Cuerpo' },
   { word: 'PANTORRILLA', category: 'Cuerpo' },
-  { word: 'ESQUELETO', category: 'Cuerpo' },
   { word: 'MANDÍBULA', category: 'Cuerpo' },
   { word: 'CLAVÍCULA', category: 'Cuerpo' },
   { word: 'INTESTINO', category: 'Cuerpo' },
@@ -2116,7 +2112,7 @@ const EN_HARD: RawWord[] = [
   { word: 'FIREHOUSE', category: 'City' },
   // Nature (EN)
   { word: 'THUNDERSTORM', category: 'Nature' },
-  { word: 'CONSTELLATION', category: 'Space' }, // will verify <= 12 chars in script
+  { word: 'ASTRONOMICAL', category: 'Space' },
   { word: 'ARCHIPELAGO', category: 'Nature' },
   { word: 'WATERFALLS', category: 'Nature' },
   { word: 'EARTHQUAKE', category: 'Nature' },
@@ -2145,30 +2141,25 @@ const EN_HARD: RawWord[] = [
   // Tech (EN)
   { word: 'SMARTPHONE', category: 'Tech' },
   { word: 'MOTHERBOARD', category: 'Tech' },
-  { word: 'MICROPHONE', category: 'Tech' },
   { word: 'HEADPHONES', category: 'Tech' },
-  { word: 'SUPERCOMPUTER', category: 'Tech' },
-  { word: 'BLUETOOTH', category: 'Tech' },
+  { word: 'WORKSTATION', category: 'Tech' },
   { word: 'HOLOGRAM', category: 'Tech' },
   { word: 'TRANSISTOR', category: 'Tech' },
   { word: 'CAPACITOR', category: 'Tech' },
-  { word: 'SATELLITE', category: 'Tech' },
   { word: 'BROADBAND', category: 'Tech' },
   { word: 'TOUCHSCREEN', category: 'Tech' },
   { word: 'WIRELESS', category: 'Tech' },
   // Jobs (EN)
   { word: 'ELECTRICIAN', category: 'Jobs' },
   { word: 'PHOTOGRAPHER', category: 'Jobs' },
-  { word: 'ARCHAEOLOGIST', category: 'Jobs' },
+  { word: 'VETERINARIAN', category: 'Jobs' },
   { word: 'PROGRAMMER', category: 'Jobs' },
   { word: 'JOURNALIST', category: 'Jobs' },
   { word: 'ACCOUNTANT', category: 'Jobs' },
   { word: 'CARPENTER', category: 'Jobs' },
-  { word: 'ARCHITECT', category: 'Jobs' },
   { word: 'PHARMACIST', category: 'Jobs' },
   { word: 'LIFEGUARD', category: 'Jobs' },
   { word: 'LOCKSMITH', category: 'Jobs' },
-  { word: 'DETECTIVE', category: 'Jobs' },
   // Mythology (EN)
   { word: 'UNDERWORLD', category: 'Mythology' },
   { word: 'HIPPOGRIFF', category: 'Mythology' },
@@ -2180,11 +2171,9 @@ const EN_HARD: RawWord[] = [
   { word: 'MANTICORE', category: 'Mythology' },
   { word: 'BASILISK', category: 'Mythology' },
   { word: 'CHIMERA', category: 'Mythology' },
-  { word: 'PEGASUS', category: 'Mythology' },
-  { word: 'PHOENIX', category: 'Mythology' },
   // Symbols (EN)
   { word: 'EXCLAMATION', category: 'Symbols' },
-  { word: 'PARALLELOGRAM', category: 'Symbols' },
+  { word: 'PARENTHESIS', category: 'Symbols' },
   { word: 'SEMICIRCLE', category: 'Symbols' },
   { word: 'PERCENTAGE', category: 'Symbols' },
   { word: 'PROHIBITED', category: 'Symbols' },
@@ -2202,7 +2191,6 @@ const EN_HARD: RawWord[] = [
   { word: 'ACCORDION', category: 'Music' },
   { word: 'XYLOPHONE', category: 'Music' },
   { word: 'GRAMOPHONE', category: 'Music' },
-  { word: 'MICROPHONE', category: 'Music' },
   { word: 'CONDUCTOR', category: 'Music' },
   { word: 'SYMPHONY', category: 'Music' },
   { word: 'BAGPIPES', category: 'Music' },
@@ -2217,7 +2205,6 @@ const EN_HARD: RawWord[] = [
   { word: 'GARGOYLE', category: 'Fantasy' },
   { word: 'SANCTUARY', category: 'Fantasy' },
   { word: 'STRONGHOLD', category: 'Fantasy' },
-  { word: 'DRAGONFLY', category: 'Fantasy' },
   // Places (EN)
   { word: 'SUPERMARKET', category: 'Places' },
   { word: 'AMPHITHEATER', category: 'Places' },
@@ -2226,7 +2213,6 @@ const EN_HARD: RawWord[] = [
   { word: 'RESTAURANT', category: 'Places' },
   { word: 'UNIVERSITY', category: 'Places' },
   { word: 'CAMPGROUND', category: 'Places' },
-  { word: 'LIGHTHOUSE', category: 'Places' },
   { word: 'CEMETERY', category: 'Places' },
   { word: 'MONASTERY', category: 'Places' },
   // Clothes (EN)
@@ -2246,15 +2232,12 @@ const EN_HARD: RawWord[] = [
   { word: 'INTESTINE', category: 'Body' },
   { word: 'DIAPHRAGM', category: 'Body' },
   { word: 'BACKBONE', category: 'Body' },
-  { word: 'SKELETON', category: 'Body' },
   { word: 'CARTILAGE', category: 'Body' },
   { word: 'PANCREAS', category: 'Body' },
   { word: 'ESOPHAGUS', category: 'Body' },
   { word: 'WRISTWATCH', category: 'Objects' },
   { word: 'APPENDIX', category: 'Body' },
   // Sports (EN)
-  { word: 'BASKETBALL', category: 'Sports' },
-  { word: 'SKATEBOARD', category: 'Sports' },
   { word: 'SNOWBOARD', category: 'Sports' },
   { word: 'BADMINTON', category: 'Sports' },
   { word: 'WATERPOLO', category: 'Sports' },
@@ -2273,7 +2256,6 @@ const EN_HARD: RawWord[] = [
   { word: 'SUPERNOVA', category: 'Space' },
   { word: 'IONOSPHERE', category: 'Space' },
   { word: 'BLACKHOLE', category: 'Space' },
-  { word: 'TELESCOPE', category: 'Space' },
   // Science (EN)
   { word: 'STETHOSCOPE', category: 'Science' },
   { word: 'ELECTRICITY', category: 'Science' },
@@ -2288,7 +2270,6 @@ const EN_HARD: RawWord[] = [
   // Transport (EN)
   { word: 'HELICOPTER', category: 'Transport' },
   { word: 'MOTORCYCLE', category: 'Transport' },
-  { word: 'SUBMARINE', category: 'Transport' },
   { word: 'HOVERCRAFT', category: 'Transport' },
   { word: 'LOCOMOTIVE', category: 'Transport' },
   { word: 'SPEEDBOAT', category: 'Transport' },
@@ -2378,7 +2359,7 @@ export function normalizeWord(raw: string): string {
  * Returns the base point value for a word difficulty.
  */
 export function getPointsForDifficulty(difficulty: WordDifficulty): number {
-  return difficulty === 'easy' ? 100 : 200;
+  return getWordBasePoints(difficulty);
 }
 
 /**
