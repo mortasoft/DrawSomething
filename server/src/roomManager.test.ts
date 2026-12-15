@@ -4,6 +4,8 @@ import { AddressInfo } from 'node:net';
 import { io as ioClient, Socket } from 'socket.io-client';
 import {
   AckResult,
+  ChatMessage,
+  ReactionBroadcast,
   RoomStateView,
   SCRABBLE_RACK_SIZE,
   StrokeOperation,
@@ -154,6 +156,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
   const { server, io, roomManager } = createDrawServer({
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 60,
   });
 
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -165,11 +168,19 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
 
   let latest1: RoomStateView | null = null;
   let latest2: RoomStateView | null = null;
+  let chatReceivedOn2: ChatMessage | null = null;
+  let reactionReceivedOn2: ReactionBroadcast | null = null;
   c1.on('room:state', (s: RoomStateView) => {
     latest1 = s;
   });
   c2.on('room:state', (s: RoomStateView) => {
     latest2 = s;
+  });
+  c2.on('chat:received', (message: ChatMessage) => {
+    chatReceivedOn2 = message;
+  });
+  c2.on('reaction:received', (reaction: ReactionBroadcast) => {
+    reactionReceivedOn2 = reaction;
   });
 
   const emitAck = <T = undefined>(
@@ -216,6 +227,41 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     });
     assert.equal(joined.ok, true);
 
+    // Quick lobby chat + reactions are validated and broadcast
+    const lobbyChat = await emitAck(c1, 'chat:send', { messageId: 'hello' });
+    assert.equal(lobbyChat.ok, true);
+    await waitFor(
+      () =>
+        chatReceivedOn2 !== null &&
+        (latest2?.messages.length ?? 0) === 1
+    );
+    assert.equal(chatReceivedOn2!.text, '¡Hola! 👋');
+    assert.equal(chatReceivedOn2!.nickname, 'Sofi');
+    assert.equal(chatReceivedOn2!.context, 'lobby');
+    assert.equal(latest2!.messages[0].playerId, 'tok-1');
+
+    const invalidChat = await emitAck(c2, 'chat:send', {
+      messageId: 'not-a-message',
+    });
+    assert.equal(invalidChat.ok, false);
+
+    const gameChatInLobby = await emitAck(c2, 'chat:send', {
+      messageId: 'hurry',
+    });
+    assert.equal(gameChatInLobby.ok, false);
+
+    const reaction = await emitAck(c1, 'reaction:send', { emoji: '🔥' });
+    assert.equal(reaction.ok, true);
+    await waitFor(() => reactionReceivedOn2 !== null);
+    assert.equal(reactionReceivedOn2!.emoji, '🔥');
+    assert.equal(reactionReceivedOn2!.playerId, 'tok-1');
+    assert.equal(reactionReceivedOn2!.nickname, 'Sofi');
+
+    const invalidReaction = await emitAck(c2, 'reaction:send', {
+      emoji: '💩',
+    });
+    assert.equal(invalidReaction.ok, false);
+
     // Update rounds to 4 for faster full-match test
     const upd = await emitAck(c1, 'room:update_settings', {
       totalRounds: 4,
@@ -241,6 +287,9 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
       const guesserState = latest1!.drawerId === 'tok-1' ? latest2! : latest1!;
 
       assert.equal(guesserState.wordChoices, null);
+      if (round === 1) {
+        assert.equal(latest1!.messages.length, 0);
+      }
       const chosen = drawerState.wordChoices![0];
 
       const picked = await emitAck(drawerSocket, 'word:pick', {
@@ -259,6 +308,22 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
       const gView = latest1!.drawerId === 'tok-1' ? latest2! : latest1!;
       assert.equal(gView.currentWord, null);
       assert.equal(gView.wordLength, chosen.normalized.length);
+
+      if (round === 1) {
+        // Lobby quick messages are rejected mid-game; game messages work
+        const lobbyMsgInGame = await emitAck(drawerSocket, 'chat:send', {
+          messageId: 'hello',
+        });
+        assert.equal(lobbyMsgInGame.ok, false);
+        chatReceivedOn2 = null;
+        const gameChat = await emitAck(drawerSocket, 'chat:send', {
+          messageId: 'hurry',
+        });
+        assert.equal(gameChat.ok, true);
+        await waitFor(() => chatReceivedOn2 !== null);
+        assert.equal(chatReceivedOn2!.text, '¡Rápido! ⏱️');
+        assert.equal(chatReceivedOn2!.context, 'game');
+      }
 
       // Drawer commits a stroke (with stylus pressure) + undo + redo
       const op: StrokeOperation = {
@@ -336,11 +401,22 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     assert.equal(savedStroke.points[0].p, 0.35);
     assert.equal(savedStroke.points[1].p, 0.92);
 
-    // Rematch resets to round 1 choosing_word
+    // Rematch is blocked during the post-game gallery delay
+    assert.ok(latest1!.phaseEndsAt !== null);
+    const earlyRematch = await emitAck(c2, 'game:rematch');
+    assert.equal(earlyRematch.ok, false);
+    await waitFor(
+      () => (latest1?.phaseEndsAt ?? Infinity) <= Date.now()
+    );
+
+    // Rematch then resets to round 1 choosing_word
     const rematch = await emitAck(c2, 'game:rematch');
     assert.equal(rematch.ok, true);
     await waitFor(
-      () => latest1?.phase === 'choosing_word' && latest1?.currentRound === 1
+      () =>
+        latest1?.phase === 'choosing_word' &&
+        latest1?.currentRound === 1 &&
+        latest1.messages.length === 0
     );
   } finally {
     c1.disconnect();
@@ -426,6 +502,7 @@ test('RoomManager avoids repeating shown, rerolled, and played words across rema
   const rm = new RoomManager({
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
   });
 
   try {

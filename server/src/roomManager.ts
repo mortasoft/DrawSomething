@@ -1,12 +1,20 @@
+import crypto from 'node:crypto';
 import {
   AVATAR_COLORS,
+  ChatMessage,
   ClearOperation,
   DrawOperation,
   FillOperation,
   MAX_PLAYERS,
   MIN_PLAYERS,
   PlayerInfo,
+  QUICK_MESSAGES,
+  QUICK_REACTION_EMOJIS,
+  QuickMessageContext,
+  QuickReactionEmoji,
+  REMATCH_DELAY_SEC,
   ROUND_RESULT_AUTO_ADVANCE_SEC,
+  ReactionBroadcast,
   RoomPhase,
   RoomSettings,
   RoomStateView,
@@ -64,6 +72,9 @@ interface InternalRoom {
   wordDeck: RoomWordDeck;
   lastRoundResult: RoundRecord | null;
   history: RoundRecord[];
+  messages: ChatMessage[];
+  chatCooldowns: Map<string, number>;
+  reactionCooldowns: Map<string, number>;
   phaseTimer: ReturnType<typeof setTimeout> | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
   lastActivityAt: number;
@@ -72,12 +83,17 @@ interface InternalRoom {
 export interface RoomManagerOptions {
   wordPickDurationMs?: number;
   roundAutoAdvanceMs?: number;
+  rematchDelayMs?: number;
   roomCleanupGraceMs?: number;
   wordStore?: WordStore;
   onRoomUpdated?: (roomCode: string) => void;
 }
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CHAT_COOLDOWN_MS = 500;
+const REACTION_COOLDOWN_MS = 250;
+const MAX_STORED_MESSAGES = 40;
+const MAX_VISIBLE_MESSAGES = 30;
 
 function createRoomCode(): string {
   let code = '';
@@ -97,6 +113,7 @@ export class RoomManager {
   private readonly wordSelector = new WordSelector();
   private readonly wordPickDurationMs: number;
   private readonly roundAutoAdvanceMs: number;
+  private readonly rematchDelayMs: number;
   private readonly roomCleanupGraceMs: number;
   private readonly wordStore?: WordStore;
   private readonly onRoomUpdated?: (roomCode: string) => void;
@@ -106,6 +123,8 @@ export class RoomManager {
       options.wordPickDurationMs ?? WORD_PICK_DURATION_SEC * 1000;
     this.roundAutoAdvanceMs =
       options.roundAutoAdvanceMs ?? ROUND_RESULT_AUTO_ADVANCE_SEC * 1000;
+    this.rematchDelayMs =
+      options.rematchDelayMs ?? REMATCH_DELAY_SEC * 1000;
     this.roomCleanupGraceMs = options.roomCleanupGraceMs ?? 10 * 60 * 1000;
     this.wordStore = options.wordStore;
     this.onRoomUpdated = options.onRoomUpdated;
@@ -204,6 +223,9 @@ export class RoomManager {
       wordDeck: createRoomWordDeck(),
       lastRoundResult: null,
       history: [],
+      messages: [],
+      chatCooldowns: new Map(),
+      reactionCooldowns: new Map(),
       phaseTimer: null,
       cleanupTimer: null,
       lastActivityAt: Date.now(),
@@ -325,6 +347,9 @@ export class RoomManager {
         room.operations = [];
         room.redoStack = [];
         room.lastRoundResult = null;
+        room.messages = [];
+        room.chatCooldowns.clear();
+        room.reactionCooldowns.clear();
         room.players[0].score = 0;
       } else if (room.drawerId === playerToken) {
         if (room.phase === 'choosing_word' || room.phase === 'drawing') {
@@ -418,6 +443,18 @@ export class RoomManager {
       return { ok: false, error: 'La partida aún no ha terminado.' };
     }
 
+    const now = Date.now();
+    if (room.phaseEndsAt && now < room.phaseEndsAt) {
+      const remainingSec = Math.max(
+        1,
+        Math.ceil((room.phaseEndsAt - now) / 1000)
+      );
+      return {
+        ok: false,
+        error: `Espera ${remainingSec}s para iniciar la revancha y poder ver todos los dibujos.`,
+      };
+    }
+
     this.resetMatchState(room);
     this.beginChoosingWord(room);
     return { ok: true };
@@ -435,6 +472,9 @@ export class RoomManager {
     room.guessCounter = 0;
     room.history = [];
     room.lastRoundResult = null;
+    room.messages = [];
+    room.chatCooldowns.clear();
+    room.reactionCooldowns.clear();
   }
 
   private beginChoosingWord(room: InternalRoom): void {
@@ -904,7 +944,8 @@ export class RoomManager {
     this.clearPhaseTimer(room);
     if (room.currentRound >= room.settings.totalRounds) {
       room.phase = 'game_over';
-      room.phaseEndsAt = null;
+      room.phaseEndsAt =
+        this.rematchDelayMs > 0 ? Date.now() + this.rematchDelayMs : null;
       room.lastActivityAt = Date.now();
       return;
     }
@@ -914,6 +955,93 @@ export class RoomManager {
     const nextIdx = curIdx === -1 ? 0 : (curIdx + 1) % room.players.length;
     room.drawerId = room.players[nextIdx].id;
     this.beginChoosingWord(room);
+  }
+
+  public sendChatMessage(
+    rawRoomCode: string,
+    playerToken: string,
+    messageId: string
+  ): { ok: true; message: ChatMessage } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    const player = this.findPlayer(room, playerToken);
+    if (!player) {
+      return { ok: false, error: 'No perteneces a esta sala.' };
+    }
+
+    const context: QuickMessageContext =
+      room.phase === 'lobby' ? 'lobby' : 'game';
+    const definition = QUICK_MESSAGES.find(
+      (entry) =>
+        entry.id === messageId && entry.contexts.includes(context)
+    );
+    if (!definition) {
+      return { ok: false, error: 'Mensaje rápido no válido.' };
+    }
+
+    const now = Date.now();
+    const lastSentAt = room.chatCooldowns.get(playerToken) ?? 0;
+    if (now - lastSentAt < CHAT_COOLDOWN_MS) {
+      return {
+        ok: false,
+        error: 'Espera un momento antes de enviar otro mensaje.',
+      };
+    }
+    room.chatCooldowns.set(playerToken, now);
+
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId: player.id,
+      nickname: player.nickname,
+      avatarColor: player.avatarColor,
+      text: definition.text,
+      context,
+      createdAt: now,
+    };
+    room.messages.push(message);
+    if (room.messages.length > MAX_STORED_MESSAGES) {
+      room.messages = room.messages.slice(-MAX_STORED_MESSAGES);
+    }
+    room.lastActivityAt = now;
+    return { ok: true, message };
+  }
+
+  public sendReaction(
+    rawRoomCode: string,
+    playerToken: string,
+    rawEmoji: string
+  ): { ok: true; reaction: ReactionBroadcast } | { ok: false; error: string } {
+    const room = this.rooms.get(rawRoomCode.toUpperCase());
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    const player = this.findPlayer(room, playerToken);
+    if (!player) {
+      return { ok: false, error: 'No perteneces a esta sala.' };
+    }
+
+    if (
+      typeof rawEmoji !== 'string' ||
+      !QUICK_REACTION_EMOJIS.includes(rawEmoji as QuickReactionEmoji)
+    ) {
+      return { ok: false, error: 'Reacción no válida.' };
+    }
+
+    const now = Date.now();
+    const lastSentAt = room.reactionCooldowns.get(playerToken) ?? 0;
+    if (now - lastSentAt < REACTION_COOLDOWN_MS) {
+      return { ok: false, error: 'Demasiadas reacciones seguidas.' };
+    }
+    room.reactionCooldowns.set(playerToken, now);
+
+    const reaction: ReactionBroadcast = {
+      id: crypto.randomUUID(),
+      emoji: rawEmoji as QuickReactionEmoji,
+      playerId: player.id,
+      nickname: player.nickname,
+      avatarColor: player.avatarColor,
+      createdAt: now,
+    };
+    room.lastActivityAt = now;
+    return { ok: true, reaction };
   }
 
   public getStateView(
@@ -979,6 +1107,7 @@ export class RoomManager {
       canRedo: isDrawer && room.redoStack.length > 0,
       lastRoundResult: room.lastRoundResult,
       history: room.phase === 'game_over' ? room.history : [],
+      messages: room.messages.slice(-MAX_VISIBLE_MESSAGES),
     };
   }
 }

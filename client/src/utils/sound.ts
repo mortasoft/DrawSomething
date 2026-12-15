@@ -226,6 +226,11 @@ class SoundEffects {
     this.tone(960, 0.045, 'sine', 0.035, 0.005, 1180);
   }
 
+  public playReaction(): void {
+    this.tone(660, 0.07, 'sine', 0.08, 0, 920);
+    this.tone(990, 0.06, 'triangle', 0.04, 0.035, 1240);
+  }
+
   public playConfirm(): void {
     this.tone(587.33, 0.07, 'triangle', 0.11, 0);
     this.tone(880, 0.11, 'triangle', 0.12, 0.055);

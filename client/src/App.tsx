@@ -20,6 +20,7 @@ import { ToolPalette } from './components/ToolPalette';
 import { ScrabbleRack } from './components/ScrabbleRack';
 import { RoundResultModal } from './components/RoundResultModal';
 import { GameOverGallery } from './components/GameOverGallery';
+import { GameQuickInteractions } from './components/GameQuickInteractions';
 import { AdminPage } from './components/AdminPage';
 
 interface GameAppProps {
@@ -437,6 +438,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           void emitWithAck('room:update_settings', s)
         }
         onStartGame={() => void emitWithAck('game:start')}
+        onSendQuickMessage={(messageId) =>
+          void emitWithAck('chat:send', { messageId })
+        }
         onLeave={handleLeaveRoom}
         {...audioProps}
       />
@@ -516,7 +520,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           </div>
 
           {/* Canvas expands to fill all remaining vertical space on mobile */}
-          <div className="flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] mx-auto flex">
+          <div className="relative flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] mx-auto flex">
             <DrawingCanvas
               roundKey={roundKey}
               isDrawer={isDrawer}
@@ -532,6 +536,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
               onFill={(op: FillOperation) => {
                 void commitDrawOp('draw:fill', op);
               }}
+            />
+            <GameQuickInteractions
+              onSendReaction={(emoji) =>
+                void emitWithAck('reaction:send', { emoji })
+              }
+              onSendMessage={(messageId) =>
+                void emitWithAck('chat:send', { messageId })
+              }
             />
           </div>
 

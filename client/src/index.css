@@ -124,3 +124,51 @@
 .animate-float-slow {
   animation: floatSlow 2.6s ease-in-out infinite;
 }
+
+@keyframes reactionFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.55) rotate(-6deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.12) rotate(4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--reaction-drift, 0px), -220px, 0) scale(1.15)
+      rotate(4deg);
+  }
+}
+
+.reaction-float {
+  animation-name: reactionFloat;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes reactionFloatReduced {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.85);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-18px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-float {
+    animation-name: reactionFloatReduced;
+  }
+}

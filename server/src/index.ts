@@ -428,6 +428,45 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       ack?.({ ok: true });
     });
 
+    socket.on(
+      'chat:send',
+      (
+        payload: { messageId?: string },
+        ack?: (res: AckResult<{ message: unknown }>) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.sendChatMessage(
+          meta.roomCode,
+          meta.playerToken,
+          payload?.messageId ?? ''
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        io.to(meta.roomCode).emit('chat:received', res.message);
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true, data: { message: res.message } });
+      }
+    );
+
+    socket.on(
+      'reaction:send',
+      (
+        payload: { emoji?: string },
+        ack?: (res: AckResult) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.sendReaction(
+          meta.roomCode,
+          meta.playerToken,
+          payload?.emoji ?? ''
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        io.to(meta.roomCode).emit('reaction:received', res.reaction);
+        ack?.({ ok: true });
+      }
+    );
+
     socket.on('round:next', (ack?: (res: AckResult) => void) => {
       const meta = socketMetaById.get(socket.id);
       if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });

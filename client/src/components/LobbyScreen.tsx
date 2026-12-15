@@ -13,12 +13,14 @@ import {
 } from 'lucide-react';
 import { RoomSettings, RoomStateView } from '@drawsomething/shared';
 import { AudioControls } from './AudioControls';
+import { LobbyChat } from './LobbyChat';
 import { soundFX } from '../utils/sound';
 
 interface LobbyScreenProps {
   state: RoomStateView;
   onUpdateSettings: (settings: Partial<RoomSettings>) => void;
   onStartGame: () => void;
+  onSendQuickMessage: (messageId: string) => void;
   onLeave: () => void;
   musicEnabled: boolean;
   musicVolume: number;
@@ -32,6 +34,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   state,
   onUpdateSettings,
   onStartGame,
+  onSendQuickMessage,
   onLeave,
   musicEnabled,
   musicVolume,
@@ -212,6 +215,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             })}
                               </div>
                             </div>
+
+                            <LobbyChat
+                              messages={state.messages}
+                              meId={state.meId}
+                              onSendMessage={onSendQuickMessage}
+                            />
 
                             {/* Match Settings */}
                             <div className="arcade-card rounded-3xl p-6 space-y-5">

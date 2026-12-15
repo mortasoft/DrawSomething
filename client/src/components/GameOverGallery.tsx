@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Clock,
   Download,
   Home,
   RotateCcw,
@@ -10,6 +11,7 @@ import {
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  REMATCH_DELAY_SEC,
   RoomStateView,
   RoundRecord,
   renderOperations,
@@ -124,6 +126,25 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   const sorted = [...state.players].sort((a, b) => b.score - a.score);
   const isTie = sorted.length >= 2 && sorted[0].score === sorted[1].score;
   const winner = sorted[0];
+  const [countdown, setCountdown] = useState(REMATCH_DELAY_SEC);
+
+  useEffect(() => {
+    const update = () => {
+      if (!state.phaseEndsAt) {
+        setCountdown(0);
+        return;
+      }
+      setCountdown(
+        Math.max(0, Math.ceil((state.phaseEndsAt - Date.now()) / 1000))
+      );
+    };
+    update();
+    const timer = setInterval(update, 150);
+    return () => clearInterval(timer);
+  }, [state.phaseEndsAt]);
+
+  const rematchLocked = countdown > 0;
+  const rematchDisabled = state.players.length < 2 || rematchLocked;
 
   const getPlayerName = (id: string) =>
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
@@ -192,15 +213,29 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <button
             type="button"
-            disabled={state.players.length < 2}
+            disabled={rematchDisabled}
             onClick={() => {
+              if (rematchDisabled) return;
               soundFX.playConfirm();
               onRematch();
             }}
-            className="arcade-btn px-6 py-3.5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+            className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
+              rematchLocked
+                ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
+            }`}
           >
-            <RotateCcw className="w-5 h-5" />
-            ¡Revancha Instantánea!
+            {rematchLocked ? (
+              <>
+                <Clock className="w-5 h-5" />
+                Revancha en {countdown}s
+              </>
+            ) : (
+              <>
+                <RotateCcw className="w-5 h-5" />
+                ¡Revancha Instantánea!
+              </>
+            )}
           </button>
           <button
             type="button"
@@ -214,6 +249,12 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
             Volver al inicio
           </button>
         </div>
+
+        {rematchLocked && (
+          <p className="text-xs font-extrabold text-slate-500">
+            Tómate unos segundos para ver la galería de dibujos 🖼️
+          </p>
+        )}
       </div>
 
       {/* Gallery */}

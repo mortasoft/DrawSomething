@@ -3,6 +3,7 @@ export const CANVAS_HEIGHT = 640;
 export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
+export const REMATCH_DELAY_SEC = 10;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
@@ -138,6 +139,58 @@ export interface RoundRecord {
   operations: DrawOperation[];
 }
 
+export const QUICK_REACTION_EMOJIS = [
+  '👏',
+  '😂',
+  '🔥',
+  '😱',
+  '❤️',
+  '🎉',
+] as const;
+
+export type QuickReactionEmoji = (typeof QUICK_REACTION_EMOJIS)[number];
+
+export type QuickMessageContext = 'lobby' | 'game';
+
+export interface QuickMessageDefinition {
+  id: string;
+  text: string;
+  contexts: readonly QuickMessageContext[];
+}
+
+export const QUICK_MESSAGES: readonly QuickMessageDefinition[] = [
+  { id: 'hello', text: '¡Hola! 👋', contexts: ['lobby'] },
+  { id: 'ready', text: '¡Estoy listo!', contexts: ['lobby'] },
+  { id: 'start', text: '¡Empecemos ya! 🚀', contexts: ['lobby'] },
+  { id: 'wait', text: 'Espera un momento...', contexts: ['lobby'] },
+  { id: 'hurry', text: '¡Rápido! ⏱️', contexts: ['game'] },
+  { id: 'laugh', text: 'Jajaja 😂', contexts: ['game'] },
+  { id: 'nice', text: '¡Qué bueno! 🔥', contexts: ['game'] },
+  { id: 'close', text: '¡Casi! 😮', contexts: ['game'] },
+  { id: 'noidea', text: 'Ni idea 🤔', contexts: ['game'] },
+  { id: 'wow', text: '¡Increíble! 🤩', contexts: ['game'] },
+  { id: 'gg', text: 'GG 👏', contexts: ['game'] },
+];
+
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  nickname: string;
+  avatarColor: string;
+  text: string;
+  context: QuickMessageContext;
+  createdAt: number;
+}
+
+export interface ReactionBroadcast {
+  id: string;
+  emoji: QuickReactionEmoji;
+  playerId: string;
+  nickname: string;
+  avatarColor: string;
+  createdAt: number;
+}
+
 export interface RoomStateView {
   roomCode: string;
   phase: RoomPhase;
@@ -166,6 +219,7 @@ export interface RoomStateView {
   canRedo: boolean;
   lastRoundResult: RoundRecord | null;
   history: RoundRecord[];
+  messages: ChatMessage[];
 }
 
 export interface StrokeStartPayload {

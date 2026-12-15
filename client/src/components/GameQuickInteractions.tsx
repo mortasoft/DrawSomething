@@ -1,0 +1,166 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { MessageCircle, SmilePlus } from 'lucide-react';
+import {
+  ChatMessage,
+  QUICK_MESSAGES,
+  QUICK_REACTION_EMOJIS,
+  QuickReactionEmoji,
+} from '@drawsomething/shared';
+import { socket } from '../socket';
+import { FloatingReactions } from './FloatingReactions';
+
+interface GameQuickInteractionsProps {
+  onSendReaction: (emoji: QuickReactionEmoji) => void;
+  onSendMessage: (messageId: string) => void;
+}
+
+interface ChatBubble {
+  id: string;
+  nickname: string;
+  avatarColor: string;
+  text: string;
+}
+
+const GAME_MESSAGES = QUICK_MESSAGES.filter((m) => m.contexts.includes('game'));
+
+export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
+  onSendReaction,
+  onSendMessage,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [bubbles, setBubbles] = useState<ChatBubble[]>([]);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const bubbleTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map()
+  );
+
+  useEffect(() => {
+    const handleChat = (message: ChatMessage) => {
+      if (!message?.id || !message.text) return;
+      const bubble: ChatBubble = {
+        id: message.id,
+        nickname: message.nickname,
+        avatarColor: message.avatarColor,
+        text: message.text,
+      };
+      setBubbles((prev) => [...prev.slice(-2), bubble]);
+      const timer = setTimeout(() => {
+        setBubbles((prev) => prev.filter((b) => b.id !== bubble.id));
+        bubbleTimersRef.current.delete(bubble.id);
+      }, 4200);
+      bubbleTimersRef.current.set(bubble.id, timer);
+    };
+
+    socket.on('chat:received', handleChat);
+    const timers = bubbleTimersRef.current;
+    return () => {
+      socket.off('chat:received', handleChat);
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (
+        menuRef.current &&
+        event.target instanceof Node &&
+        !menuRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [open]);
+
+  return (
+    <>
+      <FloatingReactions />
+
+      {/* Incoming quick chat bubbles */}
+      <div className="absolute top-2 left-2 right-16 z-20 flex flex-col items-start gap-1.5 pointer-events-none">
+        {bubbles.map((bubble) => (
+          <div
+            key={bubble.id}
+            className="animate-pop-in inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white border-2 border-[#1E1B4B] shadow-[0_2px_0_#1E1B4B] text-xs font-extrabold max-w-[85%]"
+          >
+            <span
+              className="w-5 h-5 rounded-md border-2 border-[#1E1B4B] flex items-center justify-center text-white text-[10px] font-display font-bold shrink-0"
+              style={{ backgroundColor: bubble.avatarColor }}
+            >
+              {bubble.nickname[0]?.toUpperCase()}
+            </span>
+            <span className="text-slate-500 shrink-0">{bubble.nickname}:</span>
+            <span className="truncate">{bubble.text}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Reactions + quick chat trigger */}
+      <div
+        ref={menuRef}
+        className="absolute top-2 right-2 z-30 flex flex-col items-end gap-2 pointer-events-none"
+      >
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-label="Reacciones y mensajes rápidos"
+          aria-expanded={open}
+          className="pointer-events-auto arcade-btn px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+        >
+          <SmilePlus className="w-4 h-4 text-[#FF4D6D]" />
+          <span className="hidden sm:inline">Reaccionar</span>
+        </button>
+
+        {open && (
+          <div className="pointer-events-auto arcade-card rounded-2xl p-3 w-64 max-w-[calc(100vw-2.5rem)] space-y-2.5 animate-pop-in">
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                Reacción
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {QUICK_REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    aria-label={`Reaccionar con ${emoji}`}
+                    onClick={() => {
+                      onSendReaction(emoji);
+                      setOpen(false);
+                    }}
+                    className="py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-amber-50 hover:bg-amber-100 text-xl leading-none transition-transform hover:scale-105 cursor-pointer"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                <MessageCircle className="w-3 h-3" /> Mensaje rápido
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {GAME_MESSAGES.map((message) => (
+                  <button
+                    key={message.id}
+                    type="button"
+                    onClick={() => {
+                      onSendMessage(message.id);
+                      setOpen(false);
+                    }}
+                    className="px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] bg-sky-50 hover:bg-sky-100 font-extrabold text-[11px] transition-colors cursor-pointer"
+                  >
+                    {message.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};
