@@ -41,6 +41,7 @@ export interface BulkSkipItem {
 
 interface PersistedWordsFile {
   version: number;
+  bankCount?: number;
   words: ManagedWord[];
 }
 
@@ -118,6 +119,25 @@ export class WordStore {
           .map((item) => hydratePersistedWord(item))
           .filter((item): item is ManagedWord => item !== null);
         if (hydrated.length > 0) {
+          const defaultWords = buildDefaultWords();
+          if (hydrated.length >= 100 && parsed.bankCount !== defaultWords.length) {
+            const existingKeys = new Set(
+              hydrated.map((w) => `${w.language}:${w.normalized}`)
+            );
+            let added = 0;
+            for (const defWord of defaultWords) {
+              const key = `${defWord.language}:${defWord.normalized}`;
+              if (!existingKeys.has(key)) {
+                existingKeys.add(key);
+                hydrated.push(defWord);
+                added++;
+              }
+            }
+            if (added > 0 && this.filePath !== null) {
+              this.words = hydrated;
+              this.persist();
+            }
+          }
           return hydrated;
         }
       }
@@ -132,6 +152,7 @@ export class WordStore {
     const tmpPath = `${this.filePath}.tmp`;
     const payload: PersistedWordsFile = {
       version: 1,
+      bankCount: buildDefaultWords().length,
       words: this.words,
     };
     fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
