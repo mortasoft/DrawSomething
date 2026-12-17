@@ -2678,7 +2678,6 @@ const EN_HARD: RawWord[] = [
   { word: 'CARDIOLOGIST', category: 'Jobs' },
   { word: 'BLACKSMITH', category: 'Jobs' },
   { word: 'CARTOGRAPHER', category: 'Jobs' },
-  { word: 'CONSTELLATION', category: 'Space' },
   { word: 'HYDRA', category: 'Mythology' },
   { word: 'ODYSSEUS', category: 'Mythology' },
   { word: 'PERSEUS', category: 'Mythology' },

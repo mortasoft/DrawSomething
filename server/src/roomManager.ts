@@ -56,6 +56,10 @@ import {
   generateScrabbleTiles,
   getCategorySummariesFromBank,
   normalizeWord,
+  formatDisplayWord,
+  getPointsForDifficulty,
+  MIN_WORD_LENGTH,
+  MAX_WORD_LENGTH,
   shuffleArray,
 } from '@drawsomething/shared';
 import type { WordStore } from './wordStore.js';
@@ -124,6 +128,7 @@ interface InternalRoom {
   operations: DrawOperation[];
   redoStack: DrawOperation[];
   wordDeck: RoomWordDeck;
+  customQueue: WordEntry[];
   lastRoundResult: RoundRecord | null;
   history: RoundRecord[];
   messages: ChatMessage[];
@@ -192,6 +197,8 @@ export function sanitizeAvatar(raw: unknown): PlayerAvatar {
   }
   return { mode: 'initial', icon: null, imageData: null };
 }
+
+const MAX_CUSTOM_WORDS = 100;
 
 export class RoomManager {
   private rooms = new Map<string, InternalRoom>();
@@ -334,6 +341,8 @@ export class RoomManager {
         turnDurationSec: 90,
         language: 'es',
         selectedCategories: [],
+        customWords: [],
+        customWordsCount: 0,
         gameMode: 'classic',
         collaborativeStyle: 'simultaneous',
         oneLineMaxStrokes: 1,
@@ -374,6 +383,7 @@ export class RoomManager {
       operations: [],
       redoStack: [],
       wordDeck: createRoomWordDeck(),
+      customQueue: [],
       lastRoundResult: null,
       history: [],
       messages: [],
@@ -804,6 +814,30 @@ export class RoomManager {
       room.wordDeck = createRoomWordDeck();
     }
 
+    if (Array.isArray(partial.customWords)) {
+      const seen = new Set<string>();
+      const clean: string[] = [];
+      for (const raw of partial.customWords) {
+        if (typeof raw !== 'string') continue;
+        const display = formatDisplayWord(raw.replace(/\s+/g, ' ').trim());
+        const normalized = normalizeWord(display);
+        if (
+          normalized.length < MIN_WORD_LENGTH ||
+          normalized.length > MAX_WORD_LENGTH ||
+          display.length > 30 ||
+          seen.has(normalized)
+        ) {
+          continue;
+        }
+        seen.add(normalized);
+        clean.push(display);
+        if (clean.length >= MAX_CUSTOM_WORDS) break;
+      }
+      room.settings.customWords = clean;
+      room.settings.customWordsCount = clean.length;
+      room.customQueue = [];
+    }
+
     if (Array.isArray(partial.selectedCategories)) {
       const available = this.getAvailableCategories(room);
       const canonicalMap = new Map(
@@ -1099,18 +1133,59 @@ export class RoomManager {
     }
   }
 
+  private drawChoices(
+    room: InternalRoom,
+    playerTokens: string[],
+    exclude?: Set<string>
+  ): [WordEntry, WordEntry] {
+    const custom = room.settings.customWords;
+    if (custom.length >= 2) {
+      const points = getPointsForDifficulty('easy');
+      const toEntry = (word: string): WordEntry => ({
+        word,
+        normalized: normalizeWord(word),
+        category: 'Personalizada',
+        difficulty: 'easy',
+        points,
+      });
+      const picked: WordEntry[] = [];
+      const skip = new Set(exclude ?? []);
+      const take = (): WordEntry => {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const idx = room.customQueue.findIndex((w) => !skip.has(w.normalized));
+          if (idx !== -1) {
+            const [w] = room.customQueue.splice(idx, 1);
+            return w;
+          }
+          room.customQueue = shuffleArray(custom.map(toEntry), cryptoRandom);
+        }
+        const fallback = custom.map(toEntry).find((w) => !skip.has(w.normalized));
+        return fallback ?? toEntry(custom[0]);
+      };
+      const first = take();
+      skip.add(first.normalized);
+      picked.push(first, take());
+      if (picked[1].normalized === picked[0].normalized) {
+        const other = custom.map(toEntry).find((w) => w.normalized !== first.normalized);
+        if (other) picked[1] = other;
+      }
+      return [picked[0], picked[1]];
+    }
+    return this.wordSelector.drawPair(
+      room.wordDeck,
+      room.settings.language,
+      playerTokens,
+      this.wordStore?.getBank(),
+      exclude,
+      room.settings.selectedCategories
+    );
+  }
+
   private beginChoosingWord(room: InternalRoom): void {
     this.clearPhaseTimer(room);
     room.phase = 'choosing_word';
     this.rollNextChaosModifier(room);
-    const pair = this.wordSelector.drawPair(
-      room.wordDeck,
-      room.settings.language,
-      room.players.map((p) => p.token),
-      this.wordStore?.getBank(),
-      undefined,
-      room.settings.selectedCategories
-    );
+    const pair = this.drawChoices(room, room.players.map((p) => p.token), undefined);
     room.wordChoices = pair;
     room.rerollUsed = false;
     room.currentWord = null;
@@ -1155,14 +1230,7 @@ export class RoomManager {
       (room.wordChoices ?? []).map((w) => w.normalized)
     );
 
-    room.wordChoices = this.wordSelector.drawPair(
-      room.wordDeck,
-      room.settings.language,
-      room.players.map((p) => p.token),
-      this.wordStore?.getBank(),
-      currentChoices,
-      room.settings.selectedCategories
-    );
+    room.wordChoices = this.drawChoices(room, room.players.map((p) => p.token), currentChoices);
     room.rerollUsed = true;
     room.lastActivityAt = Date.now();
     return { ok: true };
@@ -1949,14 +2017,7 @@ export class RoomManager {
     if (!this.findPlayer(room, playerToken)) {
       return { ok: false, error: 'Solo los jugadores pueden pedir una palabra.' };
     }
-    const pair = this.wordSelector.drawPair(
-      room.wordDeck,
-      room.settings.language,
-      [playerToken],
-      this.wordStore?.getBank(),
-      undefined,
-      room.settings.selectedCategories
-    );
+    const pair = this.drawChoices(room, [playerToken], undefined);
     return { ok: true, prompt: pair[0].word };
   }
 
@@ -2050,14 +2111,7 @@ export class RoomManager {
       };
 
       if (kind === 'prompt') {
-        const fallback = this.wordSelector.drawPair(
-          room.wordDeck,
-          room.settings.language,
-          [p.token],
-          this.wordStore?.getBank(),
-          undefined,
-          room.settings.selectedCategories
-        )[0].word;
+        const fallback = this.drawChoices(room, [p.token], undefined)[0].word;
         step.text = submission?.text || fallback;
       } else if (kind === 'draw') {
         const ops =
@@ -2298,6 +2352,7 @@ export class RoomManager {
       settings: {
         ...room.settings,
         selectedCategories: [...room.settings.selectedCategories],
+        customWords: player?.isHost ? [...room.settings.customWords] : [],
       },
       players: room.players.map(({ token: _t, ...pub }) => ({ ...pub })),
       spectators: room.spectators.map(({ token: _t, ...pub }) => ({ ...pub })),

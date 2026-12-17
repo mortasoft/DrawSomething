@@ -76,6 +76,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copiedType, setCopiedType] = useState<'code' | 'link' | 'tv' | null>(null);
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [customDraft, setCustomDraft] = useState<string | null>(null);
   const isSpectator = state.meRole === 'spectator';
   const mePlayer = state.players.find((p) => p.id === state.meId);
   const meSpectator = state.spectators.find((s) => s.id === state.meId);
@@ -821,6 +822,73 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         Esta selección tiene pocas palabras ({selectedWordsCount}) para {state.settings.totalRounds} rondas; podrían repetirse o mezclarse si es necesario.
                                       </p>
                                     )}
+                                </div>
+
+                                {/* Custom words */}
+                                <div className="space-y-2 pt-2 border-t-2 border-slate-100">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
+                                      ✍️ Palabras personalizadas
+                                    </div>
+                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-[#1E1B4B] text-[11px] font-extrabold text-indigo-950">
+                                      {state.settings.customWordsCount >= 2
+                                        ? `${state.settings.customWordsCount} palabras activas`
+                                        : 'Desactivado'}
+                                    </span>
+                                  </div>
+                                  {isHost ? (
+                                    <>
+                                      <textarea
+                                        value={
+                                          customDraft ??
+                                          state.settings.customWords.join('\n')
+                                        }
+                                        onChange={(e) => setCustomDraft(e.target.value)}
+                                        rows={4}
+                                        placeholder={'Una palabra por línea o separadas por comas.\nEj: Jefe, Café, Reunión, Impresora'}
+                                        className="w-full p-2.5 rounded-xl border-2 border-[#1E1B4B] bg-white text-sm font-bold text-slate-800 resize-y"
+                                      />
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            const words = (customDraft ?? state.settings.customWords.join('\n'))
+                                              .split(/[\n,;]+/)
+                                              .map((w) => w.trim())
+                                              .filter(Boolean);
+                                            onUpdateSettings({ customWords: words });
+                                            setCustomDraft(null);
+                                          }}
+                                          className="px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-[#06D6A0] text-xs font-extrabold text-[#1E1B4B] cursor-pointer"
+                                        >
+                                          Guardar lista
+                                        </button>
+                                        {state.settings.customWordsCount > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              soundFX.playOptionSelect();
+                                              onUpdateSettings({ customWords: [] });
+                                              setCustomDraft(null);
+                                            }}
+                                            className="px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-white text-xs font-extrabold text-slate-700 cursor-pointer"
+                                          >
+                                            Borrar lista
+                                          </button>
+                                        )}
+                                      </div>
+                                      <p className="text-[11px] font-bold text-slate-500">
+                                        Mínimo 2 palabras (2–12 letras, máx. 100). Si hay lista, se usa solo esa y se ignoran las categorías. Solo tú ves la lista.
+                                      </p>
+                                    </>
+                                  ) : (
+                                    state.settings.customWordsCount >= 2 && (
+                                      <p className="text-[11px] font-bold text-slate-500">
+                                        El anfitrión definió una lista propia para esta sala.
+                                      </p>
+                                    )
+                                  )}
                                 </div>
 
                                 <div className="pt-2">

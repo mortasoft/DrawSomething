@@ -1824,3 +1824,44 @@ test('WORD_BANK has zero duplicates, valid words, long 10-12 letter words, and p
     }
   }
 });
+
+test('RoomManager uses host custom words, hides list from non-hosts, and sanitizes input', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+
+    assert.equal(rm.updateSettings(roomCode, 'p2', { customWords: ['Jefe', 'Café'] }).ok, false);
+
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        customWords: ['Jefe', 'jefe', 'Café', 'x', 'Impresora', '123', 'Reunión de equipo largo muy'],
+      }).ok,
+      true
+    );
+    const host = rm.getStateView(roomCode, 'p1')!;
+    assert.deepEqual(host.settings.customWords, ['JEFE', 'CAFÉ', 'IMPRESORA']);
+    assert.equal(host.settings.customWordsCount, 3);
+    const guest = rm.getStateView(roomCode, 'p2')!;
+    assert.deepEqual(guest.settings.customWords, []);
+    assert.equal(guest.settings.customWordsCount, 3);
+
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const choices = rm.getStateView(roomCode, rm.getStateView(roomCode, 'p1')!.drawerId ? 'p1' : 'p1')!.wordChoices;
+    const drawerView = [rm.getStateView(roomCode, 'p1')!, rm.getStateView(roomCode, 'p2')!].find(
+      (v) => v.wordChoices && v.wordChoices.length === 2
+    )!;
+    assert.ok(choices !== undefined);
+    for (const w of drawerView.wordChoices!) {
+      assert.equal(w.category, 'Personalizada');
+      assert.ok(['JEFE', 'CAFÉ', 'IMPRESORA'].includes(w.word));
+    }
+    assert.notEqual(drawerView.wordChoices![0].normalized, drawerView.wordChoices![1].normalized);
+  } finally {
+    rm.dispose?.();
+  }
+});

@@ -218,6 +218,10 @@ export interface RoomSettings {
   turnDurationSec: 60 | 90 | 120;
   language: Language;
   selectedCategories: string[];
+  /** Host-defined words for this room only. Empty for non-host viewers. */
+  customWords: string[];
+  /** Number of valid custom words (visible to everyone). */
+  customWordsCount: number;
   gameMode: GameMode;
   collaborativeStyle: CollaborativeStyle;
   oneLineMaxStrokes: OneLineMaxStrokes;
