@@ -783,20 +783,30 @@ test('WordSelector exhausts full bank without repeats and avoids boundary repeat
 
   const easyTotal = WORD_BANK.es.easy.length;
   const hardTotal = WORD_BANK.es.hard.length;
+  const maxTotal = Math.max(easyTotal, hardTotal);
 
-  for (let i = 0; i < easyTotal; i++) {
+  for (let i = 0; i < maxTotal; i++) {
     const [easy, hard] = selector.drawPair(deck, 'es', ['p1', 'p2'], WORD_BANK);
-    assert.equal(
-      easySeen.has(easy.normalized),
-      false,
-      `Easy word repeated before exhausting bank at draw ${i}: ${easy.normalized}`
-    );
-    easySeen.add(easy.normalized);
-    hardSeen.add(hard.normalized);
+    if (i < easyTotal) {
+      assert.equal(
+        easySeen.has(easy.normalized),
+        false,
+        `Easy word repeated before exhausting bank at draw ${i}: ${easy.normalized}`
+      );
+      easySeen.add(easy.normalized);
+    }
+    if (i < hardTotal) {
+      assert.equal(
+        hardSeen.has(hard.normalized),
+        false,
+        `Hard word repeated before exhausting bank at draw ${i}: ${hard.normalized}`
+      );
+      hardSeen.add(hard.normalized);
+    }
   }
 
   assert.equal(easySeen.size, easyTotal);
-  assert.equal(hardSeen.size, easyTotal); // hardTotal >= easyTotal
+  assert.equal(hardSeen.size, hardTotal);
 
   // Small bank test: boundary repeat avoidance, live deletion, live addition, single-word fallback
   const smallBank = {
