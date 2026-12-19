@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Brush, Eye, Pencil, ShieldCheck, Sparkles, Tv, Users, X, Zap } from 'lucide-react';
+import { Brush, Eye, Pencil, ShieldCheck, Sparkles, Swords, Tv, Users, X, Zap } from 'lucide-react';
 import { AVATAR_COLORS, PlayerAvatar } from '@drawsomething/shared';
 import { AudioControls } from './AudioControls';
 import { AvatarEditorModal } from './AvatarEditorModal';
@@ -15,6 +15,7 @@ interface HomeScreenProps {
   loading: boolean;
   error: string | null;
   onCreateRoom: (nickname: string, avatarColor: string, avatar: PlayerAvatar) => void;
+  onOpenTeamBattle?: () => void;
   onJoinRoom: (
     roomCode: string,
     nickname: string,
@@ -40,6 +41,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   loading,
   error,
   onCreateRoom,
+  onOpenTeamBattle,
   onJoinRoom,
   onDismissInvite,
   onOpenAdmin,
@@ -286,6 +288,41 @@ return (
           </form>
         </div>
       </div>
+
+      {/* Local 2-team battle mode */}
+      {onOpenTeamBattle && (
+        <div className="arcade-card rounded-3xl p-5 bg-gradient-to-br from-rose-50 via-white to-sky-50 space-y-4 animate-pop-in">
+          <div className="flex items-start gap-3">
+            <div className="w-12 h-12 shrink-0 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
+              <Swords className="w-6 h-6 text-[#1E1B4B]" />
+            </div>
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FF4D6D] text-white border-2 border-[#1E1B4B] text-[10px] font-extrabold uppercase tracking-wider">
+                Nuevo · 1 solo dispositivo
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+                Batalla de 2 Equipos
+              </h2>
+              <p className="text-xs sm:text-sm font-bold text-slate-600">
+                Dos equipos pasan el dispositivo, alternan turnos entre sus
+                jugadores y suman puntos con bonus por velocidad. Mira el
+                marcador después de cada dibujo, sin avances automáticos.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.playConfirm();
+              onOpenTeamBattle();
+            }}
+            className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Swords className="w-5 h-5" />
+            Jugar Batalla de 2 Equipos
+          </button>
+        </div>
+      )}
 
       {/* How to play pills */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">

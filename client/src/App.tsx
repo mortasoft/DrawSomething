@@ -31,6 +31,7 @@ import { GameQuickInteractions } from './components/GameQuickInteractions';
 import { ChaosRouletteBanner } from './components/ChaosRouletteBanner';
 import { TelephoneStage } from './components/TelephoneStage';
 import { TelephoneAlbumView } from './components/TelephoneAlbumView';
+import { TeamBattleMode } from './components/TeamBattleMode';
 import { AdminPage } from './components/AdminPage';
 
 interface GameAppProps {
@@ -39,6 +40,7 @@ interface GameAppProps {
 
 function GameApp({ onOpenAdmin }: GameAppProps) {
   const [roomState, setRoomState] = useState<RoomStateView | null>(null);
+  const [teamBattleActive, setTeamBattleActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => soundFX.isMuted());
@@ -636,6 +638,15 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     onToggleSfx: handleToggleMute,
   };
 
+  if (teamBattleActive) {
+    return (
+      <TeamBattleMode
+        onExit={() => setTeamBattleActive(false)}
+        {...audioProps}
+      />
+    );
+  }
+
   if (!roomState) {
     return (
       <HomeScreen
@@ -646,6 +657,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         loading={loading}
         error={error}
         onCreateRoom={handleCreateRoom}
+        onOpenTeamBattle={() => {
+          setError(null);
+          setCanSpectateRoomCode(null);
+          setTeamBattleActive(true);
+        }}
         onJoinRoom={handleJoinRoom}
         onDismissInvite={handleDismissInvite}
         onOpenAdmin={onOpenAdmin}
