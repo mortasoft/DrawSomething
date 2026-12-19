@@ -36,6 +36,7 @@ interface TeamBattleSetupProps {
   onStart: (config: TeamBattleConfig) => void;
   onExit: () => void;
   audioControls?: React.ReactNode;
+  broadcastButton?: React.ReactNode;
 }
 
 function cloneConfig(config: TeamBattleConfig): TeamBattleConfig {
@@ -54,6 +55,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
   onStart,
   onExit,
   audioControls,
+  broadcastButton,
 }) => {
   const [config, setConfig] = useState<TeamBattleConfig>(() =>
     cloneConfig(
@@ -284,7 +286,10 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
           <ArrowLeft className="w-4 h-4" />
           Volver al inicio
         </button>
-        {audioControls}
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {broadcastButton}
+          {audioControls}
+        </div>
       </div>
 
       {/* Hero */}
@@ -467,7 +472,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                   }`}
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto pr-1">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2 w-full">
             <button
               type="button"
               onClick={() => {
@@ -475,7 +480,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                 setConfig((prev) => ({ ...prev, selectedCategories: [] }));
               }}
               aria-pressed={config.selectedCategories.length === 0}
-              className={`min-h-[44px] px-3.5 py-2 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+              className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight ${
                 config.selectedCategories.length === 0
                   ? 'bg-[#FFBE0B] text-[#1E1B4B]'
                   : 'bg-white text-[#1E1B4B]'
@@ -492,7 +497,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                   onClick={() => toggleCategory(cat.name)}
                   title={`${cat.total} palabras`}
                   aria-pressed={active}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight break-words ${
                     active
                       ? 'bg-[#8338EC] text-white'
                       : 'bg-white text-[#1E1B4B]'

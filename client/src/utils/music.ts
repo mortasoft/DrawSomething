@@ -108,6 +108,7 @@ class BackgroundMusicEngine {
   private stepIndex = 0;
   private nextNoteTime = 0;
   private hidden = false;
+  private suspended = false;
   private gestureHooked = false;
   private waitingGesture = false;
   private listeners = new Set<() => void>();
@@ -160,6 +161,7 @@ class BackgroundMusicEngine {
       this.currentTrack !== null &&
       this.schedulerId !== null &&
       !this.hidden &&
+      !this.suspended &&
       this.ctx?.state === 'running'
     );
   }
@@ -241,14 +243,14 @@ class BackgroundMusicEngine {
     this.hidden = document.hidden;
     if (this.hidden) {
       this.pausePlayback();
-    } else if (this.enabled && this.currentTrack) {
+    } else if (this.enabled && this.currentTrack && !this.suspended) {
       this.startPlayback(true);
     }
     this.emitChange();
   };
 
   public unlock(): void {
-    if (!this.enabled || !this.currentTrack) return;
+    if (!this.enabled || !this.currentTrack || this.suspended) return;
     const ctx = this.ensureGraph();
     if (!ctx) return;
 
@@ -284,7 +286,23 @@ class BackgroundMusicEngine {
     if (!value) {
       this.pausePlayback();
       this.waitingGesture = false;
-    } else if (this.currentTrack && !this.hidden) {
+    } else if (this.currentTrack && !this.hidden && !this.suspended) {
+      this.unlock();
+    }
+    this.emitChange();
+  }
+
+  /**
+   * Master mute for all audio: pauses/resumes music without changing the
+   * user's saved music preference.
+   */
+  public setSuspended(suspended: boolean): void {
+    if (this.suspended === suspended) return;
+    this.suspended = suspended;
+    if (suspended) {
+      this.pausePlayback();
+      this.waitingGesture = false;
+    } else if (this.enabled && this.currentTrack && !this.hidden) {
       this.unlock();
     }
     this.emitChange();
@@ -344,7 +362,7 @@ class BackgroundMusicEngine {
         }
         this.currentTrack = track;
         this.stepIndex = 0;
-        if (this.enabled && !this.hidden) {
+        if (this.enabled && !this.hidden && !this.suspended) {
           this.startPlayback(true);
         }
         this.emitChange();
@@ -352,7 +370,7 @@ class BackgroundMusicEngine {
     } else {
       this.currentTrack = track;
       this.stepIndex = 0;
-      if (this.enabled && !this.hidden) {
+      if (this.enabled && !this.hidden && !this.suspended) {
         this.startPlayback(true);
       }
       this.emitChange();
@@ -371,7 +389,7 @@ class BackgroundMusicEngine {
   }
 
   private startPlayback(fadeIn: boolean): void {
-    if (!this.enabled || !this.currentTrack || this.hidden) return;
+    if (!this.enabled || !this.currentTrack || this.hidden || this.suspended) return;
     const ctx = this.ensureGraph();
     if (!ctx || !this.masterGain) return;
 
@@ -423,7 +441,7 @@ class BackgroundMusicEngine {
   }
 
   private tick(): void {
-    if (!this.ctx || !this.enabled || !this.currentTrack || this.hidden) return;
+    if (!this.ctx || !this.enabled || !this.currentTrack || this.hidden || this.suspended) return;
     if (this.ctx.state !== 'running') return;
 
     const arrangement =

@@ -2255,6 +2255,98 @@ test('WORD_BANK has zero duplicates, valid words, long 10-12 letter words, and p
   }
 });
 
+test('Team Battle relay broadcasts state, live strokes, watcher counts and ends cleanly', async () => {
+  const { server, io, roomManager } = createDrawServer({});
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://localhost:${port}`;
+  const host: Socket = ioClient(url, { transports: ['websocket'] });
+  const viewer: Socket = ioClient(url, { transports: ['websocket'] });
+  const connect = (sock: Socket) =>
+    new Promise<void>((resolve) => sock.once('connect', () => resolve()));
+  const emitAck = <T = undefined>(
+    sock: Socket,
+    event: string,
+    payload?: unknown
+  ) =>
+    new Promise<AckResult<T>>((resolve) => {
+      if (payload === undefined) {
+        sock.emit(event, (res: AckResult<T>) => resolve(res));
+      } else {
+        sock.emit(event, payload, (res: AckResult<T>) => resolve(res));
+      }
+    });
+  const waitFor = async (predicate: () => boolean) => {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > 2000) throw new Error('waitFor timeout');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+
+  try {
+    await Promise.all([connect(host), connect(viewer)]);
+    const created = await emitAck<{ code: string }>(host, 'teambattle:create');
+    assert.equal(created.ok, true);
+    const code = created.data!.code;
+    assert.equal(code.length, 6);
+
+    let watcherCount = -1;
+    let lastState: unknown = null;
+    let lastLive: { stroke?: { id?: string } } | null = null;
+    let ended = false;
+    host.on('teambattle:watchers', (payload: { code: string; count: number }) => {
+      if (payload.code === code) watcherCount = payload.count;
+    });
+    viewer.on('teambattle:state', (snapshot: unknown) => {
+      lastState = snapshot;
+    });
+    viewer.on('teambattle:live', (payload: { stroke?: { id?: string } }) => {
+      lastLive = payload;
+    });
+    viewer.on('teambattle:ended', () => {
+      ended = true;
+    });
+
+    const snapshot = { phase: 'drawing', marker: 'safe' };
+    assert.equal(
+      (await emitAck(host, 'teambattle:host_state', { code, snapshot })).ok,
+      true
+    );
+    assert.equal((await emitAck(viewer, 'teambattle:watch', { code })).ok, true);
+    await waitFor(() => lastState !== null && watcherCount === 1);
+    assert.deepEqual(lastState, snapshot);
+
+    assert.equal(
+      (
+        await emitAck(host, 'teambattle:host_live', {
+          code,
+          stroke: { id: 's1' },
+        })
+      ).ok,
+      true
+    );
+    await waitFor(() => lastLive?.stroke?.id === 's1');
+
+    assert.equal(
+      (await emitAck(host, 'teambattle:host_close', { code })).ok,
+      true
+    );
+    await waitFor(() => ended);
+
+    const lateViewer: Socket = ioClient(url, { transports: ['websocket'] });
+    await connect(lateViewer);
+    const lateWatch = await emitAck(lateViewer, 'teambattle:watch', { code });
+    assert.equal(lateWatch.ok, false);
+    lateViewer.disconnect();
+  } finally {
+    host.disconnect();
+    viewer.disconnect();
+    roomManager.dispose();
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+  }
+});
+
 test('RoomManager uses host custom words, hides list from non-hosts, and sanitizes input', () => {
   const rm = new RoomManager({
     wordPickDurationMs: 60_000,

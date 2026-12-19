@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +76,45 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   const socketMetaById = new Map<string, SocketMeta>();
   const socketsByPlayerKey = new Map<string, Set<string>>();
 
+  // Lightweight relay for local Team Battle broadcasts to spectators / TV.
+  interface TeamBattleBroadcastSession {
+    code: string;
+    hostSocketId: string;
+    snapshot: unknown;
+    liveStroke: unknown;
+    watchers: Set<string>;
+  }
+  const teamBattleSessions = new Map<string, TeamBattleBroadcastSession>();
+  const teamBattleHostBySocket = new Map<string, string>();
+  const TB_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const createTeamBattleCode = (): string => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += TB_CODE_CHARS[crypto.randomInt(0, TB_CODE_CHARS.length)];
+      }
+      if (!teamBattleSessions.has(code)) return code;
+    }
+    return `TB${Date.now().toString(36).toUpperCase().slice(-4)}`;
+  };
+  const tbRoom = (code: string) => `teambattle:${code}`;
+  const emitTeamBattleWatcherCount = (session: TeamBattleBroadcastSession) => {
+    io.to(session.hostSocketId).emit('teambattle:watchers', {
+      code: session.code,
+      count: session.watchers.size,
+    });
+  };
+  const closeTeamBattleSession = (code: string): void => {
+    const session = teamBattleSessions.get(code);
+    if (!session) return;
+    io.to(tbRoom(code)).emit('teambattle:ended', { code });
+    io.in(tbRoom(code)).socketsLeave(tbRoom(code));
+    teamBattleSessions.delete(code);
+    if (teamBattleHostBySocket.get(session.hostSocketId) === code) {
+      teamBattleHostBySocket.delete(session.hostSocketId);
+    }
+  };
+
   const playerKey = (roomCode: string, token: string) => `${roomCode}:${token}`;
 
   let roomManager: RoomManager;
@@ -136,6 +176,8 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       if (entry.timer) clearTimeout(entry.timer);
     }
     pendingRoomBroadcasts.clear();
+    teamBattleSessions.clear();
+    teamBattleHostBySocket.clear();
   });
 
   roomManager = new RoomManager({
@@ -188,6 +230,102 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   };
 
   io.on('connection', (socket) => {
+    // --- Team Battle (local mode) spectator / TV relay ---
+    socket.on('teambattle:create', (ack?: (res: AckResult<{ code: string }>) => void) => {
+      const previousCode = teamBattleHostBySocket.get(socket.id);
+      if (previousCode) closeTeamBattleSession(previousCode);
+      const code = createTeamBattleCode();
+      const session: TeamBattleBroadcastSession = {
+        code,
+        hostSocketId: socket.id,
+        snapshot: null,
+        liveStroke: null,
+        watchers: new Set(),
+      };
+      teamBattleSessions.set(code, session);
+      teamBattleHostBySocket.set(socket.id, code);
+      ack?.({ ok: true, data: { code } });
+    });
+
+    socket.on(
+      'teambattle:host_state',
+      (payload: { code?: string; snapshot?: unknown }, ack?: (res: AckResult) => void) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        const session = teamBattleSessions.get(code);
+        if (!session || session.hostSocketId !== socket.id) {
+          ack?.({ ok: false, error: 'Sesión de transmisión inválida.' });
+          return;
+        }
+        session.snapshot = payload?.snapshot ?? null;
+        io.to(tbRoom(code)).emit('teambattle:state', session.snapshot);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'teambattle:host_live',
+      (payload: { code?: string; stroke?: unknown }, ack?: (res: AckResult) => void) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        const session = teamBattleSessions.get(code);
+        if (!session || session.hostSocketId !== socket.id) {
+          ack?.({ ok: false, error: 'Sesión de transmisión inválida.' });
+          return;
+        }
+        session.liveStroke = payload?.stroke ?? null;
+        io.to(tbRoom(code)).emit('teambattle:live', { stroke: session.liveStroke });
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'teambattle:host_close',
+      (payload: { code?: string }, ack?: (res: AckResult) => void) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        const session = teamBattleSessions.get(code);
+        if (!session || session.hostSocketId !== socket.id) {
+          ack?.({ ok: false, error: 'Sesión de transmisión inválida.' });
+          return;
+        }
+        closeTeamBattleSession(code);
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'teambattle:watch',
+      (payload: { code?: string }, ack?: (res: AckResult) => void) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        const session = teamBattleSessions.get(code);
+        if (!session) {
+          ack?.({ ok: false, error: 'Transmisión no encontrada o ya finalizada.' });
+          return;
+        }
+        socket.join(tbRoom(code));
+        session.watchers.add(socket.id);
+        ack?.({ ok: true });
+        if (session.snapshot !== null) {
+          socket.emit('teambattle:state', session.snapshot);
+        }
+        if (session.liveStroke !== null) {
+          socket.emit('teambattle:live', { stroke: session.liveStroke });
+        }
+        emitTeamBattleWatcherCount(session);
+      }
+    );
+
+    socket.on(
+      'teambattle:unwatch',
+      (payload: { code?: string }, ack?: (res: AckResult) => void) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        const session = teamBattleSessions.get(code);
+        if (session && session.watchers.delete(socket.id)) {
+          socket.leave(tbRoom(code));
+          emitTeamBattleWatcherCount(session);
+        }
+        ack?.({ ok: true });
+      }
+    );
+
     socket.on(
       'room:create',
       (
@@ -730,6 +868,13 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     );
 
     socket.on('disconnect', () => {
+      for (const session of Array.from(teamBattleSessions.values())) {
+        if (session.hostSocketId === socket.id) {
+          closeTeamBattleSession(session.code);
+        } else if (session.watchers.delete(socket.id)) {
+          emitTeamBattleWatcherCount(session);
+        }
+      }
       const meta = unbindSocket(socket);
       if (!meta) return;
       const stillHasSocket = socketsByPlayerKey.has(

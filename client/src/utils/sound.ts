@@ -54,6 +54,11 @@ class SoundEffects {
     localStorage.setItem(MUTE_KEY, value ? '1' : '0');
     if (value) {
       this.stopDrawStroke();
+      if (this.ctx && this.ctx.state === 'running') {
+        void this.ctx.suspend().catch(() => {});
+      }
+    } else if (typeof window !== 'undefined') {
+      this.unlock();
     }
   }
 

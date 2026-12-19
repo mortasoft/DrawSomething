@@ -37,6 +37,10 @@ interface DrawingCanvasProps {
   maxInkRemaining?: number | null;
   /** Ink already spent this round (used to cap live eraser refund preview). */
   maxInkRefund?: number | null;
+  /** Optional live stroke rendered on top (spectator / TV mode). */
+  externalLiveOperation?: StrokeOperation | null;
+  /** Called with the in-progress local stroke for live broadcasting. */
+  onLocalLiveStroke?: (stroke: StrokeOperation | null) => void;
   onLiveInkChange?: (liveStrokeInk: number) => void;
   onStylusDetected?: () => void;
   operations: DrawOperation[];
@@ -69,6 +73,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   hideCommitted = false,
   maxInkRemaining = null,
   maxInkRefund = null,
+  externalLiveOperation = null,
+  onLocalLiveStroke,
   onLiveInkChange,
   onStylusDetected,
   operations,
@@ -82,6 +88,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   const renderedOpsRef = useRef<DrawOperation[]>([]);
   const localLiveOpRef = useRef<StrokeOperation | null>(null);
   const remoteLiveOpsRef = useRef<Map<string, StrokeOperation>>(new Map());
+  const onLocalLiveStrokeRef = useRef(onLocalLiveStroke);
+  onLocalLiveStrokeRef.current = onLocalLiveStroke;
   const pendingPointsRef = useRef<Point[]>([]);
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const rafPendingRef = useRef<boolean>(false);
@@ -135,6 +143,9 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     if (localLiveOpRef.current) {
       drawStrokeOperation(vctx, localLiveOpRef.current, scratchCanvas);
     }
+    if (externalLiveOperation) {
+      drawStrokeOperation(vctx, externalLiveOperation, scratchCanvas);
+    }
   };
 
   const scheduleComposite = () => {
@@ -146,9 +157,21 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     });
   };
 
+  useEffect(() => {
+    scheduleComposite();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalLiveOperation]);
+
+  useEffect(() => {
+    return () => {
+      onLocalLiveStrokeRef.current?.(null);
+    };
+  }, []);
+
   // Reset live strokes and offscreen buffer on round change
   useEffect(() => {
     soundFX.stopDrawStroke();
+    onLocalLiveStrokeRef.current?.(null);
     localLiveOpRef.current = null;
     remoteLiveOpsRef.current.clear();
     pendingPointsRef.current = [];
@@ -290,6 +313,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       flushTimerRef.current = null;
     }
     localLiveOpRef.current = null;
+    onLocalLiveStrokeRef.current?.(null);
     pendingPointsRef.current = [];
     liveInkUsedRef.current = 0;
     onLiveInkChange?.(0);
@@ -386,6 +410,9 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     localLiveOpRef.current = op;
     pendingPointsRef.current = [];
+    if (localOnly) {
+      onLocalLiveStrokeRef.current?.(op);
+    }
     scheduleComposite();
 
     if (!localOnly) {
@@ -468,6 +495,9 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       if (isInkLimited) {
         onLiveInkChange?.(Math.round(liveInkUsedRef.current));
       }
+      if (localOnly && localLiveOpRef.current) {
+        onLocalLiveStrokeRef.current?.(localLiveOpRef.current);
+      }
       soundFX.updateDrawStroke(totalDist);
       scheduleComposite();
     }
@@ -488,6 +518,9 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
 
     const finished = localLiveOpRef.current;
     localLiveOpRef.current = null;
+    if (localOnly) {
+      onLocalLiveStrokeRef.current?.(null);
+    }
     liveInkUsedRef.current = 0;
     onLiveInkChange?.(0);
     activePointerIdRef.current = null;

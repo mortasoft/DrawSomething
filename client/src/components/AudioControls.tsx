@@ -99,8 +99,8 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
       <button
         type="button"
         onClick={onToggleSfx}
-        aria-label={sfxMuted ? 'Activar efectos de sonido' : 'Silenciar efectos'}
-        title={sfxMuted ? 'Activar efectos de sonido' : 'Silenciar efectos'}
+        aria-label={sfxMuted ? 'Activar todo el audio' : 'Silenciar todo el audio'}
+        title={sfxMuted ? 'Activar todo el audio' : 'Silenciar todo el audio'}
         aria-pressed={!sfxMuted}
         className="arcade-btn p-2 min-w-[44px] min-h-[44px] rounded-xl bg-white flex items-center justify-center cursor-pointer"
       >

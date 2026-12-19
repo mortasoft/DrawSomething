@@ -1,10 +1,12 @@
 import {
   DrawOperation,
+  DrawingDetailMetrics,
   SCORING,
   WORD_BANK,
   Language,
   WordDifficulty,
   WordEntry,
+  computeDrawingDetailMetrics,
   getWordBasePoints,
 } from '@drawsomething/shared';
 
@@ -49,6 +51,8 @@ export interface TeamBattleTurnResult {
   timedOut: boolean;
   basePoints: number;
   speedBonus: number;
+  detailMetrics: DrawingDetailMetrics | null;
+  detailBonus: number;
   points: number;
   durationUsedSec: number;
   durationSec: number;
@@ -67,6 +71,7 @@ export interface TeamBattleTeamSummary {
   teamId: TeamId;
   name: string;
   totalPoints: number;
+  detailBonusTotal: number;
   draws: number;
   correct: number;
   players: TeamBattlePlayerSummary[];
@@ -298,7 +303,9 @@ export function computeTeamTurnResult({
           SCORING.maxSpeedBonus
       )
     : 0;
-  const points = guessed ? basePoints + speedBonus : 0;
+  const detailMetrics = computeDrawingDetailMetrics(operations);
+  const detailBonus = guessed ? detailMetrics.totalBonus : 0;
+  const points = guessed ? basePoints + speedBonus + detailBonus : 0;
   const durationUsedSec =
     outcome === 'timeout'
       ? durationSec
@@ -319,6 +326,8 @@ export function computeTeamTurnResult({
     timedOut: outcome === 'timeout',
     basePoints,
     speedBonus,
+    detailMetrics,
+    detailBonus,
     points,
     durationUsedSec,
     durationSec,
@@ -387,6 +396,7 @@ export interface PersistedTeamBattleMatch {
   turns: TeamBattleTurn[];
   turnIndex: number;
   wordChoices: [WordEntry, WordEntry] | null;
+  wordRerollUsed: boolean;
   chosenWord: WordEntry | null;
   results: TeamBattleTurnResult[];
   lastResult: TeamBattleTurnResult | null;
@@ -428,10 +438,26 @@ function normalizeStoredResult(value: unknown): TeamBattleTurnResult | null {
   ) {
     return null;
   }
+  const rawDetail = raw.detailMetrics as Partial<DrawingDetailMetrics> | null | undefined;
+  const detailMetrics =
+    rawDetail &&
+    typeof rawDetail === 'object' &&
+    typeof rawDetail.colorsUsed === 'number' &&
+    typeof rawDetail.strokeCount === 'number' &&
+    typeof rawDetail.fillCount === 'number' &&
+    typeof rawDetail.colorsBonus === 'number' &&
+    typeof rawDetail.strokesBonus === 'number' &&
+    typeof rawDetail.fillsBonus === 'number' &&
+    typeof rawDetail.totalBonus === 'number'
+      ? (rawDetail as DrawingDetailMetrics)
+      : null;
+
   return {
     ...(raw as TeamBattleTurnResult),
     gaveUp: Boolean(raw.gaveUp),
     timedOut: Boolean(raw.timedOut),
+    detailMetrics,
+    detailBonus: typeof raw.detailBonus === 'number' ? raw.detailBonus : 0,
     operations: Array.isArray(raw.operations) ? raw.operations : [],
   };
 }
@@ -511,6 +537,7 @@ export function loadTeamBattleMatch(): PersistedTeamBattleMatch | null {
       turns,
       turnIndex,
       wordChoices,
+      wordRerollUsed: Boolean(raw.wordRerollUsed),
       chosenWord,
       results: cleanResults,
       lastResult,
@@ -581,6 +608,10 @@ export function summarizeTeamBattle(
       teamId: team.id,
       name: team.name,
       totalPoints: teamResults.reduce((sum, r) => sum + r.points, 0),
+      detailBonusTotal: teamResults.reduce(
+        (sum, r) => sum + (r.detailBonus ?? 0),
+        0
+      ),
       draws: teamResults.length,
       correct: teamResults.filter((r) => r.guessed).length,
       players,

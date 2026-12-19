@@ -34,6 +34,7 @@ interface TeamBattleScoreboardProps {
   onNext: () => void;
   onExit: () => void;
   audioControls?: React.ReactNode;
+  broadcastButton?: React.ReactNode;
 }
 
 export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
@@ -46,6 +47,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
   onNext,
   onExit,
   audioControls,
+  broadcastButton,
 }) => {
   const summaries = summarizeTeamBattle(config, results);
   const team = config.teams.find((t) => t.id === result.teamId)!;
@@ -81,7 +83,8 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {broadcastButton}
           {audioControls}
           <button
             type="button"
@@ -193,6 +196,31 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                 +{result.speedBonus}
               </span>
             </div>
+            {result.detailMetrics && result.detailBonus > 0 && (
+              <>
+                <div className="flex justify-between gap-2">
+                  <span>
+                    🎨 Bonus por detalle ({result.detailMetrics.colorsUsed}{' '}
+                    colores · {result.detailMetrics.strokeCount} trazos ·{' '}
+                    {result.detailMetrics.fillCount} rellenos)
+                  </span>
+                  <span className="font-display font-bold text-emerald-700">
+                    +{result.detailBonus}
+                  </span>
+                </div>
+                <div className="text-[10px] font-bold text-slate-500 leading-tight text-right">
+                  Colores +{result.detailMetrics.colorsBonus} (máx. 5) · Trazos +
+                  {result.detailMetrics.strokesBonus} (máx. 20) · Rellenos +
+                  {result.detailMetrics.fillsBonus} (máx. 2)
+                  {result.detailMetrics.colorsBonus +
+                    result.detailMetrics.strokesBonus +
+                    result.detailMetrics.fillsBonus >
+                  result.detailBonus
+                    ? ` · Tope aplicado: +${result.detailBonus}`
+                    : ''}
+                </div>
+              </>
+            )}
             <div className="border-t-2 border-indigo-200 pt-2 mt-2 flex justify-between gap-2 items-center text-base">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -252,6 +280,9 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                     </div>
                     <div className="text-[11px] font-extrabold text-slate-500">
                       {summary.correct}/{summary.draws} aciertos
+                      {summary.detailBonusTotal > 0
+                        ? ` · 🎨 +${summary.detailBonusTotal} detalle`
+                        : ''}
                     </div>
                   </div>
                 </div>

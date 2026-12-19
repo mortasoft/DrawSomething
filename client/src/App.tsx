@@ -32,6 +32,7 @@ import { ChaosRouletteBanner } from './components/ChaosRouletteBanner';
 import { TelephoneStage } from './components/TelephoneStage';
 import { TelephoneAlbumView } from './components/TelephoneAlbumView';
 import { TeamBattleMode } from './components/TeamBattleMode';
+import { TeamBattleWatchPage } from './components/TeamBattleWatchPage';
 import { loadTeamBattleMatch } from './utils/teamBattle';
 import { AdminPage } from './components/AdminPage';
 import { CelebrationConfetti } from './components/CelebrationConfetti';
@@ -641,9 +642,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     };
   }, []);
 
+  useEffect(() => {
+    musicEngine.setSuspended(muted);
+  }, [muted]);
+
   const handleToggleMute = () => {
     const next = !muted;
     soundFX.setMuted(next);
+    musicEngine.setSuspended(next);
     setMuted(next);
     if (!next) {
       soundFX.playToggle(true);
@@ -1211,6 +1217,15 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [teamWatchCode, setTeamWatchCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('team') ?? '').trim().toUpperCase();
+  });
+  const [teamWatchTv] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tv = params.get('tv');
+    return tv === '1' || tv === 'true';
+  });
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
@@ -1238,6 +1253,20 @@ export function App() {
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return <AdminPage onBackToGame={() => navigate('/')} />;
+  }
+
+  if (teamWatchCode) {
+    return (
+      <TeamBattleWatchPage
+        code={teamWatchCode}
+        tvMode={teamWatchTv}
+        onExit={() => {
+          window.history.replaceState(null, '', '/');
+          setTeamWatchCode('');
+          setPathname('/');
+        }}
+      />
+    );
   }
 
   return <GameApp onOpenAdmin={() => navigate('/admin')} />;

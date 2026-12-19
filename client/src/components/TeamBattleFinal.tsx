@@ -29,6 +29,7 @@ interface TeamBattleFinalProps {
   onChangeTeams: () => void;
   onExit: () => void;
   audioControls?: React.ReactNode;
+  broadcastButton?: React.ReactNode;
 }
 
 export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
@@ -38,6 +39,7 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
   onChangeTeams,
   onExit,
   audioControls,
+  broadcastButton,
 }) => {
   const [selectedResult, setSelectedResult] =
     useState<TeamBattleTurnResult | null>(null);
@@ -74,7 +76,8 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
           <Trophy className="w-3.5 h-3.5" />
           Resultado final
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
+          {broadcastButton}
           {audioControls}
           <button
             type="button"
@@ -154,6 +157,9 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
                     </div>
                     <div className="text-[11px] font-extrabold text-slate-500">
                       {summary.correct}/{summary.draws} aciertos
+                      {summary.detailBonusTotal > 0
+                        ? ` · 🎨 +${summary.detailBonusTotal} por detalle`
+                        : ''}
                     </div>
                   </div>
                 </div>

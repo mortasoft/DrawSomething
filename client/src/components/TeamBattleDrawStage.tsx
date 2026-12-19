@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   DrawOperation,
+  StrokeOperation,
   ToolType,
   WordEntry,
 } from '@drawsomething/shared';
@@ -28,6 +29,7 @@ import {
 } from '../utils/teamBattle';
 import { DrawingCanvas, createClearOp } from './DrawingCanvas';
 import { ToolPalette } from './ToolPalette';
+import type { TeamBattleDrawingBroadcastState } from '../utils/teamBattleBroadcast';
 
 interface TeamBattleDrawStageProps {
   config: TeamBattleConfig;
@@ -36,6 +38,10 @@ interface TeamBattleDrawStageProps {
   turnNumber: number;
   totalTurns: number;
   summaries: Record<TeamId, TeamBattleTeamSummary>;
+  /** Freezes the timer/input while a parent modal (e.g. exit confirmation) is open. */
+  externalPaused?: boolean;
+  onSpectatorStateChange?: (state: TeamBattleDrawingBroadcastState) => void;
+  onLiveStrokeChange?: (stroke: StrokeOperation | null) => void;
   onComplete: (payload: {
     outcome: TeamBattleOutcome;
     elapsedMs: number;
@@ -43,6 +49,7 @@ interface TeamBattleDrawStageProps {
   }) => void;
   onExit: () => void;
   audioControls?: React.ReactNode;
+  broadcastButton?: React.ReactNode;
   tool: ToolType;
   color: string;
   size: number;
@@ -64,9 +71,13 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
   turnNumber,
   totalTurns,
   summaries,
+  externalPaused = false,
+  onSpectatorStateChange,
+  onLiveStrokeChange,
   onComplete,
   onExit,
   audioControls,
+  broadcastButton,
   tool,
   color,
   size,
@@ -188,6 +199,39 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
     finishRef.current(action);
   };
 
+  // Freeze/restore the clock around an external parent confirmation modal
+  useEffect(() => {
+    if (externalPaused) {
+      freezeClock();
+      musicEngine.setUrgent(false);
+      urgentRef.current = false;
+      soundFX.stopDrawStroke();
+    } else if (!isPaused && !confirmAction) {
+      resumeClock();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPaused]);
+
+  // Keep parent broadcast snapshot in sync with drawing operations / timer state
+  useEffect(() => {
+    if (!onSpectatorStateChange) return;
+    const frozen = isPaused || confirmAction !== null || externalPaused;
+    onSpectatorStateChange({
+      operations,
+      paused: frozen,
+      endsAt: frozen ? null : endsAtRef.current,
+      remainingMs: remainingRef.current,
+      durationMs,
+    });
+  }, [
+    operations,
+    isPaused,
+    confirmAction,
+    externalPaused,
+    onSpectatorStateChange,
+    durationMs,
+  ]);
+
   useEffect(() => {
     const tick = () => {
       if (clockFrozenRef.current) return;
@@ -284,7 +328,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
     });
   };
 
-  const isInteracting = isPaused || confirmAction !== null;
+  const isInteracting = isPaused || confirmAction !== null || externalPaused;
 
   return (
     <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] w-full max-w-6xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
@@ -344,6 +388,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               );
             })}
           </div>
+          {broadcastButton}
           {audioControls}
         </div>
       </div>
@@ -485,6 +530,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           operations={operations}
           onStrokeCommit={commitLocalOp}
           onFill={commitLocalOp}
+          onLocalLiveStroke={onLiveStrokeChange}
         />
       </div>
 

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Eye,
   Hand,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -24,9 +25,12 @@ interface TeamBattleWordPickProps {
   turnNumber: number;
   totalTurns: number;
   summaries: Record<TeamId, TeamBattleTeamSummary>;
+  rerollUsed: boolean;
+  onReroll: () => void;
   onPick: (word: WordEntry) => void;
   onExit: () => void;
   audioControls?: React.ReactNode;
+  broadcastButton?: React.ReactNode;
 }
 
 export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
@@ -36,9 +40,12 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
   turnNumber,
   totalTurns,
   summaries,
+  rerollUsed,
+  onReroll,
   onPick,
   onExit,
   audioControls,
+  broadcastButton,
 }) => {
   const [revealed, setRevealed] = useState(false);
   const team = config.teams.find((t) => t.id === turn.teamId)!;
@@ -72,6 +79,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
           <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
             {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
+          {broadcastButton}
           {audioControls}
         </div>
       </div>
@@ -217,9 +225,29 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
               })}
             </div>
 
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                disabled={rerollUsed}
+                onClick={() => {
+                  if (!rerollUsed) onReroll();
+                }}
+                className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <RefreshCw className="w-4 h-4" />
+                {rerollUsed
+                  ? 'Cambio de palabras usado'
+                  : 'Cambiar palabras (1 por turno)'}
+              </button>
+              <p className="text-center text-[11px] font-bold text-slate-400">
+                Puedes cambiar las 2 palabras una sola vez antes de elegir en
+                este turno.
+              </p>
+            </div>
+
             <p className="text-center text-[11px] font-bold text-slate-400">
               Puntuación base: Fácil 100 pts · Difícil 200 pts · Bonus por
-              velocidad hasta +100 pts
+              velocidad hasta +100 pts · Bonus por detalle hasta +80 pts
             </p>
           </div>
         </div>
