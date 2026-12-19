@@ -19,7 +19,7 @@ import {
   TeamId,
   summarizeTeamBattle,
 } from '../utils/teamBattle';
-import { TeamBattleConfetti } from './TeamBattleConfetti';
+import { CelebrationConfetti } from './CelebrationConfetti';
 import { TimelapsePlayer } from './TimelapsePlayer';
 
 interface TeamBattleFinalProps {
@@ -67,7 +67,7 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
 
   return (
     <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-3 sm:gap-4 relative">
-      <TeamBattleConfetti count={56} />
+      <CelebrationConfetti count={56} />
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] text-xs font-extrabold uppercase tracking-wider text-[#1E1B4B]">

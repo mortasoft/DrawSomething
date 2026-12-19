@@ -25,6 +25,9 @@ export const TimelapseModal: React.FC<TimelapseModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Timelapse de ${record.word}`}
       className="fixed inset-0 z-50 bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={onClose}
     >
@@ -39,7 +42,7 @@ export const TimelapseModal: React.FC<TimelapseModalProps> = ({
             soundFX.playBack();
             onClose();
           }}
-          className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 cursor-pointer"
+          className="absolute top-4 right-4 min-w-[44px] min-h-[44px] p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 flex items-center justify-center cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>

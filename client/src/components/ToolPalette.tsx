@@ -122,7 +122,9 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                   onSelectTool(t.id);
                 }}
                 title={isDisabled ? `${t.label} (desactivado en este modo)` : t.label}
-                className={`arcade-btn px-1.5 sm:px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 ${
+                aria-label={t.label}
+                aria-pressed={active}
+                className={`arcade-btn min-h-[44px] min-w-[40px] px-1.5 sm:px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 ${
                   isDisabled
                     ? 'bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed'
                     : active
@@ -146,7 +148,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             }}
             title="Solo lápiz (rechazo de palma para tablet)"
             aria-pressed={stylusOnly}
-            className={`arcade-btn px-2.5 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1 shrink-0 cursor-pointer ${
+            className={`arcade-btn min-h-[44px] px-2.5 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1 shrink-0 cursor-pointer ${
               stylusOnly
                 ? 'bg-[#06D6A0] text-[#1E1B4B]'
                 : stylusDetected
@@ -167,7 +169,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 onUndo();
               }}
               title="Deshacer (Ctrl+Z)"
-              className="arcade-btn px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+              aria-label="Deshacer"
+              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Undo2 className="w-4 h-4" />
               <span className="hidden md:inline">Deshacer</span>
@@ -180,7 +183,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 onRedo();
               }}
               title="Rehacer (Ctrl+Y)"
-              className="arcade-btn px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+              aria-label="Rehacer"
+              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Redo2 className="w-4 h-4" />
               <span className="hidden md:inline">Rehacer</span>
@@ -194,7 +198,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 onClear();
               }}
               title="Limpiar lienzo"
-              className="arcade-btn px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+              aria-label="Limpiar lienzo"
+              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
               <span className="hidden md:inline">Limpiar</span>
@@ -228,12 +233,13 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                   key={c}
                   type="button"
                   aria-label={`Color ${c}`}
+                  aria-pressed={active}
                   onClick={() => {
                     soundFX.playOptionSelect();
                     onSelectColor(c);
                     if (tool === 'eraser') onSelectTool('pen');
                   }}
-                  className={`w-9 h-9 rounded-full border-[3px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
+                  className={`w-10 h-10 rounded-full border-[3px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
                     active ? 'scale-110 ring-3 ring-[#FFBE0B]' : 'hover:scale-105'
                   }`}
                   style={{ backgroundColor: c }}
@@ -242,7 +248,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             })}
           </div>
         ) : (
-        <div className="grid grid-cols-8 sm:flex sm:flex-wrap items-center justify-items-center gap-2 sm:gap-1.5 py-0.5">
+        <div className="grid grid-cols-8 sm:flex sm:flex-wrap items-center justify-items-center gap-1 sm:gap-1.5 py-0.5">
           {PRESET_PALETTE.map((c) => {
             const active = color.toUpperCase() === c.toUpperCase() && tool !== 'eraser';
             return (
@@ -250,12 +256,13 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 key={c}
                 type="button"
                 aria-label={`Color ${c}`}
+                aria-pressed={active}
                 onClick={() => {
                   soundFX.playOptionSelect();
                   onSelectColor(c);
                   if (tool === 'eraser') onSelectTool('pen');
                 }}
-                className={`w-8 h-8 sm:w-7 sm:h-7 rounded-full border-[2.5px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
+                className={`w-9 h-9 rounded-full border-[2.5px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
                   active ? 'scale-110 ring-3 ring-[#FFBE0B]' : 'hover:scale-105'
                 }`}
                 style={{ backgroundColor: c }}
@@ -298,7 +305,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                   onSelectSize(s);
                 }}
                 aria-label={`Grosor ${s}px`}
-                className={`w-8 h-8 rounded-xl border-2 border-[#1E1B4B] flex items-center justify-center cursor-pointer ${
+                aria-pressed={size === s}
+                className={`w-9 h-9 rounded-xl border-2 border-[#1E1B4B] flex items-center justify-center cursor-pointer ${
                   size === s ? 'bg-[#FFBE0B]' : 'bg-slate-50 hover:bg-slate-100'
                 }`}
               >

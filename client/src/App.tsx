@@ -34,6 +34,8 @@ import { TelephoneAlbumView } from './components/TelephoneAlbumView';
 import { TeamBattleMode } from './components/TeamBattleMode';
 import { loadTeamBattleMatch } from './utils/teamBattle';
 import { AdminPage } from './components/AdminPage';
+import { CelebrationConfetti } from './components/CelebrationConfetti';
+import { vibrate } from './utils/haptics';
 
 interface GameAppProps {
   onOpenAdmin: () => void;
@@ -70,8 +72,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const [toast, setToast] = useState<string | null>(null);
   const [liveStrokeInk, setLiveStrokeInk] = useState(0);
   const [relaySecLeft, setRelaySecLeft] = useState<number | null>(null);
+  const [confettiKey, setConfettiKey] = useState(0);
   const [isDisconnected, setIsDisconnected] = useState(!socket.connected);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confettiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevPhaseRef = useRef<string | null>(null);
   const prevMeGuessedRef = useRef(false);
   const activeRoomRef = useRef<{ roomCode: string; nickname: string } | null>(
@@ -119,6 +123,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(null), 2600);
+  };
+
+  const triggerCelebration = () => {
+    setConfettiKey((prev) => prev + 1);
+    if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
+    confettiTimerRef.current = setTimeout(() => setConfettiKey(0), 4200);
   };
 
   const appendLocalOperation = (op: DrawOperation) => {
@@ -272,6 +282,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
       if (next.phase === 'drawing' && !prevMeGuessed && next.meGuessed) {
         soundFX.playCorrectGuess();
+        vibrate([40, 40, 90]);
+        triggerCelebration();
       }
 
       if (prevPhase !== next.phase) {
@@ -281,12 +293,15 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           if (next.lastRoundResult?.guessed) {
             if (!prevMeGuessed) {
               soundFX.playCorrectGuess();
+              triggerCelebration();
             }
           } else {
             soundFX.playGiveUp();
+            vibrate(120);
           }
         } else if (next.phase === 'game_over') {
           soundFX.playVictory();
+          vibrate([60, 50, 60, 50, 120]);
         }
       }
 
@@ -294,6 +309,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     };
 
     const onWrongGuess = (payload: { guess: string; nickname?: string }) => {
+      vibrate(50);
       showToast(
         payload.nickname
           ? `${payload.nickname} intentó: ${payload.guess}`
@@ -589,7 +605,38 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   }, [roomState?.phase]);
 
   useEffect(() => {
+    // Unlock Web Audio on the first user gesture (required on iOS Safari)
+    const unlockAll = () => {
+      soundFX.unlock();
+      musicEngine.unlock();
+    };
+    const events = [
+      'pointerdown',
+      'touchstart',
+      'touchend',
+      'click',
+      'keydown',
+    ] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, unlockAll, { capture: true, passive: true });
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') unlockAll();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
     return () => {
+      for (const ev of events) {
+        window.removeEventListener(ev, unlockAll, { capture: true });
+      }
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
       musicEngine.stop();
     };
   }, []);
@@ -796,6 +843,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         isSpectator && tvMode ? 'max-w-[1280px]' : 'max-w-6xl'
       }`}
     >
+      {confettiKey > 0 && (
+        <CelebrationConfetti key={confettiKey} count={36} />
+      )}
       {isDisconnected && (
         <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
           <WifiOff className="w-4 h-4 shrink-0" />

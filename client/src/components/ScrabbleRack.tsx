@@ -28,6 +28,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
   const [tileOrder, setTileOrder] = useState<string[]>([]);
   const [shuffleCount, setShuffleCount] = useState(0);
   const [wrongFlash, setWrongFlash] = useState(false);
+  const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   const submittingRef = useRef(false);
 
   // Reset slots and tile order on new round / wordLength
@@ -36,6 +37,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
     setTileOrder(tiles.map((t) => t.id));
     setShuffleCount(0);
     setWrongFlash(false);
+    setConfirmGiveUp(false);
     submittingRef.current = false;
   }, [roundKey, wordLength]);
 
@@ -158,6 +160,14 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
         return;
       }
 
+      if (confirmGiveUp) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setConfirmGiveUp(false);
+        }
+        return;
+      }
+
       if (e.key === 'Backspace') {
         e.preventDefault();
         removeLastSlot();
@@ -166,6 +176,13 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
       if (e.key === 'Escape') {
         e.preventDefault();
         clearSlots();
+        return;
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        const tag = target?.tagName;
+        if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        handleShuffleTiles();
         return;
       }
 
@@ -205,11 +222,12 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           <button
             type="button"
             disabled={!canUseBomb}
+            aria-label={bombUsed ? 'Bomba ya usada' : 'Usar bomba para eliminar 4 letras distractoras'}
             onClick={() => {
               soundFX.playBomb();
               onUseBomb();
             }}
-            className="flex-1 sm:flex-none justify-center arcade-btn px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Bomb className="w-4 h-4 shrink-0" />
             {bombUsed ? 'Bomba usada' : 'Bomba (-25%)'}
@@ -217,37 +235,51 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           <button
             type="button"
             onClick={handleShuffleTiles}
-            title="Mezclar orden de las letras"
-            className="arcade-btn px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-xl bg-indigo-100 text-indigo-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            title="Mezclar orden de las letras (Espacio)"
+            aria-label="Mezclar letras"
+            className="arcade-btn min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-indigo-100 text-indigo-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
-            <Shuffle className="w-3.5 h-3.5" />
+            <Shuffle className="w-4 h-4" />
             <span className="hidden sm:inline">Mezclar</span>
           </button>
           <button
             type="button"
             onClick={clearSlots}
-            title="Limpiar letras"
-            className="arcade-btn px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            title="Limpiar letras (Esc)"
+            aria-label="Limpiar letras colocadas"
+            className="arcade-btn min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
             <span className="hidden sm:inline">Limpiar</span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              soundFX.playGiveUp();
-              onGiveUp();
-            }}
-            className="flex-1 sm:flex-none justify-center arcade-btn px-2.5 py-2 sm:py-1.5 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            onClick={() => setConfirmGiveUp(true)}
+            aria-label="Rendirse en esta ronda"
+            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
-            <Flag className="w-3.5 h-3.5 shrink-0" />
+            <Flag className="w-4 h-4 shrink-0" />
             Rendirse
           </button>
         </div>
       </div>
 
+      <div className="hidden sm:flex items-center justify-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
+        <span>Teclado:</span>
+        <span>Letras para colocar</span>
+        <span>·</span>
+        <span>Espacio: mezclar</span>
+        <span>·</span>
+        <span>Retroceso: borrar</span>
+        <span>·</span>
+        <span>Esc: limpiar</span>
+      </div>
+
       {/* Answer Slots */}
       <div
+        role="group"
+        aria-label={`Palabra de ${wordLength} letras`}
+        aria-live="polite"
         className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2.5 py-0.5 sm:py-1 ${wrongFlash ? 'animate-shake-x' : ''
           }`}
       >
@@ -259,7 +291,12 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               type="button"
               disabled={!tile}
               onClick={() => removeSlot(idx)}
-              className={`w-9 h-11 sm:w-12 sm:h-14 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl font-bold transition-all ${wrongFlash
+              aria-label={
+                tile
+                  ? `Quitar letra ${tile.letter} de la posición ${idx + 1}`
+                  : `Posición ${idx + 1} vacía`
+              }
+              className={`w-10 h-12 sm:w-12 sm:h-14 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl font-bold transition-all ${wrongFlash
                   ? 'bg-rose-400 text-white border-[3px] border-[#1E1B4B]'
                   : tile
                     ? 'scrabble-tile cursor-pointer animate-pop-in'
@@ -274,9 +311,10 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           type="button"
           onClick={removeLastSlot}
           aria-label="Borrar última letra"
-          className="ml-1 arcade-btn p-2 sm:p-2.5 rounded-xl bg-slate-100 text-slate-700 cursor-pointer"
+          title="Borrar última letra (Retroceso)"
+          className="ml-1 arcade-btn min-w-[44px] min-h-[44px] p-2 sm:p-2.5 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
         >
-          <Delete className="w-4 h-4 sm:w-5 sm:h-5" />
+          <Delete className="w-5 h-5" />
         </button>
       </div>
 
@@ -291,6 +329,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                 return (
                   <div
                     key={tile.id}
+                    aria-hidden="true"
                     className="h-12 sm:h-13 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 flex items-center justify-center text-rose-300 font-display text-lg sm:text-xl line-through select-none"
                   >
                     {tile.letter}
@@ -312,6 +351,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   key={tile.id}
                   type="button"
                   onClick={() => placeTile(tile.id)}
+                  aria-label={`Colocar letra ${tile.letter}`}
                   className={`scrabble-tile h-12 sm:h-13 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl cursor-pointer select-none ${shuffleCount > 0 ? 'animate-pop-in' : ''
                     }`}
                 >
@@ -320,6 +360,60 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               );
             })}
           </div>
+
+      {confirmGiveUp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="give-up-title"
+          className="fixed inset-0 z-50 bg-[#1E1B4B]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setConfirmGiveUp(false)}
+        >
+          <div
+            className="arcade-card rounded-3xl p-5 max-w-sm w-full text-center space-y-4 animate-pop-in bg-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-300 border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
+              <Flag className="w-7 h-7 text-[#1E1B4B]" />
+            </div>
+            <div className="space-y-1.5">
+              <h2
+                id="give-up-title"
+                className="font-display text-2xl font-bold text-[#1E1B4B]"
+              >
+                ¿Rendirse en esta ronda?
+              </h2>
+              <p className="text-sm font-bold text-slate-600">
+                No sumarás puntos como adivinador en este turno.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  soundFX.playBack();
+                  setConfirmGiveUp(false);
+                }}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmGiveUp(false);
+                  soundFX.playGiveUp();
+                  onGiveUp();
+                }}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-amber-300 text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+              >
+                Sí, rendirse
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
       );
 };

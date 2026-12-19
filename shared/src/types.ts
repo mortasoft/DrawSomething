@@ -226,6 +226,10 @@ export interface RoomSettings {
   collaborativeStyle: CollaborativeStyle;
   oneLineMaxStrokes: OneLineMaxStrokes;
   limitedInkBudget: LimitedInkBudget;
+  /** Whether round_end advances automatically after the countdown. */
+  roundResultAutoAdvance: boolean;
+  /** Extra word rerolls each player can spend across the whole match. */
+  extraWordRerollsPerPlayer: 0 | 1 | 2 | 3;
 }
 
 export interface PlayerInfo {
@@ -412,6 +416,7 @@ export interface RoomStateView {
   phaseEndsAt: number | null;
   wordChoices: WordEntry[] | null;
   rerollUsed: boolean;
+  extraWordRerollsRemaining: number;
   currentWord: WordEntry | null;
   wordLength: number;
   wordCategory: string | null;

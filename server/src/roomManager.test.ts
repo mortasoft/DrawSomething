@@ -101,8 +101,11 @@ test('RoomManager bomb logic preserves required duplicate letters and hides secr
     assert.equal(guesserChoosing.wordChoices, null);
     assert.equal(guesserChoosing.currentWord, null);
 
-    // Reroll once works, second reroll fails
+    // Free reroll works, then the player has 1 extra reroll for the match
+    assert.equal(drawerChoosing.extraWordRerollsRemaining, 1);
     assert.equal(rm.rerollWords(roomCode, 'p1').ok, true);
+    assert.equal(rm.rerollWords(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.extraWordRerollsRemaining, 0);
     assert.equal(rm.rerollWords(roomCode, 'p1').ok, false);
 
     const choicesAfterReroll = rm.getStateView(roomCode, 'p1')!.wordChoices!;
@@ -153,6 +156,80 @@ test('RoomManager bomb logic preserves required duplicate letters and hides secr
     assert.equal(endView.lastRoundResult?.bombUsed, true);
     assert.ok(endView.players.find((p) => p.id === 'p2')!.score > 0);
     assert.ok(endView.players.find((p) => p.id === 'p1')!.score > 0);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('RoomManager supports per-player extra rerolls and manual round result advance', async () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 40,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        roundResultAutoAdvance: false,
+        extraWordRerollsPerPlayer: 2,
+      }).ok,
+      true
+    );
+    assert.equal(
+      rm.updateSettings(roomCode, 'p1', {
+        extraWordRerollsPerPlayer: 9 as unknown as 0 | 1 | 2 | 3,
+      }).ok,
+      true
+    );
+    assert.equal(rm.getStateView(roomCode, 'p1')!.settings.extraWordRerollsPerPlayer, 2);
+
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const startView = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(startView.settings.roundResultAutoAdvance, false);
+    assert.equal(startView.extraWordRerollsRemaining, 2);
+
+    // 1 free reroll per turn + 2 extra for the whole match
+    assert.equal(rm.rerollWords(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.extraWordRerollsRemaining, 2);
+    assert.equal(rm.rerollWords(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.extraWordRerollsRemaining, 1);
+    assert.equal(rm.rerollWords(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.extraWordRerollsRemaining, 0);
+    assert.equal(rm.rerollWords(roomCode, 'p1').ok, false);
+
+    const chosen = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', chosen.normalized).ok, true);
+    assert.equal(rm.submitGuess(roomCode, 'p2', chosen.word).ok, true);
+
+    const endView = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(endView.phase, 'round_end');
+    assert.equal(endView.phaseEndsAt, null);
+
+    // Wait past the auto-advance window: manual mode must stay in round_end
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    assert.equal(rm.getStateView(roomCode, 'p1')!.phase, 'round_end');
+
+    // Any player can advance manually
+    assert.equal(rm.advanceRound(roomCode, 'p2').ok, true);
+    const nextView = rm.getStateView(roomCode, 'p1')!;
+    assert.equal(nextView.phase, 'choosing_word');
+    assert.equal(nextView.currentRound, 2);
+
+    // Round 2 drawer (p2) still has their full extra tokens
+    assert.equal(
+      rm.getStateView(roomCode, 'p2')!.extraWordRerollsRemaining,
+      2
+    );
+
+    // Finish round 2 and return to p1 in round 3: spent tokens stay spent
+    const round2Choice = rm.getStateView(roomCode, 'p2')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p2', round2Choice.normalized).ok, true);
+    assert.equal(rm.submitGuess(roomCode, 'p1', round2Choice.word).ok, true);
+    assert.equal(rm.advanceRound(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.currentRound, 3);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.extraWordRerollsRemaining, 0);
   } finally {
     rm.dispose();
   }

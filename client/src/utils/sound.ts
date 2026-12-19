@@ -1,4 +1,5 @@
 import { StrokeToolType } from '@drawsomething/shared';
+import { configureIOSAudioSession, unlockAudioContext } from './iosAudio';
 
 const MUTE_KEY = 'drawsomething_muted';
 
@@ -20,6 +21,28 @@ class SoundEffects {
 
   constructor() {
     this.muted = localStorage.getItem(MUTE_KEY) === '1';
+    if (typeof window !== 'undefined') {
+      const resumeOnReturn = () => {
+        if (document.visibilityState === 'visible' && !this.muted) {
+          this.unlock();
+        }
+      };
+      document.addEventListener('visibilitychange', resumeOnReturn);
+      window.addEventListener('pageshow', resumeOnReturn);
+      window.addEventListener('focus', resumeOnReturn);
+    }
+  }
+
+  /**
+   * Unlocks Web Audio on iOS Safari. Call from a user gesture (click/touch/key)
+   * so later socket-driven sounds can play even if the tab was backgrounded.
+   */
+  public unlock(): void {
+    if (typeof window === 'undefined' || this.muted) return;
+    configureIOSAudioSession();
+    const ctx = this.getContext();
+    if (!ctx) return;
+    void unlockAudioContext(ctx);
   }
 
   public isMuted(): boolean {
@@ -170,9 +193,23 @@ class SoundEffects {
           .webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      configureIOSAudioSession();
+      const ctx = this.ctx;
+      const handleStateChange = () => {
+        if (
+          ctx.state === 'suspended' ||
+          (ctx.state as string) === 'interrupted'
+        ) {
+          void ctx.resume().catch(() => undefined);
+        }
+      };
+      ctx.addEventListener?.('statechange', handleStateChange);
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (
+      this.ctx.state === 'suspended' ||
+      (this.ctx.state as string) === 'interrupted'
+    ) {
+      void unlockAudioContext(this.ctx);
     }
     return this.ctx;
   }

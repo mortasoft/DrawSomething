@@ -52,8 +52,8 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
         }}
         aria-label={musicEnabled ? 'Silenciar música' : 'Activar música'}
         title={musicEnabled ? 'Música activa (clic para apagar)' : 'Activar música'}
-        className={`arcade-btn rounded-xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer ${
-          compact ? 'p-2' : 'px-3 py-1.5'
+        className={`arcade-btn rounded-xl font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
+          compact ? 'p-2 min-w-[44px] min-h-[44px]' : 'px-3 py-1.5 min-h-[44px]'
         } ${
           musicEnabled
             ? 'bg-[#FFBE0B] text-[#1E1B4B]'
@@ -89,7 +89,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
           }}
           aria-label="Volumen de la música"
           title="Ajustar volumen de la música"
-          className="arcade-btn p-2 rounded-xl bg-white text-[#1E1B4B] cursor-pointer"
+          className="arcade-btn p-2 min-w-[44px] min-h-[44px] rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
         >
           <SlidersHorizontal className="w-4 h-4" />
         </button>
@@ -101,7 +101,8 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
         onClick={onToggleSfx}
         aria-label={sfxMuted ? 'Activar efectos de sonido' : 'Silenciar efectos'}
         title={sfxMuted ? 'Activar efectos de sonido' : 'Silenciar efectos'}
-        className="arcade-btn p-2 rounded-xl bg-white cursor-pointer"
+        aria-pressed={!sfxMuted}
+        className="arcade-btn p-2 min-w-[44px] min-h-[44px] rounded-xl bg-white flex items-center justify-center cursor-pointer"
       >
         {sfxMuted ? (
           <VolumeX className="w-4 h-4 text-rose-600" />

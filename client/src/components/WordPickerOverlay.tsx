@@ -66,6 +66,10 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
   }
 
   const choices = state.wordChoices ?? [];
+  const extraRerollsRemaining = state.extraWordRerollsRemaining ?? 0;
+  const extraRerollsPerPlayer = state.settings.extraWordRerollsPerPlayer ?? 0;
+  const canReroll = !state.rerollUsed || extraRerollsRemaining > 0;
+  const usingExtraReroll = state.rerollUsed && extraRerollsRemaining > 0;
 
   return (
     <div className="arcade-card rounded-3xl p-6 sm:p-8 max-w-2xl w-full mx-auto space-y-6 animate-pop-in">
@@ -100,7 +104,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
                 soundFX.playConfirm();
                 onPickWord(entry.normalized);
               }}
-              className={`arcade-btn rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer ${
+              className={`arcade-btn min-h-[48px] rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer ${
                 isEasy
                   ? 'bg-gradient-to-b from-emerald-50 to-white'
                   : 'bg-gradient-to-b from-amber-50 to-white'
@@ -139,21 +143,31 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
         })}
       </div>
 
-      <div className="flex justify-center">
+      <div className="flex flex-col items-center gap-2">
         <button
           type="button"
-          disabled={state.rerollUsed}
+          disabled={!canReroll}
           onClick={() => {
+            if (!canReroll) return;
             soundFX.playReroll();
             onReroll();
           }}
-          className="arcade-btn px-5 py-2.5 rounded-2xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer"
+          className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
         >
           <RefreshCw className="w-4 h-4" />
-          {state.rerollUsed
-            ? 'Cambio de palabras usado'
-            : 'Cambiar palabras (1 por turno)'}
+          {!canReroll
+            ? 'Sin cambios de palabra disponibles'
+            : usingExtraReroll
+              ? `Cambiar palabras (extra: quedan ${extraRerollsRemaining})`
+              : 'Cambiar palabras (1 por turno)'}
         </button>
+        {extraRerollsPerPlayer > 0 && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border-2 border-[#1E1B4B] text-[11px] font-extrabold text-emerald-900">
+            <RefreshCw className="w-3 h-3" />
+            Cambios extra restantes en la partida: {extraRerollsRemaining} /{' '}
+            {extraRerollsPerPlayer}
+          </div>
+        )}
       </div>
     </div>
   );

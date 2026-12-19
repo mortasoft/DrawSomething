@@ -90,7 +90,7 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
               soundFX.playOptionSelect();
               onSendMessage(message.id);
             }}
-            className="px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 hover:bg-amber-100 font-extrabold text-xs transition-colors cursor-pointer"
+            className="min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 hover:bg-amber-100 font-extrabold text-xs transition-colors cursor-pointer select-none touch-manipulation"
           >
             {message.text}
           </button>

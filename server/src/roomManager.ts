@@ -118,6 +118,7 @@ interface InternalRoom {
   roundStartedAt: number | null;
   wordChoices: WordEntry[] | null;
   rerollUsed: boolean;
+  extraRerollsUsed: Record<string, number>;
   currentWord: WordEntry | null;
   baseTiles: ScrabbleTile[];
   guesserStates: Map<string, InternalGuesserRoundState>;
@@ -347,6 +348,8 @@ export class RoomManager {
         collaborativeStyle: 'simultaneous',
         oneLineMaxStrokes: 1,
         limitedInkBudget: 2000,
+        roundResultAutoAdvance: true,
+        extraWordRerollsPerPlayer: 1,
       },
       players: [host],
       spectators: [],
@@ -373,6 +376,7 @@ export class RoomManager {
       roundStartedAt: null,
       wordChoices: null,
       rerollUsed: false,
+      extraRerollsUsed: {},
       currentWord: null,
       baseTiles: [],
       guesserStates: new Map(),
@@ -894,6 +898,18 @@ export class RoomManager {
         partial.limitedInkBudget as LimitedInkBudget;
     }
 
+    if (typeof partial.roundResultAutoAdvance === 'boolean') {
+      room.settings.roundResultAutoAdvance = partial.roundResultAutoAdvance;
+    }
+
+    if (
+      partial.extraWordRerollsPerPlayer !== undefined &&
+      ([0, 1, 2, 3] as const).includes(partial.extraWordRerollsPerPlayer)
+    ) {
+      room.settings.extraWordRerollsPerPlayer =
+        partial.extraWordRerollsPerPlayer;
+    }
+
     room.lastActivityAt = Date.now();
     return { ok: true };
   }
@@ -1092,6 +1108,7 @@ export class RoomManager {
     room.guessCounter = 0;
     room.lastWrongGuess = null;
     room.lastWrongGuessAt.clear();
+    room.extraRerollsUsed = {};
     room.history = [];
     room.lastRoundResult = null;
     room.messages = [];
@@ -1222,8 +1239,14 @@ export class RoomManager {
     if (room.drawerId !== playerToken) {
       return { ok: false, error: 'Solo el dibujante puede cambiar palabras.' };
     }
-    if (room.rerollUsed) {
-      return { ok: false, error: 'Ya usaste el cambio de palabras en este turno.' };
+    const extraLimit = room.settings.extraWordRerollsPerPlayer ?? 0;
+    const extraUsed = room.extraRerollsUsed[playerToken] ?? 0;
+    const extraRemaining = Math.max(0, extraLimit - extraUsed);
+    if (room.rerollUsed && extraRemaining <= 0) {
+      return {
+        ok: false,
+        error: 'Ya usaste el cambio del turno y no te quedan cambios extra en esta partida.',
+      };
     }
 
     const currentChoices = new Set(
@@ -1231,7 +1254,11 @@ export class RoomManager {
     );
 
     room.wordChoices = this.drawChoices(room, room.players.map((p) => p.token), currentChoices);
-    room.rerollUsed = true;
+    if (room.rerollUsed) {
+      room.extraRerollsUsed[playerToken] = extraUsed + 1;
+    } else {
+      room.rerollUsed = true;
+    }
     room.lastActivityAt = Date.now();
     return { ok: true };
   }
@@ -1904,15 +1931,18 @@ export class RoomManager {
     room.history.push(record);
     room.lastRoundResult = record;
     room.phase = 'round_end';
-    room.phaseEndsAt = Date.now() + this.roundAutoAdvanceMs;
     room.lastActivityAt = Date.now();
 
-    room.phaseTimer = setTimeout(() => {
-      if (room.phase === 'round_end') {
-        this.advanceAfterRoundEnd(room);
-        this.notify(room.roomCode);
-      }
-    }, this.roundAutoAdvanceMs);
+    const autoAdvance = room.settings.roundResultAutoAdvance !== false;
+    room.phaseEndsAt = autoAdvance ? Date.now() + this.roundAutoAdvanceMs : null;
+    if (autoAdvance) {
+      room.phaseTimer = setTimeout(() => {
+        if (room.phase === 'round_end') {
+          this.advanceAfterRoundEnd(room);
+          this.notify(room.roomCode);
+        }
+      }, this.roundAutoAdvanceMs);
+    }
   }
 
   public advanceRound(
@@ -2390,6 +2420,14 @@ export class RoomManager {
       phaseEndsAt: room.phaseEndsAt,
       wordChoices: player && player.id === room.drawerId ? room.wordChoices : null,
       rerollUsed: room.rerollUsed,
+      extraWordRerollsRemaining:
+        player && player.id === room.drawerId
+          ? Math.max(
+              0,
+              (room.settings.extraWordRerollsPerPlayer ?? 0) -
+                (room.extraRerollsUsed[player.id] ?? 0)
+            )
+          : 0,
       currentWord: hideSecret ? null : room.currentWord,
       wordLength: room.currentWord ? room.currentWord.normalized.length : 0,
       wordCategory: room.currentWord ? room.currentWord.category : null,

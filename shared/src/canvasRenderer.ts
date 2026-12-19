@@ -373,8 +373,14 @@ export function applyFloodFill(
     return;
   }
 
-  const tolerance = 32;
+  // Slightly wider tolerance than before so anti-aliased pixels next to the
+  // background are included in the fill instead of leaving a light halo.
+  const tolerance = 44;
   const visited = new Uint8Array(CANVAS_WIDTH * CANVAS_HEIGHT);
+  let minX = CANVAS_WIDTH;
+  let maxX = -1;
+  let minY = CANVAS_HEIGHT;
+  let maxY = -1;
 
   const matchesTarget = (pixelIndex: number): boolean => {
     if (visited[pixelIndex]) return false;
@@ -416,6 +422,11 @@ export function applyFloodFill(
 
     if (lx > rx) continue;
 
+    if (lx < minX) minX = lx;
+    if (rx > maxX) maxX = rx;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+
     let spanAbove = false;
     let spanBelow = false;
 
@@ -442,6 +453,51 @@ export function applyFloodFill(
           spanBelow = false;
         }
       }
+    }
+  }
+
+  // Expand the filled mask by 1px along its boundary. This paints over the
+  // anti-aliased fringe of stroke edges, removing the classic white halo
+  // around closed shapes while preserving the core stroke shape.
+  if (maxX >= minX && maxY >= minY) {
+    const toExpand: number[] = [];
+    const startX = Math.max(0, minX - 1);
+    const endX = Math.min(CANVAS_WIDTH - 1, maxX + 1);
+    const startY = Math.max(0, minY - 1);
+    const endY = Math.min(CANVAS_HEIGHT - 1, maxY + 1);
+
+    for (let y = startY; y <= endY; y++) {
+      for (let x = startX; x <= endX; x++) {
+        const pixelIndex = y * CANVAS_WIDTH + x;
+        if (visited[pixelIndex]) continue;
+
+        let adjacentToFill = false;
+        for (let dy = -1; dy <= 1 && !adjacentToFill; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= CANVAS_HEIGHT) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= CANVAS_WIDTH) continue;
+            if (visited[ny * CANVAS_WIDTH + nx]) {
+              adjacentToFill = true;
+              break;
+            }
+          }
+        }
+
+        if (adjacentToFill) {
+          toExpand.push(pixelIndex);
+        }
+      }
+    }
+
+    for (const pixelIndex of toExpand) {
+      const i = pixelIndex * 4;
+      data[i] = fillR;
+      data[i + 1] = fillG;
+      data[i + 2] = fillB;
+      data[i + 3] = 255;
     }
   }
 

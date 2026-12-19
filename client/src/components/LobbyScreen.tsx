@@ -744,6 +744,106 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   </div>
                                 </div>
 
+                                {state.settings.gameMode !== 'telephone' && (
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t-2 border-slate-100">
+                                    <div className="space-y-2">
+                                      <div className="text-xs font-extrabold uppercase text-slate-600">
+                                        ⏭️ Resultado de ronda
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-1.5">
+                                        <button
+                                          type="button"
+                                          disabled={!isHost}
+                                          aria-pressed={
+                                            state.settings.roundResultAutoAdvance !==
+                                            false
+                                          }
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({
+                                              roundResultAutoAdvance: true,
+                                            });
+                                          }}
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                            state.settings
+                                              .roundResultAutoAdvance !== false
+                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          ⏱️ Automático
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={!isHost}
+                                          aria-pressed={
+                                            state.settings.roundResultAutoAdvance ===
+                                            false
+                                          }
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({
+                                              roundResultAutoAdvance: false,
+                                            });
+                                          }}
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                            state.settings
+                                              .roundResultAutoAdvance === false
+                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          ✋ Manual
+                                        </button>
+                                      </div>
+                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                        En modo manual nadie avanza hasta que un
+                                        jugador pulse el botón de siguiente turno.
+                                      </p>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                      <div className="text-xs font-extrabold uppercase text-slate-600">
+                                        🔄 Cambios de palabra extra
+                                      </div>
+                                      <div className="grid grid-cols-4 gap-1.5">
+                                        {([0, 1, 2, 3] as const).map((n) => {
+                                          const active =
+                                            (state.settings
+                                              .extraWordRerollsPerPlayer ??
+                                              0) === n;
+                                          return (
+                                            <button
+                                              key={n}
+                                              type="button"
+                                              disabled={!isHost}
+                                              aria-pressed={active}
+                                              onClick={() => {
+                                                soundFX.playOptionSelect();
+                                                onUpdateSettings({
+                                                  extraWordRerollsPerPlayer: n,
+                                                });
+                                              }}
+                                              className={`min-h-[44px] py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-sm transition-colors cursor-pointer ${
+                                                active
+                                                  ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                                  : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                              }`}
+                                            >
+                                              {n}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                        Además del cambio gratuito por turno,
+                                        cada jugador tendrá esta cantidad de
+                                        cambios extra durante toda la partida.
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+
                                 {/* Theme Packs & Categories */}
                                 <div className="space-y-2.5 pt-2 border-t-2 border-slate-100">
                                   <div className="flex flex-wrap items-center justify-between gap-2">

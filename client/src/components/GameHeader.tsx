@@ -126,7 +126,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                 onToggleTvMode();
               }}
               title="Alternar Modo TV"
-              className={`arcade-btn px-2 sm:px-2.5 py-1 rounded-xl font-display font-bold text-xs flex items-center gap-1 cursor-pointer ${
+              aria-pressed={tvMode}
+              className={`arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl font-display font-bold text-xs flex items-center justify-center gap-1 cursor-pointer ${
                 tvMode
                   ? 'bg-[#FFBE0B] text-[#1E1B4B]'
                   : 'bg-slate-100 text-slate-700'
@@ -138,7 +139,9 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           )}
           {state.phaseEndsAt && (
             <div
-              className={`min-w-[44px] sm:min-w-[54px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-base ${
+              role="timer"
+              aria-label={`Tiempo restante: ${remainingSec} segundos`}
+              className={`min-w-[48px] sm:min-w-[58px] min-h-[44px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-base flex items-center justify-center ${
                 isUrgent
                   ? 'bg-[#FF4D6D] text-white animate-pulse'
                   : 'bg-white text-[#1E1B4B]'
@@ -163,7 +166,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               onLeave();
             }}
             aria-label="Salir de la partida"
-            className="arcade-btn p-1.5 sm:p-2 rounded-xl bg-rose-100 cursor-pointer"
+            className="arcade-btn min-w-[44px] min-h-[44px] p-2 rounded-xl bg-rose-100 flex items-center justify-center cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-rose-700" />
           </button>
@@ -229,7 +232,14 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
 
       {/* Countdown Progress Bar */}
       {state.phaseEndsAt && (
-        <div className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
+        <div
+          role="progressbar"
+          aria-label="Progreso del tiempo restante"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(pct)}
+          className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden"
+        >
           <div
             className={`h-full transition-all duration-150 ${barColor}`}
             style={{ width: `${pct}%` }}

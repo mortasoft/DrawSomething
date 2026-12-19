@@ -9,11 +9,11 @@ const CONFETTI_COLORS = [
   '#FF9F1C',
 ];
 
-interface TeamBattleConfettiProps {
+interface CelebrationConfettiProps {
   count?: number;
 }
 
-export const TeamBattleConfetti: React.FC<TeamBattleConfettiProps> = ({
+export const CelebrationConfetti: React.FC<CelebrationConfettiProps> = ({
   count = 40,
 }) => {
   const pieces = useMemo(
@@ -36,7 +36,7 @@ export const TeamBattleConfetti: React.FC<TeamBattleConfettiProps> = ({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
     >
       {pieces.map((piece) => (
         <span

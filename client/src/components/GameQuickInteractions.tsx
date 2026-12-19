@@ -110,16 +110,17 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
+          onContextMenu={(e) => e.preventDefault()}
           aria-label="Reacciones y mensajes rápidos"
           aria-expanded={open}
-          className="pointer-events-auto arcade-btn px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+          className="pointer-events-auto arcade-btn min-h-[44px] px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer select-none touch-manipulation"
         >
           <SmilePlus className="w-4 h-4 text-[#FF4D6D]" />
           <span className="hidden sm:inline">Reaccionar</span>
         </button>
 
         {open && (
-          <div className="pointer-events-auto arcade-card rounded-2xl p-3 w-64 max-w-[calc(100vw-2.5rem)] space-y-2.5 animate-pop-in">
+          <div className="pointer-events-auto arcade-card rounded-2xl p-3 w-72 max-w-[calc(100vw-2.5rem)] space-y-2.5 animate-pop-in select-none">
             <div className="space-y-1.5">
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                 Reacción
@@ -134,9 +135,12 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
                       onSendReaction(emoji);
                       setOpen(false);
                     }}
-                    className="py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-amber-50 hover:bg-amber-100 text-xl leading-none transition-transform hover:scale-105 cursor-pointer"
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="min-h-[44px] py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-amber-50 hover:bg-amber-100 text-xl leading-none transition-transform hover:scale-105 cursor-pointer select-none touch-manipulation flex items-center justify-center"
                   >
-                    {emoji}
+                    <span className="pointer-events-none select-none" aria-hidden="true">
+                      {emoji}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -155,7 +159,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
                       onSendMessage(message.id);
                       setOpen(false);
                     }}
-                    className="px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] bg-sky-50 hover:bg-sky-100 font-extrabold text-[11px] transition-colors cursor-pointer"
+                    className="min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-sky-50 hover:bg-sky-100 font-extrabold text-[11px] transition-colors cursor-pointer select-none touch-manipulation"
                   >
                     {message.text}
                   </button>

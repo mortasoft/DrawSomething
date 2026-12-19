@@ -7,6 +7,7 @@ import {
 } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
 import { TimelapsePlayer } from './TimelapsePlayer';
+import { CelebrationConfetti } from './CelebrationConfetti';
 
 interface RoundResultModalProps {
   state: RoomStateView;
@@ -18,10 +19,16 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   onNextRound,
 }) => {
   const result = state.lastRoundResult;
+  const autoAdvance =
+    state.settings.roundResultAutoAdvance !== false &&
+    Boolean(state.phaseEndsAt);
   const [countdown, setCountdown] = useState(ROUND_RESULT_AUTO_ADVANCE_SEC);
 
   useEffect(() => {
-    if (!state.phaseEndsAt) return;
+    if (!autoAdvance || !state.phaseEndsAt) {
+      setCountdown(0);
+      return;
+    }
     const update = () => {
       const sec = Math.max(
         0,
@@ -32,7 +39,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
     update();
     const timer = setInterval(update, 150);
     return () => clearInterval(timer);
-  }, [state.phaseEndsAt]);
+  }, [state.phaseEndsAt, autoAdvance]);
 
   if (!result) return null;
 
@@ -57,7 +64,15 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
     : 0;
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="round-result-title"
+      className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+    >
+      {result.guessed && (
+        <CelebrationConfetti key={result.roundNumber} count={40} />
+      )}
       <div className="arcade-card rounded-3xl p-5 sm:p-7 max-w-md w-full text-center space-y-4 animate-pop-in my-auto">
         {/* Status Banner */}
         <div className="space-y-2">
@@ -77,7 +92,10 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
               <Clock className="w-8 h-8" />
             )}
           </div>
-          <h2 className="font-display text-3xl font-bold">
+          <h2
+            id="round-result-title"
+            className="font-display text-3xl font-bold"
+          >
             {result.guessed
               ? '¡Palabra Adivinada!'
               : result.gaveUp
@@ -198,9 +216,13 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 
             {isSpectator ? (
               <div className="w-full py-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-indigo-950 font-display font-bold text-sm">
-                {isFinalRound
-                  ? `Mostrando resultados en ${countdown}s...`
-                  : `Siguiente turno en ${countdown}s...`}
+                {autoAdvance
+                  ? isFinalRound
+                    ? `Mostrando resultados en ${countdown}s...`
+                    : `Siguiente turno en ${countdown}s...`
+                  : isFinalRound
+                    ? 'Esperando a que un jugador muestre los resultados...'
+                    : 'Esperando a que un jugador continúe al siguiente turno...'}
               </div>
             ) : (
               <button
@@ -209,16 +231,20 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                   soundFX.playConfirm();
                   onNextRound();
                 }}
-                className="arcade-btn w-full py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+                className="arcade-btn w-full min-h-[52px] py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isFinalRound ? (
                   <>
                     <Trophy className="w-5 h-5" />
-                    Ver Resultados ({countdown}s)
+                    {autoAdvance
+                      ? `Ver Resultados (${countdown}s)`
+                      : 'Ver Resultados'}
                   </>
                 ) : (
                   <>
-                    Siguiente turno ({countdown}s)
+                    {autoAdvance
+                      ? `Siguiente turno (${countdown}s)`
+                      : 'Siguiente turno'}
                     <ArrowRight className="w-5 h-5" />
                   </>
                 )}

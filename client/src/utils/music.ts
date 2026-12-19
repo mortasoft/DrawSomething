@@ -1,3 +1,5 @@
+import { configureIOSAudioSession, unlockAudioContext } from './iosAudio';
+
 export type MusicTrack = 'menu' | 'game' | null;
 
 const MUSIC_ENABLED_KEY = 'drawsomething_music_enabled';
@@ -177,6 +179,7 @@ class BackgroundMusicEngine {
       if (!AudioCtx) return null;
 
       this.ctx = new AudioCtx();
+      configureIOSAudioSession();
       this.filterNode = this.ctx.createBiquadFilter();
       this.filterNode.type = 'lowpass';
       this.filterNode.frequency.setValueAtTime(3200, this.ctx.currentTime);
@@ -217,7 +220,7 @@ class BackgroundMusicEngine {
 
       // Only use events guaranteed to count as user activation across Chrome/Safari/iOS/Android.
       // Keep listeners attached until AudioContext actually reaches 'running'.
-      for (const ev of ['click', 'touchend', 'keydown'] as const) {
+      for (const ev of ['click', 'touchend', 'keydown', 'pointerdown'] as const) {
         window.addEventListener(ev, resumeOnGesture, { capture: true });
       }
       this.emitChange();
@@ -225,7 +228,7 @@ class BackgroundMusicEngine {
 
   private removeGestureHook(): void {
     if (this.gestureHandler && typeof window !== 'undefined') {
-        for (const ev of ['click', 'touchend', 'keydown'] as const) {
+        for (const ev of ['click', 'touchend', 'keydown', 'pointerdown'] as const) {
           window.removeEventListener(ev, this.gestureHandler, { capture: true });
         }
         this.gestureHandler = null;
@@ -249,24 +252,21 @@ class BackgroundMusicEngine {
     const ctx = this.ensureGraph();
     if (!ctx) return;
 
-    if (ctx.state === 'suspended') {
-      void ctx
-        .resume()
-        .then(() => {
-            if (ctx.state === 'running') {
-              this.removeGestureHook();
-              if (this.enabled && this.currentTrack && !this.hidden) {
-                this.beginScheduler(true);
-              }
-              this.emitChange();
-            } else {
-              this.hookUserGesture();
-            }
-          })
-        .catch(() => {
+    const state = ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      void unlockAudioContext(ctx).then(() => {
+        if (ctx.state === 'running') {
+          this.removeGestureHook();
+          if (this.enabled && this.currentTrack && !this.hidden) {
+            this.beginScheduler(true);
+          }
+          this.emitChange();
+        } else {
           this.hookUserGesture();
-        });
+        }
+      });
     } else {
+      void unlockAudioContext(ctx);
       this.removeGestureHook();
       if (!this.hidden) {
         this.beginScheduler(true);
@@ -375,7 +375,8 @@ class BackgroundMusicEngine {
     const ctx = this.ensureGraph();
     if (!ctx || !this.masterGain) return;
 
-    if (ctx.state === 'suspended') {
+    const ctxState = ctx.state as string;
+    if (ctxState === 'suspended' || ctxState === 'interrupted') {
       this.hookUserGesture();
       return;
     }

@@ -12,7 +12,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { soundFX } from '../utils/sound';
-import { TeamBattleConfetti } from './TeamBattleConfetti';
+import { CelebrationConfetti } from './CelebrationConfetti';
 import { TimelapsePlayer } from './TimelapsePlayer';
 import {
   TEAM_UI,
@@ -63,7 +63,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
 
   return (
     <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-3 sm:gap-4 relative">
-      {result.guessed && <TeamBattleConfetti key={result.turnIndex} count={44} />}
+      {result.guessed && <CelebrationConfetti key={result.turnIndex} count={44} />}
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">

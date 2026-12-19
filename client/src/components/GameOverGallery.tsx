@@ -24,6 +24,8 @@ import { AudioControls } from './AudioControls';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 import { TimelapseModal } from './TimelapseModal';
 import { TimelapsePlayer } from './TimelapsePlayer';
+import { CelebrationConfetti } from './CelebrationConfetti';
+import { GameSummaryStats } from './GameSummaryStats';
 import { soundFX } from '../utils/sound';
 
 interface GalleryCardProps {
@@ -186,6 +188,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
 
   return (
     <div className="min-h-screen p-4 py-8 max-w-5xl mx-auto space-y-6">
+      <CelebrationConfetti count={56} />
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
         <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_#1E1B4B]">
@@ -312,6 +315,9 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           </p>
         )}
       </div>
+
+      {/* Match stats & summary */}
+      <GameSummaryStats history={state.history} players={state.players} />
 
       {/* Gallery */}
       <div className="space-y-3">
