@@ -316,7 +316,7 @@ return (
               soundFX.playConfirm();
               onOpenTeamBattle();
             }}
-            className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+            className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <Swords className="w-5 h-5" />
             Jugar Batalla de 2 Equipos

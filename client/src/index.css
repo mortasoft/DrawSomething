@@ -167,8 +167,51 @@
   }
 }
 
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--confetti-x, 0px), 112vh, 0)
+      rotate(var(--confetti-r, 540deg));
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -8vh;
+  animation: confettiFall var(--confetti-dur, 2.8s) linear forwards;
+  animation-delay: var(--confetti-delay, 0s);
+  will-change: transform, opacity;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible {
+  outline: 3px solid #ffbe0b;
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reaction-float {
     animation-name: reactionFloatReduced;
+  }
+
+  .confetti-piece {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

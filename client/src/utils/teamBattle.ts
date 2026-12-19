@@ -1,4 +1,5 @@
 import {
+  DrawOperation,
   SCORING,
   WORD_BANK,
   Language,
@@ -51,6 +52,7 @@ export interface TeamBattleTurnResult {
   points: number;
   durationUsedSec: number;
   durationSec: number;
+  operations: DrawOperation[];
 }
 
 export interface TeamBattlePlayerSummary {
@@ -271,6 +273,7 @@ export interface ComputeTurnResultInput {
   outcome: TeamBattleOutcome;
   elapsedMs: number;
   durationSec: number;
+  operations?: DrawOperation[];
 }
 
 export function computeTeamTurnResult({
@@ -279,6 +282,7 @@ export function computeTeamTurnResult({
   outcome,
   elapsedMs,
   durationSec,
+  operations = [],
 }: ComputeTurnResultInput): TeamBattleTurnResult {
   const durationMs = Math.max(1, durationSec * 1000);
   const clampedElapsed = Math.max(0, Math.min(durationMs, elapsedMs));
@@ -318,7 +322,239 @@ export function computeTeamTurnResult({
     points,
     durationUsedSec,
     durationSec,
+    operations,
   };
+}
+
+/**
+ * Builds one extra sudden-death round, continuing each team's rotation and
+ * keeping strict team alternation. Used when the match ends tied.
+ */
+export function buildExtraRoundTurns(
+  config: TeamBattleConfig,
+  existingTurns: TeamBattleTurn[]
+): TeamBattleTurn[] {
+  const [teamA, teamB] = config.teams;
+  const turnsPerTeamPerRound = Math.max(
+    teamA.players.length,
+    teamB.players.length
+  );
+  const counts: Record<TeamId, number> = {
+    A: existingTurns.filter((turn) => turn.teamId === 'A').length,
+    B: existingTurns.filter((turn) => turn.teamId === 'B').length,
+  };
+  const lastRound = existingTurns.reduce(
+    (max, turn) => Math.max(max, turn.round),
+    config.totalRounds
+  );
+  const round = lastRound + 1;
+  const extraTurns: TeamBattleTurn[] = [];
+
+  for (let slot = 0; slot < turnsPerTeamPerRound; slot++) {
+    for (const team of [teamA, teamB]) {
+      const teamTurnCount = counts[team.id];
+      const playerIndex = teamTurnCount % team.players.length;
+      extraTurns.push({
+        index: existingTurns.length + extraTurns.length,
+        round,
+        slot,
+        teamId: team.id,
+        playerIndex,
+        playerName: team.players[playerIndex],
+      });
+      counts[team.id] = teamTurnCount + 1;
+    }
+  }
+
+  return extraTurns;
+}
+
+export const TEAM_BATTLE_MATCH_STORAGE_KEY =
+  'drawsomething_team_battle_match_v1';
+export const TEAM_BATTLE_SETUP_STORAGE_KEY =
+  'drawsomething_team_battle_setup_v1';
+
+export type PersistedTeamBattlePhase =
+  | 'word_pick'
+  | 'drawing'
+  | 'result'
+  | 'game_over';
+
+export interface PersistedTeamBattleMatch {
+  version: 1;
+  phase: PersistedTeamBattlePhase;
+  config: TeamBattleConfig;
+  turns: TeamBattleTurn[];
+  turnIndex: number;
+  wordChoices: [WordEntry, WordEntry] | null;
+  chosenWord: WordEntry | null;
+  results: TeamBattleTurnResult[];
+  lastResult: TeamBattleTurnResult | null;
+  usedWords: string[];
+  savedAt: number;
+}
+
+function isWordEntryLike(value: unknown): value is WordEntry {
+  if (!value || typeof value !== 'object') return false;
+  const entry = value as Partial<WordEntry>;
+  return (
+    typeof entry.word === 'string' &&
+    typeof entry.normalized === 'string' &&
+    typeof entry.category === 'string' &&
+    (entry.difficulty === 'easy' || entry.difficulty === 'hard') &&
+    typeof entry.points === 'number'
+  );
+}
+
+function normalizeStoredResult(value: unknown): TeamBattleTurnResult | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Partial<TeamBattleTurnResult>;
+  if (
+    typeof raw.turnIndex !== 'number' ||
+    typeof raw.round !== 'number' ||
+    (raw.teamId !== 'A' && raw.teamId !== 'B') ||
+    typeof raw.playerIndex !== 'number' ||
+    typeof raw.playerName !== 'string' ||
+    typeof raw.word !== 'string' ||
+    typeof raw.normalizedWord !== 'string' ||
+    typeof raw.category !== 'string' ||
+    (raw.difficulty !== 'easy' && raw.difficulty !== 'hard') ||
+    typeof raw.guessed !== 'boolean' ||
+    typeof raw.points !== 'number' ||
+    typeof raw.basePoints !== 'number' ||
+    typeof raw.speedBonus !== 'number' ||
+    typeof raw.durationUsedSec !== 'number' ||
+    typeof raw.durationSec !== 'number'
+  ) {
+    return null;
+  }
+  return {
+    ...(raw as TeamBattleTurnResult),
+    gaveUp: Boolean(raw.gaveUp),
+    timedOut: Boolean(raw.timedOut),
+    operations: Array.isArray(raw.operations) ? raw.operations : [],
+  };
+}
+
+export function saveTeamBattleMatch(match: PersistedTeamBattleMatch): void {
+  try {
+    localStorage.setItem(TEAM_BATTLE_MATCH_STORAGE_KEY, JSON.stringify(match));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+export function loadTeamBattleMatch(): PersistedTeamBattleMatch | null {
+  try {
+    const rawText = localStorage.getItem(TEAM_BATTLE_MATCH_STORAGE_KEY);
+    if (!rawText) return null;
+    const raw = JSON.parse(rawText) as Partial<PersistedTeamBattleMatch>;
+    if (!raw || raw.version !== 1 || !raw.config) return null;
+    const phase = raw.phase;
+    if (
+      phase !== 'word_pick' &&
+      phase !== 'drawing' &&
+      phase !== 'result' &&
+      phase !== 'game_over'
+    ) {
+      return null;
+    }
+    const config = sanitizeTeamBattleConfig(raw.config);
+    if (!Array.isArray(raw.turns) || raw.turns.length === 0) return null;
+    const turns = raw.turns.filter(
+      (turn): turn is TeamBattleTurn =>
+        Boolean(turn) &&
+        typeof turn.index === 'number' &&
+        typeof turn.round === 'number' &&
+        (turn.teamId === 'A' || turn.teamId === 'B') &&
+        typeof turn.playerIndex === 'number' &&
+        typeof turn.playerName === 'string'
+    );
+    if (turns.length !== raw.turns.length) return null;
+    const turnIndex = raw.turnIndex;
+    if (
+      typeof turnIndex !== 'number' ||
+      turnIndex < 0 ||
+      turnIndex >= turns.length
+    ) {
+      return null;
+    }
+    const results = Array.isArray(raw.results)
+      ? raw.results.map(normalizeStoredResult)
+      : [];
+    if (results.some((result) => result === null)) return null;
+    const cleanResults = results as TeamBattleTurnResult[];
+    const lastResult = raw.lastResult
+      ? normalizeStoredResult(raw.lastResult)
+      : null;
+    if (raw.lastResult && !lastResult) return null;
+    const wordChoices =
+      Array.isArray(raw.wordChoices) &&
+      raw.wordChoices.length === 2 &&
+      isWordEntryLike(raw.wordChoices[0]) &&
+      isWordEntryLike(raw.wordChoices[1])
+        ? ([raw.wordChoices[0], raw.wordChoices[1]] as [WordEntry, WordEntry])
+        : null;
+    const chosenWord = isWordEntryLike(raw.chosenWord)
+      ? raw.chosenWord
+      : null;
+
+    if (phase === 'word_pick' && !wordChoices) return null;
+    if (phase === 'drawing' && !chosenWord) return null;
+    if (phase === 'result' && !lastResult) return null;
+    if (phase === 'game_over' && cleanResults.length === 0) return null;
+
+    return {
+      version: 1,
+      phase,
+      config,
+      turns,
+      turnIndex,
+      wordChoices,
+      chosenWord,
+      results: cleanResults,
+      lastResult,
+      usedWords: Array.isArray(raw.usedWords)
+        ? raw.usedWords.filter((word): word is string => typeof word === 'string')
+        : [],
+      savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearTeamBattleMatch(): void {
+  try {
+    localStorage.removeItem(TEAM_BATTLE_MATCH_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function saveTeamBattleSetupDraft(config: TeamBattleConfig): void {
+  try {
+    localStorage.setItem(
+      TEAM_BATTLE_SETUP_STORAGE_KEY,
+      JSON.stringify(sanitizeTeamBattleConfig(config))
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadTeamBattleSetupDraft(): TeamBattleConfig | null {
+  try {
+    const rawText = localStorage.getItem(TEAM_BATTLE_SETUP_STORAGE_KEY);
+    if (!rawText) return null;
+    const raw = JSON.parse(rawText) as TeamBattleConfig;
+    if (!raw || !Array.isArray(raw.teams) || raw.teams.length !== 2) {
+      return null;
+    }
+    return sanitizeTeamBattleConfig(raw);
+  } catch {
+    return null;
+  }
 }
 
 export function summarizeTeamBattle(

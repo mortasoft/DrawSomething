@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  Film,
   Flag,
   PartyPopper,
   Sparkles,
@@ -11,6 +12,8 @@ import {
   Trophy,
 } from 'lucide-react';
 import { soundFX } from '../utils/sound';
+import { TeamBattleConfetti } from './TeamBattleConfetti';
+import { TimelapsePlayer } from './TimelapsePlayer';
 import {
   TEAM_UI,
   TeamBattleConfig,
@@ -50,9 +53,17 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
     ? config.teams.find((t) => t.id === nextTurn.teamId)!
     : null;
   const isFinal = nextTurn === null;
+  const isTied =
+    summaries.A.totalPoints === summaries.B.totalPoints;
+  const needsTiebreak = isFinal && isTied;
+  const isTiebreakRound = result.round > config.totalRounds;
+  const roundLabel = isTiebreakRound
+    ? `Muerte súbita · Desempate ${result.round - config.totalRounds}`
+    : `Ronda ${result.round}/${config.totalRounds}`;
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-3 sm:gap-4">
+    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-3 sm:gap-4 relative">
+      {result.guessed && <TeamBattleConfetti key={result.turnIndex} count={44} />}
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
@@ -60,9 +71,13 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             <Sparkles className="w-3.5 h-3.5" />
             Marcador
           </span>
+          {isTiebreakRound && (
+            <span className="px-3 py-1.5 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] text-xs font-extrabold">
+              ⚡ Desempate
+            </span>
+          )}
           <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
-            Ronda {result.round}/{config.totalRounds} · Dibujo {turnNumber}/
-            {totalTurns}
+            {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -73,7 +88,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
               soundFX.playBack();
               onExit();
             }}
-            className="arcade-btn px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs sm:text-sm cursor-pointer"
+            className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs sm:text-sm cursor-pointer"
           >
             Salir
           </button>
@@ -85,7 +100,11 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
       </h1>
 
       {/* Drawing result */}
-      <div className="arcade-card rounded-3xl p-5 sm:p-7 bg-white text-center space-y-4 animate-pop-in">
+      <div
+        role="status"
+        aria-live="polite"
+        className="arcade-card rounded-3xl p-5 sm:p-7 bg-white text-center space-y-4 animate-pop-in"
+      >
         <div className="space-y-2">
           <div
             className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${
@@ -144,6 +163,22 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             {result.difficulty === 'easy' ? 'Fácil' : 'Difícil'}
           </div>
         </div>
+
+        {/* Drawing timelapse */}
+        {result.operations.length > 0 && (
+          <div className="max-w-md mx-auto w-full space-y-1.5">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+              <Film className="w-3.5 h-3.5" />
+              Timelapse del dibujo
+            </div>
+            <TimelapsePlayer
+              operations={result.operations}
+              autoPlay
+              loop={false}
+              compact
+            />
+          </div>
+        )}
 
         {/* Points breakdown */}
         {result.guessed ? (
@@ -282,9 +317,18 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
       <div className="arcade-card rounded-3xl p-4 sm:p-5 bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="text-center sm:text-left space-y-1">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-            {isFinal ? 'Fin de los dibujos' : 'Próximo turno'}
+            {needsTiebreak
+              ? 'Empate · Muerte súbita'
+              : isFinal
+                ? 'Fin de los dibujos'
+                : 'Próximo turno'}
           </div>
-          {nextTurn && nextTeam ? (
+          {needsTiebreak ? (
+            <div className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+              ¡Empate {summaries.A.totalPoints} —{' '}
+              {summaries.B.totalPoints}! Se jugará una ronda de desempate
+            </div>
+          ) : nextTurn && nextTeam ? (
             <div className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
               {nextTeam.name} · Dibuja{' '}
               <span className={TEAM_UI[nextTurn.teamId].accentText}>
@@ -297,11 +341,17 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             </div>
           )}
           <div className="text-xs font-bold text-slate-500">
-            {nextTurn
-              ? `Ronda ${nextTurn.round}/${config.totalRounds} · Dibujo ${
-                  turnNumber + 1
-                }/${totalTurns}`
-              : 'Descubre al equipo ganador y el resumen de la batalla'}
+            {needsTiebreak
+              ? 'Ambos equipos tendrán los mismos turnos en la ronda extra; si siguen empatados se jugará otra.'
+              : nextTurn
+                ? `${
+                    nextTurn.round > config.totalRounds
+                      ? `Muerte súbita · Desempate ${
+                          nextTurn.round - config.totalRounds
+                        }`
+                      : `Ronda ${nextTurn.round}/${config.totalRounds}`
+                  } · Dibujo ${turnNumber + 1}/${totalTurns}`
+                : 'Descubre al equipo ganador y el resumen de la batalla'}
           </div>
         </div>
 
@@ -311,9 +361,14 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             soundFX.playConfirm();
             onNext();
           }}
-          className="arcade-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="arcade-btn w-full sm:w-auto min-h-[52px] px-6 py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
-          {isFinal ? (
+          {needsTiebreak ? (
+            <>
+              <Swords className="w-5 h-5" />
+              Jugar desempate
+            </>
+          ) : isFinal ? (
             <>
               <Trophy className="w-5 h-5" />
               Ver resultado final

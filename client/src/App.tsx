@@ -32,6 +32,7 @@ import { ChaosRouletteBanner } from './components/ChaosRouletteBanner';
 import { TelephoneStage } from './components/TelephoneStage';
 import { TelephoneAlbumView } from './components/TelephoneAlbumView';
 import { TeamBattleMode } from './components/TeamBattleMode';
+import { loadTeamBattleMatch } from './utils/teamBattle';
 import { AdminPage } from './components/AdminPage';
 
 interface GameAppProps {
@@ -40,7 +41,12 @@ interface GameAppProps {
 
 function GameApp({ onOpenAdmin }: GameAppProps) {
   const [roomState, setRoomState] = useState<RoomStateView | null>(null);
-  const [teamBattleActive, setTeamBattleActive] = useState(false);
+  const [teamBattleActive, setTeamBattleActive] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hasRoomInvite = Boolean((params.get('room') ?? '').trim());
+    if (hasRoomInvite) return false;
+    return loadTeamBattleMatch() !== null;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => soundFX.isMuted());

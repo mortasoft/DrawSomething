@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Clock,
@@ -26,7 +26,9 @@ import {
   TEAM_UI,
   TeamBattleConfig,
   createDefaultTeamBattleConfig,
+  loadTeamBattleSetupDraft,
   sanitizeTeamBattleConfig,
+  saveTeamBattleSetupDraft,
 } from '../utils/teamBattle';
 
 interface TeamBattleSetupProps {
@@ -54,8 +56,15 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
   audioControls,
 }) => {
   const [config, setConfig] = useState<TeamBattleConfig>(() =>
-    cloneConfig(initialConfig ?? createDefaultTeamBattleConfig())
+    cloneConfig(
+      initialConfig ?? loadTeamBattleSetupDraft() ?? createDefaultTeamBattleConfig()
+    )
   );
+
+  // Remember team names/options between sessions on this device
+  useEffect(() => {
+    saveTeamBattleSetupDraft(config);
+  }, [config]);
 
   const categories = useMemo(
     () => getCategorySummariesFromBank(WORD_BANK, config.language),
@@ -188,11 +197,14 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
               aria-label={`Quitar jugador de ${team.name || `Equipo ${teamId}`}`}
               disabled={team.players.length <= TEAM_BATTLE_MIN_PLAYERS}
               onClick={() => handleRemovePlayer(teamIndex)}
-              className="arcade-btn w-8 h-8 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
+              className="arcade-btn w-11 h-11 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
             >
-              <Minus className="w-4 h-4" />
+              <Minus className="w-5 h-5" />
             </button>
-            <span className="min-w-[72px] text-center px-3 py-1.5 rounded-xl bg-white border-[2.5px] border-[#1E1B4B] text-xs font-extrabold">
+            <span
+              aria-live="polite"
+              className="min-w-[84px] text-center px-3 py-2 rounded-xl bg-white border-[2.5px] border-[#1E1B4B] text-xs font-extrabold"
+            >
               {team.players.length}{' '}
               {team.players.length === 1 ? 'jugador' : 'jugadores'}
             </span>
@@ -201,7 +213,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
               aria-label={`Agregar jugador a ${team.name || `Equipo ${teamId}`}`}
               disabled={team.players.length >= TEAM_BATTLE_MAX_PLAYERS}
               onClick={() => handleAddPlayer(teamIndex)}
-              className="arcade-btn w-8 h-8 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
+              className="arcade-btn w-11 h-11 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -216,6 +228,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
             type="text"
             maxLength={22}
             value={team.name}
+            aria-label={`Nombre del equipo ${teamId}`}
             onChange={(e) => handleTeamNameChange(teamIndex, e.target.value)}
             placeholder={isTeamA ? 'Equipo A' : 'Equipo B'}
             className={`w-full px-3.5 py-2.5 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-base focus:outline-none focus:ring-4 ${
@@ -341,7 +354,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                       soundFX.playOptionSelect();
                       setConfig((prev) => ({ ...prev, totalRounds: rounds }));
                     }}
-                    className={`arcade-btn px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
+                    aria-pressed={active}
+                    className={`arcade-btn min-h-[44px] px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
                         ? 'bg-[#FFBE0B] text-[#1E1B4B]'
                         : 'bg-white text-[#1E1B4B]'
@@ -374,7 +388,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                         turnDurationSec: duration,
                       }));
                     }}
-                    className={`arcade-btn px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
+                    aria-pressed={active}
+                    className={`arcade-btn min-h-[44px] px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
                         ? 'bg-[#FFBE0B] text-[#1E1B4B]'
                         : 'bg-white text-[#1E1B4B]'
@@ -406,7 +421,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                     key={id}
                     type="button"
                     onClick={() => handleLanguageChange(id)}
-                    className={`arcade-btn px-3 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
+                    aria-pressed={active}
+                    className={`arcade-btn min-h-[44px] px-3 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
                         ? 'bg-[#2EC4B6] text-[#1E1B4B]'
                         : 'bg-white text-[#1E1B4B]'
@@ -458,7 +474,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                 soundFX.playTileClick();
                 setConfig((prev) => ({ ...prev, selectedCategories: [] }));
               }}
-              className={`px-3 py-1.5 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+              aria-pressed={config.selectedCategories.length === 0}
+              className={`min-h-[44px] px-3.5 py-2 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
                 config.selectedCategories.length === 0
                   ? 'bg-[#FFBE0B] text-[#1E1B4B]'
                   : 'bg-white text-[#1E1B4B]'
@@ -474,7 +491,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                   type="button"
                   onClick={() => toggleCategory(cat.name)}
                   title={`${cat.total} palabras`}
-                  className={`px-3 py-1.5 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                  aria-pressed={active}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
                     active
                       ? 'bg-[#8338EC] text-white'
                       : 'bg-white text-[#1E1B4B]'
@@ -487,10 +505,15 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
           </div>
         </div>
 
+        <p className="text-center text-[11px] font-bold text-slate-400">
+          Tu configuración y la partida en curso se guardan automáticamente en
+          este dispositivo.
+        </p>
+
         <button
           type="button"
           onClick={handleStart}
-          className="arcade-btn w-full py-4 px-5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
+          className="arcade-btn w-full min-h-[56px] py-4 px-5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
         >
           <Play className="w-5 h-5 fill-[#1E1B4B]" />
           ¡Empezar Batalla!

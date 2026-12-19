@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Eye,
   Hand,
+  ShieldCheck,
   Sparkles,
   Star,
   Swords,
@@ -43,6 +44,10 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
   const team = config.teams.find((t) => t.id === turn.teamId)!;
   const ui = TEAM_UI[turn.teamId];
   const otherTeam = config.teams.find((t) => t.id !== turn.teamId)!;
+  const isTiebreak = turn.round > config.totalRounds;
+  const roundLabel = isTiebreak
+    ? `Muerte súbita · Desempate ${turn.round - config.totalRounds}`
+    : `Ronda ${turn.round}/${config.totalRounds}`;
 
   return (
     <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-4">
@@ -54,14 +59,18 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
             soundFX.playBack();
             onExit();
           }}
-          className="arcade-btn px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+          className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
         >
           Salir
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 justify-end">
+          {isTiebreak && (
+            <span className="px-3 py-1.5 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] text-xs font-extrabold">
+              ⚡ Desempate
+            </span>
+          )}
           <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
-            Ronda {turn.round}/{config.totalRounds} · Dibujo {turnNumber}/
-            {totalTurns}
+            {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
           {audioControls}
         </div>
@@ -108,6 +117,10 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
             </div>
 
             <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase tracking-wider text-indigo-950">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Pantalla de privacidad
+              </div>
               <div
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
               >
@@ -131,7 +144,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 soundFX.playOptionSelect();
                 setRevealed(true);
               }}
-              className="arcade-btn w-full py-3.5 px-5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Eye className="w-5 h-5" />
               Soy {turn.playerName}, ver palabras

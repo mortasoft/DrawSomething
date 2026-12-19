@@ -1,16 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ToolType, WordEntry } from '@drawsomething/shared';
+import { DrawOperation, ToolType, WordEntry } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
 import { musicEngine } from '../utils/music';
+import { vibrate } from '../utils/haptics';
 import {
   TeamBattleConfig,
   TeamBattleOutcome,
   TeamBattleTurn,
   TeamBattleTurnResult,
+  buildExtraRoundTurns,
   buildTurnSchedule,
+  clearTeamBattleMatch,
   computeTeamTurnResult,
+  loadTeamBattleMatch,
   pickTeamWordChoices,
   sanitizeTeamBattleConfig,
+  saveTeamBattleMatch,
   summarizeTeamBattle,
 } from '../utils/teamBattle';
 import { AudioControls } from './AudioControls';
@@ -46,19 +51,34 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
   onChangeMusicVolume,
   onToggleSfx,
 }) => {
-  const [phase, setPhase] = useState<TeamBattlePhase>('setup');
-  const [config, setConfig] = useState<TeamBattleConfig | null>(null);
-  const [turns, setTurns] = useState<TeamBattleTurn[]>([]);
-  const [turnIndex, setTurnIndex] = useState(0);
+  const [initialSaved] = useState(() => loadTeamBattleMatch());
+  const [phase, setPhase] = useState<TeamBattlePhase>(
+    () => initialSaved?.phase ?? 'setup'
+  );
+  const [config, setConfig] = useState<TeamBattleConfig | null>(
+    () => initialSaved?.config ?? null
+  );
+  const [turns, setTurns] = useState<TeamBattleTurn[]>(
+    () => initialSaved?.turns ?? []
+  );
+  const [turnIndex, setTurnIndex] = useState<number>(
+    () => initialSaved?.turnIndex ?? 0
+  );
   const [wordChoices, setWordChoices] = useState<[WordEntry, WordEntry] | null>(
-    null
+    () => initialSaved?.wordChoices ?? null
   );
-  const [chosenWord, setChosenWord] = useState<WordEntry | null>(null);
-  const [results, setResults] = useState<TeamBattleTurnResult[]>([]);
+  const [chosenWord, setChosenWord] = useState<WordEntry | null>(
+    () => initialSaved?.chosenWord ?? null
+  );
+  const [results, setResults] = useState<TeamBattleTurnResult[]>(
+    () => initialSaved?.results ?? []
+  );
   const [lastResult, setLastResult] = useState<TeamBattleTurnResult | null>(
-    null
+    () => initialSaved?.lastResult ?? null
   );
-  const usedWordsRef = useRef<Set<string>>(new Set());
+  const usedWordsRef = useRef<Set<string>>(
+    new Set(initialSaved?.usedWords ?? [])
+  );
 
   // Drawing tools persist across turns
   const [tool, setTool] = useState<ToolType>('pencil');
@@ -73,6 +93,37 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
     () => (config ? summarizeTeamBattle(config, results) : null),
     [config, results]
   );
+
+  // Auto-save active match so an accidental refresh keeps the battle
+  useEffect(() => {
+    if (phase === 'setup') {
+      clearTeamBattleMatch();
+      return;
+    }
+    if (!config) return;
+    saveTeamBattleMatch({
+      version: 1,
+      phase,
+      config,
+      turns,
+      turnIndex,
+      wordChoices,
+      chosenWord,
+      results,
+      lastResult: phase === 'result' ? lastResult : null,
+      usedWords: Array.from(usedWordsRef.current),
+      savedAt: Date.now(),
+    });
+  }, [
+    phase,
+    config,
+    turns,
+    turnIndex,
+    wordChoices,
+    chosenWord,
+    results,
+    lastResult,
+  ]);
 
   // Music reacts to the local mode phases
   useEffect(() => {
@@ -135,9 +186,11 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
   const handleTurnComplete = ({
     outcome,
     elapsedMs,
+    operations,
   }: {
     outcome: TeamBattleOutcome;
     elapsedMs: number;
+    operations: DrawOperation[];
   }) => {
     if (!config || !chosenWord) return;
     const turn = turns[turnIndex];
@@ -148,14 +201,17 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       outcome,
       elapsedMs,
       durationSec: config.turnDurationSec,
+      operations,
     });
     setResults((prev) => [...prev, result]);
     setLastResult(result);
     setPhase('result');
     if (outcome === 'correct') {
       soundFX.playCorrectGuess();
+      vibrate([40, 40, 90]);
     } else {
       soundFX.playGiveUp();
+      vibrate(120);
     }
   };
 
@@ -163,8 +219,32 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
     if (!config) return;
     const nextIndex = turnIndex + 1;
     if (nextIndex >= turns.length) {
+      const currentSummary = summarizeTeamBattle(config, results);
+      const isTied =
+        currentSummary.A.totalPoints === currentSummary.B.totalPoints;
+      if (isTied) {
+        const allTurns = [...turns, ...buildExtraRoundTurns(config, turns)];
+        if (allTurns[nextIndex]) {
+          soundFX.playTurnStart();
+          vibrate(80);
+          setTurns(allTurns);
+          setTurnIndex(nextIndex);
+          setWordChoices(
+            pickTeamWordChoices(
+              config.language,
+              config.selectedCategories,
+              usedWordsRef.current
+            )
+          );
+          setChosenWord(null);
+          setLastResult(null);
+          setPhase('word_pick');
+          return;
+        }
+      }
       setPhase('game_over');
       soundFX.playVictory();
+      vibrate([60, 50, 60, 50, 120]);
       return;
     }
     soundFX.playConfirm();
@@ -222,6 +302,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
     }
     musicEngine.setUrgent(false);
     musicEngine.setTrack('menu');
+    clearTeamBattleMatch();
     onExit();
   };
 
@@ -276,7 +357,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
     );
   }
 
-  if (phase === 'drawing' && config && currentTurn && chosenWord) {
+  if (phase === 'drawing' && config && summaries && currentTurn && chosenWord) {
     return (
       <TeamBattleDrawStage
         key={currentTurn.index}
@@ -285,6 +366,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
         word={chosenWord}
         turnNumber={turnNumber}
         totalTurns={totalTurns}
+        summaries={summaries}
         onComplete={handleTurnComplete}
         onExit={handleRequestExit}
         audioControls={audioControls}
