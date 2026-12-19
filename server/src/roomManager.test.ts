@@ -14,6 +14,7 @@ import {
   StrokeOperation,
   WORD_BANK,
   computeDrawerPoints,
+  computeDrawingDetailMetrics,
   computeGuesserScore,
   generateScrabbleTiles,
   normalizeWord,
@@ -156,6 +157,249 @@ test('RoomManager bomb logic preserves required duplicate letters and hides secr
     assert.equal(endView.lastRoundResult?.bombUsed, true);
     assert.ok(endView.players.find((p) => p.id === 'p2')!.score > 0);
     assert.ok(endView.players.find((p) => p.id === 'p1')!.score > 0);
+  } finally {
+    rm.dispose();
+  }
+});
+
+test('computeDrawingDetailMetrics rewards colors, strokes and fills with caps and ignores eraser/clear/white', () => {
+  const metrics = computeDrawingDetailMetrics([
+    {
+      id: 'old',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#8338EC',
+      size: 4,
+      points: [{ x: 0, y: 0 }],
+      seed: 1,
+    },
+    { id: 'clear', type: 'clear' },
+    {
+      id: 's1',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 4,
+      points: [{ x: 0, y: 0 }],
+      seed: 2,
+    },
+    {
+      id: 's2',
+      type: 'stroke',
+      tool: 'pencil',
+      color: '#EF4444',
+      size: 4,
+      points: [{ x: 1, y: 0 }],
+      seed: 3,
+    },
+    {
+      id: 's3',
+      type: 'stroke',
+      tool: 'marker',
+      color: '#111827',
+      size: 4,
+      points: [{ x: 2, y: 0 }],
+      seed: 4,
+    },
+    {
+      id: 'erase',
+      type: 'stroke',
+      tool: 'eraser',
+      color: '#000000',
+      size: 12,
+      points: [{ x: 3, y: 0 }],
+      seed: 5,
+    },
+    {
+      id: 'white',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#FFFFFF',
+      size: 4,
+      points: [{ x: 4, y: 0 }],
+      seed: 6,
+    },
+    { id: 'fill', type: 'fill', x: 10, y: 10, color: '#FF4D6D' },
+  ]);
+  assert.deepEqual(metrics, {
+    colorsUsed: 3,
+    strokeCount: 4,
+    fillCount: 1,
+    colorsBonus: 24,
+    strokesBonus: 8,
+    fillsBonus: 10,
+    totalBonus: 42,
+  });
+
+  const manyColors = ['#111827', '#EF4444', '#22C55E', '#3B82F6', '#FACC15', '#EC4899'];
+  const capped = computeDrawingDetailMetrics([
+    ...Array.from({ length: 25 }, (_, idx) => ({
+      id: `st-${idx}`,
+      type: 'stroke' as const,
+      tool: 'pen' as const,
+      color: manyColors[idx % manyColors.length],
+      size: 4,
+      points: [{ x: idx, y: idx }],
+      seed: idx + 1,
+    })),
+    ...Array.from({ length: 4 }, (_, idx) => ({
+      id: `fl-${idx}`,
+      type: 'fill' as const,
+      x: idx,
+      y: idx,
+      color: manyColors[idx % manyColors.length],
+    })),
+  ]);
+  assert.equal(capped.colorsUsed, 6);
+  assert.equal(capped.colorsBonus, 40);
+  assert.equal(capped.strokesBonus, 40);
+  assert.equal(capped.fillsBonus, 20);
+  assert.equal(capped.totalBonus, 80);
+});
+
+test('RoomManager awards detail bonus to the drawer, splits it for co-drawers, and can be disabled', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom('p1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode, 'p2', 'Luis').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.settings.detailBonusEnabled, true);
+    assert.equal(rm.startGame(roomCode, 'p1').ok, true);
+    const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
+
+    // Old stroke before clear must not count
+    rm.commitOperation(roomCode, 'p1', {
+      id: 'd-old',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#8338EC',
+      size: 6,
+      points: [{ x: 1, y: 1 }],
+      seed: 1,
+    });
+    rm.commitOperation(roomCode, 'p1', { id: 'd-clear', type: 'clear' });
+
+    const strokes = [
+      { id: 'd-1', color: '#111827' },
+      { id: 'd-2', color: '#EF4444' },
+      { id: 'd-3', color: '#22C55E' },
+      { id: 'd-4', color: '#111827' },
+    ];
+    for (const stroke of strokes) {
+      assert.equal(
+        rm.commitOperation(roomCode, 'p1', {
+          id: stroke.id,
+          type: 'stroke',
+          tool: 'pen',
+          color: stroke.color,
+          size: 6,
+          points: [{ x: 10, y: 10 }, { x: 30, y: 30 }],
+          seed: 2,
+        }).ok,
+        true
+      );
+    }
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'd-eraser',
+        type: 'stroke',
+        tool: 'eraser',
+        color: '#000000',
+        size: 10,
+        points: [{ x: 20, y: 20 }],
+        seed: 3,
+      }).ok,
+      true
+    );
+    assert.equal(
+      rm.commitOperation(roomCode, 'p1', {
+        id: 'd-fill',
+        type: 'fill',
+        x: 50,
+        y: 50,
+        color: '#FACC15',
+      }).ok,
+      true
+    );
+
+    assert.equal(rm.submitGuess(roomCode, 'p2', word.normalized).ok, true);
+    const endView = rm.getStateView(roomCode, 'p2')!;
+    const record = endView.lastRoundResult!;
+    assert.deepEqual(record.detailMetrics, {
+      colorsUsed: 4,
+      strokeCount: 4,
+      fillCount: 1,
+      colorsBonus: 32,
+      strokesBonus: 8,
+      fillsBonus: 10,
+      totalBonus: 50,
+    });
+    assert.equal(record.detailBonus, 50);
+    assert.equal(record.detailBonusPerDrawer, 50);
+    assert.equal(record.detailBonus, 50);
+    const base = computeDrawerPoints({
+      basePoints: record.basePoints,
+      solvedSpeedBonuses: record.guesses
+        .filter((g) => g.guessed)
+        .map((g) => g.speedBonus),
+      totalGuessers: record.guesses.length,
+      speedTurbo: false,
+      drawerCount: 1,
+    });
+    assert.equal(record.drawerPoints, base + 50);
+    assert.equal(
+      endView.players.find((p) => p.id === 'p1')!.score,
+      base + 50
+    );
+    assert.equal(
+      endView.players.find((p) => p.id === 'p2')!.score,
+      record.guesses.find((g) => g.guessed)!.points
+    );
+
+    // Room with bonus disabled keeps the old scoring exactly
+    const { roomCode: roomCode2 } = rm.createRoom('q1', 'Ana');
+    assert.equal(rm.joinRoom(roomCode2, 'q2', 'Luis').ok, true);
+    assert.equal(
+      rm.updateSettings(roomCode2, 'q1', { detailBonusEnabled: false }).ok,
+      true
+    );
+    assert.equal(rm.getStateView(roomCode2, 'q1')!.settings.detailBonusEnabled, false);
+    assert.equal(rm.startGame(roomCode2, 'q1').ok, true);
+    const word2 = rm.getStateView(roomCode2, 'q1')!.wordChoices![0];
+    assert.equal(rm.pickWord(roomCode2, 'q1', word2.normalized).ok, true);
+    assert.equal(
+      rm.commitOperation(roomCode2, 'q1', {
+        id: 'no-bonus-stroke',
+        type: 'stroke',
+        tool: 'pen',
+        color: '#111827',
+        size: 6,
+        points: [{ x: 5, y: 5 }],
+        seed: 9,
+      }).ok,
+      true
+    );
+    assert.equal(rm.submitGuess(roomCode2, 'q2', word2.normalized).ok, true);
+    const endView2 = rm.getStateView(roomCode2, 'q2')!;
+    const record2 = endView2.lastRoundResult!;
+    assert.equal(record2.detailMetrics, null);
+    assert.equal(record2.detailBonus, 0);
+    assert.equal(record2.detailBonusPerDrawer, 0);
+    const base2 = computeDrawerPoints({
+      basePoints: record2.basePoints,
+      solvedSpeedBonuses: record2.guesses
+        .filter((g) => g.guessed)
+        .map((g) => g.speedBonus),
+      totalGuessers: record2.guesses.length,
+      speedTurbo: false,
+      drawerCount: 1,
+    });
+    assert.equal(record2.drawerPoints, base2);
   } finally {
     rm.dispose();
   }
@@ -1308,6 +1552,89 @@ test('RoomManager tracks Limited Ink budget, clips overflow strokes, and does no
       }).ok,
       false
     );
+
+    // Erasing with the eraser refunds ink proportional to the stroke length
+    const erase1 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-erase-1',
+      type: 'stroke',
+      tool: 'eraser',
+      color: '#FFFFFF',
+      size: 16,
+      points: [
+        { x: 0, y: 0 },
+        { x: 250, y: 0 },
+      ],
+      seed: 4,
+    });
+    assert.equal(erase1.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 950);
+
+    // Refund is capped at the ink already spent (never negative)
+    const erase2 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-erase-2',
+      type: 'stroke',
+      tool: 'eraser',
+      color: '#FFFFFF',
+      size: 16,
+      points: [
+        { x: 0, y: 10 },
+        { x: 1200, y: 10 },
+      ],
+      seed: 5,
+    });
+    assert.equal(erase2.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 0);
+
+    // Erasing at zero ink stays at zero and drawing becomes possible again
+    const erase3 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-erase-3',
+      type: 'stroke',
+      tool: 'eraser',
+      color: '#FFFFFF',
+      size: 16,
+      points: [
+        { x: 0, y: 20 },
+        { x: 300, y: 20 },
+      ],
+      seed: 6,
+    });
+    assert.equal(erase3.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 0);
+
+    const drawAgain = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-4',
+      type: 'stroke',
+      tool: 'pen',
+      color: '#111827',
+      size: 6,
+      points: [
+        { x: 0, y: 30 },
+        { x: 100, y: 30 },
+      ],
+      seed: 7,
+    });
+    assert.equal(drawAgain.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 100);
+
+    // Undoing an eraser reverses its refund so ink cannot be restored for free
+    const erase4 = rm.commitOperation(roomCode, 'p1', {
+      id: 'ink-erase-4',
+      type: 'stroke',
+      tool: 'eraser',
+      color: '#FFFFFF',
+      size: 16,
+      points: [
+        { x: 0, y: 40 },
+        { x: 100, y: 40 },
+      ],
+      seed: 8,
+    });
+    assert.equal(erase4.ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 0);
+    assert.equal(rm.undo(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 100);
+    assert.equal(rm.redo(roomCode, 'p1').ok, true);
+    assert.equal(rm.getStateView(roomCode, 'p1')!.inkUsed, 0);
   } finally {
     rm.dispose();
   }
@@ -1386,7 +1713,7 @@ test('RoomManager supports Collaborative mode (simultaneous colors, per-author u
     assert.equal(endView.phase, 'round_end');
     assert.equal(endView.lastRoundResult?.coDrawerId, 'p2');
     const collabRecord = endView.lastRoundResult!;
-    const expectedPerDrawer = computeDrawerPoints({
+    const expectedBasePerDrawer = computeDrawerPoints({
       basePoints: collabRecord.basePoints,
       solvedSpeedBonuses: collabRecord.guesses
         .filter((g) => g.guessed)
@@ -1395,10 +1722,26 @@ test('RoomManager supports Collaborative mode (simultaneous colors, per-author u
       speedTurbo: false,
       drawerCount: 2,
     });
-    assert.equal(collabRecord.drawerPoints, expectedPerDrawer);
-    assert.equal(endView.players[0].score, expectedPerDrawer);
-    assert.equal(endView.players[1].score, expectedPerDrawer);
-    assert.ok(expectedPerDrawer > 0);
+    const expectedDetailPerDrawer = Math.round(
+      computeDrawingDetailMetrics(opsAfterUndo).totalBonus / 2
+    );
+    assert.equal(collabRecord.detailMetrics?.colorsUsed, 1);
+    assert.equal(collabRecord.detailMetrics?.strokeCount, 1);
+    assert.equal(collabRecord.detailMetrics?.fillCount, 0);
+    assert.equal(collabRecord.detailBonusPerDrawer, expectedDetailPerDrawer);
+    assert.equal(
+      collabRecord.drawerPoints,
+      expectedBasePerDrawer + expectedDetailPerDrawer
+    );
+    assert.equal(
+      endView.players[0].score,
+      expectedBasePerDrawer + expectedDetailPerDrawer
+    );
+    assert.equal(
+      endView.players[1].score,
+      expectedBasePerDrawer + expectedDetailPerDrawer
+    );
+    assert.ok(expectedBasePerDrawer > 0);
 
     // Test relay mode alternating activeDrawerIds
     const { roomCode: relayCode } = rm.createRoom('r1', 'Ana');

@@ -745,7 +745,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 </div>
 
                                 {state.settings.gameMode !== 'telephone' && (
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t-2 border-slate-100">
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t-2 border-slate-100">
                                     <div className="space-y-2">
                                       <div className="text-xs font-extrabold uppercase text-slate-600">
                                         ⏭️ Resultado de ronda
@@ -839,6 +839,63 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         Además del cambio gratuito por turno,
                                         cada jugador tendrá esta cantidad de
                                         cambios extra durante toda la partida.
+                                      </p>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                      <div className="text-xs font-extrabold uppercase text-slate-600">
+                                        🎨 Bonus por detalle
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-1.5">
+                                        <button
+                                          type="button"
+                                          disabled={!isHost}
+                                          aria-pressed={
+                                            state.settings
+                                              .detailBonusEnabled !== false
+                                          }
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({
+                                              detailBonusEnabled: true,
+                                            });
+                                          }}
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                            state.settings
+                                              .detailBonusEnabled !== false
+                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          Activado
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={!isHost}
+                                          aria-pressed={
+                                            state.settings
+                                              .detailBonusEnabled === false
+                                          }
+                                          onClick={() => {
+                                            soundFX.playOptionSelect();
+                                            onUpdateSettings({
+                                              detailBonusEnabled: false,
+                                            });
+                                          }}
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                            state.settings
+                                              .detailBonusEnabled === false
+                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                          }`}
+                                        >
+                                          Desactivado
+                                        </button>
+                                      </div>
+                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                        El dibujante gana hasta +80 pts extra
+                                        por colores distintos, trazos y
+                                        rellenos cuando su palabra es adivinada.
                                       </p>
                                     </div>
                                   </div>

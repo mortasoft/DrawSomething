@@ -14,6 +14,7 @@ import {
 import { soundFX } from '../utils/sound';
 import { CelebrationConfetti } from './CelebrationConfetti';
 import { TimelapsePlayer } from './TimelapsePlayer';
+import { WordRevealTiles } from './WordRevealTiles';
 import {
   TEAM_UI,
   TeamBattleConfig,
@@ -144,20 +145,11 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
         </div>
 
         {/* Secret word reveal */}
-        <div className="p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
+        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
           <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
             La palabra era ({result.category})
           </div>
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {result.word.split('').map((ch, idx) => (
-              <span
-                key={idx}
-                className="scrabble-tile w-8 h-9 sm:w-9 sm:h-10 rounded-lg flex items-center justify-center font-bold text-lg sm:text-xl"
-              >
-                {ch}
-              </span>
-            ))}
-          </div>
+          <WordRevealTiles word={result.word} />
           <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase">
             <Star className="w-3 h-3 fill-amber-400 text-[#1E1B4B]" />
             {result.difficulty === 'easy' ? 'Fácil' : 'Difícil'}

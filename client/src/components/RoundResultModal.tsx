@@ -8,6 +8,7 @@ import {
 import { soundFX } from '../utils/sound';
 import { TimelapsePlayer } from './TimelapsePlayer';
 import { CelebrationConfetti } from './CelebrationConfetti';
+import { WordRevealTiles } from './WordRevealTiles';
 
 interface RoundResultModalProps {
   state: RoomStateView;
@@ -125,20 +126,11 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         )}
 
         {/* Secret Word Reveal */}
-        <div className="p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
+        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
           <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
             La palabra secreta era ({result.category})
           </div>
-          <div className="flex flex-wrap justify-center gap-1.5">
-            {result.normalizedWord.split('').map((ch, idx) => (
-              <span
-                key={idx}
-                className="scrabble-tile w-9 h-10 rounded-lg flex items-center justify-center font-bold text-xl"
-              >
-                {ch}
-              </span>
-            ))}
-          </div>
+          <WordRevealTiles word={result.normalizedWord} />
         </div>
 
         {/* Points Breakdown */}
@@ -206,6 +198,35 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                   {isTurbo ? ' · turbo ×1.5' : ''}
                   {coDrawer ? ' · repartido entre 2' : ''}
                 </div>
+                {result.detailMetrics && result.detailBonus > 0 && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border-2 border-[#1E1B4B] text-left space-y-1">
+                    <div className="flex justify-between gap-2 text-xs font-extrabold text-emerald-900">
+                      <span>
+                        🎨 Bonus por detalle ({result.detailMetrics.colorsUsed}{' '}
+                        colores · {result.detailMetrics.strokeCount} trazos ·{' '}
+                        {result.detailMetrics.fillCount} rellenos)
+                      </span>
+                      <span className="font-display font-bold shrink-0">
+                        +{result.detailBonus} pts
+                        {coDrawer ? ' total' : ''}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-bold text-emerald-800/80 leading-tight">
+                      Colores +{result.detailMetrics.colorsBonus} (máx. 5) ·
+                      Trazos +{result.detailMetrics.strokesBonus} (máx. 20) ·
+                      Rellenos +{result.detailMetrics.fillsBonus} (máx. 2)
+                      {result.detailMetrics.colorsBonus +
+                        result.detailMetrics.strokesBonus +
+                        result.detailMetrics.fillsBonus >
+                      result.detailBonus
+                        ? ` · Tope aplicado: +${result.detailBonus}`
+                        : ''}
+                      {coDrawer
+                        ? ` · Repartido entre 2: +${result.detailBonusPerDrawer} c/u`
+                        : ''}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
             ) : (

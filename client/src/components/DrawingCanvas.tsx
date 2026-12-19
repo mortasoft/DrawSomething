@@ -35,6 +35,8 @@ interface DrawingCanvasProps {
   rotateView180?: boolean;
   hideCommitted?: boolean;
   maxInkRemaining?: number | null;
+  /** Ink already spent this round (used to cap live eraser refund preview). */
+  maxInkRefund?: number | null;
   onLiveInkChange?: (liveStrokeInk: number) => void;
   onStylusDetected?: () => void;
   operations: DrawOperation[];
@@ -66,6 +68,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   rotateView180 = false,
   hideCommitted = false,
   maxInkRemaining = null,
+  maxInkRefund = null,
   onLiveInkChange,
   onStylusDetected,
   operations,
@@ -421,8 +424,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
     const events = coalesced.length > 0 ? coalesced : [nativeEv];
 
     const pts = localLiveOpRef.current.points;
-    const isInkLimited =
-      maxInkRemaining !== null && localLiveOpRef.current.tool !== 'eraser';
+    const isInkLimited = maxInkRemaining !== null;
+    const isErasing = localLiveOpRef.current.tool === 'eraser';
     let added = false;
     let totalDist = 0;
     let inkExhausted = false;
@@ -434,12 +437,26 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
       if (last && dist < 1.5) {
         continue;
       }
-      if (isInkLimited && maxInkRemaining !== null) {
-        if (liveInkUsedRef.current + dist >= maxInkRemaining) {
-          inkExhausted = true;
-          break;
+      if (isInkLimited) {
+        if (isErasing) {
+          // Negative live ink previews the refund while erasing.
+          const refundLimit =
+            maxInkRefund === null
+              ? Number.POSITIVE_INFINITY
+              : Math.max(0, maxInkRefund);
+          if (liveInkUsedRef.current > -refundLimit) {
+            liveInkUsedRef.current = Math.max(
+              -refundLimit,
+              liveInkUsedRef.current - dist
+            );
+          }
+        } else if (maxInkRemaining !== null) {
+          if (liveInkUsedRef.current + dist >= maxInkRemaining) {
+            inkExhausted = true;
+            break;
+          }
+          liveInkUsedRef.current += dist;
         }
-        liveInkUsedRef.current += dist;
       }
       totalDist += dist;
       pts.push(pt);

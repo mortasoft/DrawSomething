@@ -179,6 +179,16 @@ export interface ClearOperation {
 
 export type DrawOperation = StrokeOperation | FillOperation | ClearOperation;
 
+export interface DrawingDetailMetrics {
+  colorsUsed: number;
+  strokeCount: number;
+  fillCount: number;
+  colorsBonus: number;
+  strokesBonus: number;
+  fillsBonus: number;
+  totalBonus: number;
+}
+
 export interface WordEntry {
   word: string;
   normalized: string;
@@ -230,6 +240,8 @@ export interface RoomSettings {
   roundResultAutoAdvance: boolean;
   /** Extra word rerolls each player can spend across the whole match. */
   extraWordRerollsPerPlayer: 0 | 1 | 2 | 3;
+  /** Whether drawers get bonus points for colorful/detailed drawings. */
+  detailBonusEnabled: boolean;
 }
 
 export interface PlayerInfo {
@@ -321,10 +333,16 @@ export interface RoundRecord {
   gaveUp: boolean;
   bombUsed: boolean;
   guesserPoints: number;
+  /** Points awarded to EACH drawer, including their detail bonus share. */
   drawerPoints: number;
   basePoints: number;
   speedBonus: number;
   durationUsedSec: number;
+  detailMetrics: DrawingDetailMetrics | null;
+  /** Total detail bonus pool awarded to the drawer(s) this round. */
+  detailBonus: number;
+  /** Detail bonus added to each drawer's points (split for co-drawers). */
+  detailBonusPerDrawer: number;
   guesses: RoundGuessEntry[];
   operations: DrawOperation[];
 }

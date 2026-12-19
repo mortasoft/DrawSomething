@@ -804,7 +804,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const inkBudget = roomState.inkBudget ?? roomState.settings.limitedInkBudget;
   const inkRemaining = Math.max(
     0,
-    inkBudget - roomState.inkUsed - liveStrokeInk
+    Math.min(inkBudget, inkBudget - roomState.inkUsed - liveStrokeInk)
   );
   const inkPct = Math.round((inkRemaining / Math.max(1, inkBudget)) * 100);
 
@@ -823,7 +823,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     isOneLine && strokesRemaining <= 0
       ? '🔒 Lienzo bloqueado · Trazos agotados'
       : isLimitedInk && inkRemaining <= 0
-        ? '🖋️ ¡Sin tinta! Espera a que adivinen'
+        ? '🖋️ ¡Sin tinta! Usa el borrador para recuperar tinta'
         : isRelayWaiting
           ? '⏳ Turno de tu pareja...'
           : undefined;
@@ -1032,6 +1032,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
               rotateView180={!isDrawer && isChaosUpsideDown}
               hideCommitted={isDrawer && isChaosBlindInk}
               maxInkRemaining={isLimitedInk ? Math.max(0, inkBudget - roomState.inkUsed) : null}
+              maxInkRefund={isLimitedInk ? roomState.inkUsed : null}
               onLiveInkChange={isLimitedInk ? setLiveStrokeInk : undefined}
               onStylusDetected={handleStylusDetected}
               operations={roomState.operations}

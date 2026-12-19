@@ -1,4 +1,8 @@
-import type { WordDifficulty } from './types.js';
+import type {
+  DrawOperation,
+  DrawingDetailMetrics,
+  WordDifficulty,
+} from './types.js';
 
 /**
  * Central scoring configuration so server logic, UI breakdown and tests
@@ -15,6 +19,87 @@ export const SCORING = {
   drawerBaseRatioFactor: 0.6,
   drawerSolveRatioFactor: 0.4,
 } as const;
+
+export const DETAIL_BONUS_CONFIG = {
+  pointsPerColor: 8,
+  maxColors: 5,
+  pointsPerStroke: 2,
+  maxStrokes: 20,
+  pointsPerFill: 10,
+  maxFills: 2,
+  maxTotal: 80,
+} as const;
+
+function normalizeColorKey(color: string): string {
+  const clean = color.trim().toUpperCase();
+  if (/^#[0-9A-F]{3}$/.test(clean)) {
+    return `#${clean[1]}${clean[1]}${clean[2]}${clean[2]}${clean[3]}${clean[3]}`;
+  }
+  return clean;
+}
+
+/**
+ * Measures drawing detail for the artistic bonus:
+ * - Counts only operations after the last "clear".
+ * - Ignores eraser strokes.
+ * - Counts distinct non-white colors used in strokes and fills.
+ * - Rewards colors, strokes and fill operations, with individual caps and a
+ *   global cap (see DETAIL_BONUS_CONFIG).
+ */
+export function computeDrawingDetailMetrics(
+  operations: DrawOperation[]
+): DrawingDetailMetrics {
+  let startIndex = 0;
+  for (let i = operations.length - 1; i >= 0; i--) {
+    if (operations[i].type === 'clear') {
+      startIndex = i + 1;
+      break;
+    }
+  }
+
+  const colors = new Set<string>();
+  let strokeCount = 0;
+  let fillCount = 0;
+
+  for (let i = startIndex; i < operations.length; i++) {
+    const op = operations[i];
+    if (op.type === 'stroke') {
+      if (op.tool === 'eraser') continue;
+      strokeCount += 1;
+      const color = normalizeColorKey(op.color);
+      if (color && color !== '#FFFFFF') colors.add(color);
+    } else if (op.type === 'fill') {
+      fillCount += 1;
+      const color = normalizeColorKey(op.color);
+      if (color && color !== '#FFFFFF') colors.add(color);
+    }
+  }
+
+  const colorsUsed = colors.size;
+  const colorsBonus =
+    Math.min(colorsUsed, DETAIL_BONUS_CONFIG.maxColors) *
+    DETAIL_BONUS_CONFIG.pointsPerColor;
+  const strokesBonus =
+    Math.min(strokeCount, DETAIL_BONUS_CONFIG.maxStrokes) *
+    DETAIL_BONUS_CONFIG.pointsPerStroke;
+  const fillsBonus =
+    Math.min(fillCount, DETAIL_BONUS_CONFIG.maxFills) *
+    DETAIL_BONUS_CONFIG.pointsPerFill;
+  const totalBonus = Math.min(
+    DETAIL_BONUS_CONFIG.maxTotal,
+    colorsBonus + strokesBonus + fillsBonus
+  );
+
+  return {
+    colorsUsed,
+    strokeCount,
+    fillCount,
+    colorsBonus,
+    strokesBonus,
+    fillsBonus,
+    totalBonus,
+  };
+}
 
 export function getWordBasePoints(difficulty: WordDifficulty): number {
   return difficulty === 'easy'

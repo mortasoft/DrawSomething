@@ -52,6 +52,7 @@ import {
   calculateStrokeLength,
   clipStrokeToInkBudget,
   computeDrawerPoints,
+  computeDrawingDetailMetrics,
   computeGuesserScore,
   generateScrabbleTiles,
   getCategorySummariesFromBank,
@@ -119,6 +120,7 @@ interface InternalRoom {
   wordChoices: WordEntry[] | null;
   rerollUsed: boolean;
   extraRerollsUsed: Record<string, number>;
+  limitedInkRefunds: Record<string, number>;
   currentWord: WordEntry | null;
   baseTiles: ScrabbleTile[];
   guesserStates: Map<string, InternalGuesserRoundState>;
@@ -350,6 +352,7 @@ export class RoomManager {
         limitedInkBudget: 2000,
         roundResultAutoAdvance: true,
         extraWordRerollsPerPlayer: 1,
+        detailBonusEnabled: true,
       },
       players: [host],
       spectators: [],
@@ -377,6 +380,7 @@ export class RoomManager {
       wordChoices: null,
       rerollUsed: false,
       extraRerollsUsed: {},
+      limitedInkRefunds: {},
       currentWord: null,
       baseTiles: [],
       guesserStates: new Map(),
@@ -692,6 +696,7 @@ export class RoomManager {
         room.lastWrongGuessAt.clear();
         room.operations = [];
         room.redoStack = [];
+        room.limitedInkRefunds = {};
         room.lastRoundResult = null;
         room.history = [];
         room.players.push({
@@ -749,6 +754,7 @@ export class RoomManager {
         room.lastWrongGuessAt.clear();
         room.operations = [];
         room.redoStack = [];
+        room.limitedInkRefunds = {};
         room.lastRoundResult = null;
         room.messages = [];
         room.chatCooldowns.clear();
@@ -908,6 +914,10 @@ export class RoomManager {
     ) {
       room.settings.extraWordRerollsPerPlayer =
         partial.extraWordRerollsPerPlayer;
+    }
+
+    if (typeof partial.detailBonusEnabled === 'boolean') {
+      room.settings.detailBonusEnabled = partial.detailBonusEnabled;
     }
 
     room.lastActivityAt = Date.now();
@@ -1109,6 +1119,7 @@ export class RoomManager {
     room.lastWrongGuess = null;
     room.lastWrongGuessAt.clear();
     room.extraRerollsUsed = {};
+    room.limitedInkRefunds = {};
     room.history = [];
     room.lastRoundResult = null;
     room.messages = [];
@@ -1214,6 +1225,7 @@ export class RoomManager {
     room.lastWrongGuessAt.clear();
     room.operations = [];
     room.redoStack = [];
+    room.limitedInkRefunds = {};
     room.lastRoundResult = null;
     room.roundStartedAt = null;
     room.phaseEndsAt = Date.now() + this.wordPickDurationMs;
@@ -1506,6 +1518,13 @@ export class RoomManager {
           room.settings.limitedInkBudget,
           room.inkUsed + actualCost
         );
+      } else if (nextOp.type === 'stroke' && nextOp.tool === 'eraser') {
+        // Erasing with the eraser refunds ink proportional to the erased path,
+        // never going below 0 or above the budget.
+        const erasedLength = Math.round(calculateStrokeLength(nextOp.points));
+        const refund = Math.min(room.inkUsed, Math.max(0, erasedLength));
+        room.inkUsed = Math.max(0, room.inkUsed - refund);
+        room.limitedInkRefunds[nextOp.id] = refund;
       }
     }
 
@@ -1621,6 +1640,19 @@ export class RoomManager {
     const popped = room.operations.pop();
     if (popped) {
       room.redoStack.push(popped);
+      if (
+        room.settings.gameMode === 'limited_ink' &&
+        popped.type === 'stroke' &&
+        popped.tool === 'eraser'
+      ) {
+        const refunded = room.limitedInkRefunds[popped.id] ?? 0;
+        if (refunded > 0) {
+          room.inkUsed = Math.min(
+            room.settings.limitedInkBudget,
+            room.inkUsed + refunded
+          );
+        }
+      }
     }
     room.lastActivityAt = Date.now();
     return {
@@ -1651,6 +1683,16 @@ export class RoomManager {
     const restored = room.redoStack.pop();
     if (restored) {
       room.operations.push(restored);
+      if (
+        room.settings.gameMode === 'limited_ink' &&
+        restored.type === 'stroke' &&
+        restored.tool === 'eraser'
+      ) {
+        const refunded = room.limitedInkRefunds[restored.id] ?? 0;
+        if (refunded > 0) {
+          room.inkUsed = Math.max(0, room.inkUsed - refunded);
+        }
+      }
     }
     room.lastActivityAt = Date.now();
     return {
@@ -1885,7 +1927,14 @@ export class RoomManager {
       room.roundGuesserIds.length,
       guesses.length
     );
-    const drawerPoints = anyGuessed
+    const detailBonusEnabled = room.settings.detailBonusEnabled !== false;
+    const detailMetrics = computeDrawingDetailMetrics(room.operations);
+    const detailBonus =
+      detailBonusEnabled && anyGuessed ? detailMetrics.totalBonus : 0;
+    const drawerCount = Math.max(1, room.drawerIds.length);
+    const detailBonusPerDrawer =
+      detailBonus > 0 ? Math.round(detailBonus / drawerCount) : 0;
+    const baseDrawerPoints = anyGuessed
       ? computeDrawerPoints({
           basePoints,
           solvedSpeedBonuses: solved.map((g) => g.speedBonus),
@@ -1896,6 +1945,7 @@ export class RoomManager {
           drawerCount: room.drawerIds.length,
         })
       : 0;
+    const drawerPoints = baseDrawerPoints + detailBonusPerDrawer;
 
     for (const dId of room.drawerIds) {
       const drawer = room.players.find((p) => p.id === dId);
@@ -1924,6 +1974,9 @@ export class RoomManager {
       durationUsedSec: primaryGuess?.guessed
         ? primaryGuess.durationUsedSec
         : roundDurationSec,
+      detailMetrics: detailBonusEnabled ? detailMetrics : null,
+      detailBonus,
+      detailBonusPerDrawer,
       guesses,
       operations: room.operations.map((op) => ({ ...op })),
     };
