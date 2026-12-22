@@ -22,6 +22,7 @@ import {
   TeamBattleTurnResult,
   summarizeTeamBattle,
 } from '../utils/teamBattle';
+import { CountUp } from './CountUp';
 
 interface TeamBattleScoreboardProps {
   config: TeamBattleConfig;
@@ -301,7 +302,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                 Total para {team.name}
               </span>
               <span className={`font-display font-bold text-xl compact:text-base shrink-0 ${ui.accentText}`}>
-                +{result.points} pts
+                +<CountUp value={result.points} delayMs={300} /> pts
               </span>
             </div>
           </div>
@@ -368,7 +369,11 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-display font-bold text-2xl compact:text-lg leading-none text-ink">
-                    {summary.totalPoints}
+                    <CountUp
+                      value={summary.totalPoints}
+                      from={summary.totalPoints - (isCurrent ? result.points : 0)}
+                      delayMs={600}
+                    />
                   </div>
                   <div className="compact:hidden text-xs font-extrabold uppercase tracking-wider text-slate-600">
                     puntos

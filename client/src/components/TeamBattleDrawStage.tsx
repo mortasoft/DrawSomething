@@ -30,6 +30,7 @@ import {
 import { DrawingCanvas, createClearOp } from './DrawingCanvas';
 import { ToolPalette } from './ToolPalette';
 import type { TeamBattleDrawingBroadcastState } from '../utils/teamBattleBroadcast';
+import { Presence } from './Presence';
 
 interface TeamBattleDrawStageProps {
   config: TeamBattleConfig;
@@ -331,7 +332,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
   const isInteracting = isPaused || confirmAction !== null || externalPaused;
 
   return (
-    <div className="team-draw h-[100dvh] sm:h-auto sm:min-h-[100dvh] lg:h-[100dvh] w-full max-w-7xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
+    <div className="fade-enter team-draw h-[100dvh] sm:h-auto sm:min-h-[100dvh] lg:h-[100dvh] w-full max-w-7xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
       {/* Top bar */}
       <div className="team-draw-top flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2 max-sm:mr-auto">
@@ -577,6 +578,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
       </div>
 
       {/* Pause / privacy screen */}
+      <Presence>
       {isPaused && (
         <div
           role="dialog"
@@ -615,8 +617,10 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           </div>
         </div>
       )}
+      </Presence>
 
       {/* Accidental-tap confirmation */}
+      <Presence>
       {confirmAction && (
         <div
           role="dialog"
@@ -682,6 +686,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           </div>
         </div>
       )}
+      </Presence>
     </div>
   );
 };

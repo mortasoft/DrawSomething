@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { io as ioClient } from 'socket.io-client';
 import { AuthStore } from './authStore.js';
-import { createDrawServer } from './index.js';
+import { createDrawServer, type CreateDrawServerOptions } from './index.js';
 
 const encode = (value: object) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -23,7 +23,8 @@ async function withServer(
       headers?: Record<string, string>,
       body?: string
     ) => Promise<{ status: number; body: string }>;
-  }) => Promise<void>
+  }) => Promise<void>,
+  serverOptions: Partial<CreateDrawServerOptions> = {}
 ): Promise<void> {
   const { server, io, roomManager } = createDrawServer({
     wordsFilePath: null,
@@ -46,6 +47,7 @@ async function withServer(
           })}.sig`,
         })
       ),
+    ...serverOptions,
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -215,4 +217,51 @@ test('Sockets are only accepted from the same origin', async () => {
       assert.equal(await connects(transport, { Origin: url }), true);
     }
   });
+});
+
+test('Runtime /api/config exposes normalized GA4 ID and updates CSP only when valid', async () => {
+  await withServer(async ({ url }) => {
+    const res = await fetch(`${url}/api/config`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await res.json(), { ok: true, gaMeasurementId: null });
+    const csp = res.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /script-src 'self';/);
+  });
+
+  await withServer(
+    async ({ url }) => {
+      const res = await fetch(`${url}/api/config`);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), {
+        ok: true,
+        gaMeasurementId: 'G-ABC1234567',
+      });
+      const csp = res.headers.get('content-security-policy') ?? '';
+      assert.match(
+        csp,
+        /script-src 'self' https:\/\/www\.googletagmanager\.com;/
+      );
+      assert.match(
+        csp,
+        /connect-src 'self' https:\/\/www\.google-analytics\.com https:\/\/\*\.google-analytics\.com/
+      );
+      const scriptDirective = csp
+        .split(';')
+        .find((d) => d.trim().startsWith('script-src'));
+      assert.ok(scriptDirective && !scriptDirective.includes('unsafe-inline'));
+    },
+    { gaMeasurementId: 'g-abc1234567' }
+  );
+
+  await withServer(
+    async ({ url }) => {
+      const res = await fetch(`${url}/api/config`);
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { ok: true, gaMeasurementId: null });
+      const csp = res.headers.get('content-security-policy') ?? '';
+      assert.match(csp, /script-src 'self';/);
+    },
+    { gaMeasurementId: 'G-BAD; evil.com' }
+  );
 });

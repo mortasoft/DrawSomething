@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bomb, Delete, Flag, RotateCcw, Shuffle } from 'lucide-react';
 import { ScrabbleTile, normalizeWord, shuffleArray } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
+import { Presence } from './Presence';
 
 interface ScrabbleRackProps {
   roundKey: string;
@@ -361,6 +362,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             })}
           </div>
 
+      <Presence>
       {confirmGiveUp && (
         <div
           role="dialog"
@@ -414,6 +416,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           </div>
         </div>
       )}
+      </Presence>
     </div>
       );
 };

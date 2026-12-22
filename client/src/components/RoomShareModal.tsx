@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Tv, X } from 'lucide-react';
 import { soundFX } from '../utils/sound';
+import { trackEvent } from '../utils/analytics';
 import { ShareQrCode } from './ShareQrCode';
 
 interface RoomShareModalProps {
@@ -41,6 +42,7 @@ export const RoomShareModal: React.FC<RoomShareModalProps> = ({
     try {
       await navigator.clipboard.writeText(url);
       soundFX.playCopy();
+      trackEvent('room_share', { method: type, context: 'game' });
       setError(null);
       setCopiedType(type);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
@@ -142,9 +144,10 @@ export const RoomShareModal: React.FC<RoomShareModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={() =>
-              window.open(tvUrl, '_blank', 'noopener,noreferrer')
-            }
+            onClick={() => {
+              trackEvent('room_share', { method: 'tv_tab', context: 'game' });
+              window.open(tvUrl, '_blank', 'noopener,noreferrer');
+            }}
             className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-white text-ink font-display font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Tv className="w-4 h-4" />

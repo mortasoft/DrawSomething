@@ -19,6 +19,7 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8088/api/auth/google/callback}
       AUTH_SESSION_SECRET: ${AUTH_SESSION_SECRET:-}
       AUTH_DB_PATH: /app/data/drawsomething.db
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       CHOKIDAR_USEPOLLING: "true"
     volumes:
       - .:/app

@@ -17,6 +17,7 @@ import { soundFX } from '../utils/sound';
 import { TimelapsePlayer } from './TimelapsePlayer';
 import { CelebrationConfetti } from './CelebrationConfetti';
 import { WordRevealTiles } from './WordRevealTiles';
+import { CountUp } from './CountUp';
 
 interface RoundResultModalProps {
   state: RoomStateView;
@@ -171,7 +172,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                   showDetails ? 'max-sm:border-t-2 max-sm:pt-1.5' : ''
                 }`}
               >
-                {result.guesses.map((g) => (
+                {result.guesses.map((g, idx) => (
                   <div
                     key={g.playerId}
                     className="flex items-start justify-between gap-2 text-sm sm:text-base"
@@ -204,7 +205,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                     </div>
                     {g.guessed ? (
                       <span className="font-display font-bold text-brand-dark shrink-0">
-                        +{g.points} pts
+                        +<CountUp value={g.points} delayMs={300 + idx * 150} /> pts
                       </span>
                     ) : (
                       <span className="text-xs font-extrabold text-slate-600 shrink-0">
@@ -221,7 +222,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                     {coDrawer ? '(Dibujaron · cada uno)' : '(Dibujó)'}
                   </span>
                   <span className="font-display font-bold text-coral-dark shrink-0">
-                    +{result.drawerPoints} pts
+                    +<CountUp value={result.drawerPoints} delayMs={300} /> pts
                   </span>
                 </div>
                 <div

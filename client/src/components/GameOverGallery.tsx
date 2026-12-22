@@ -28,6 +28,8 @@ import { TimelapsePlayer } from './TimelapsePlayer';
 import { CelebrationConfetti } from './CelebrationConfetti';
 import { GameSummaryStats } from './GameSummaryStats';
 import { soundFX } from '../utils/sound';
+import { Presence } from './Presence';
+import { CountUp } from './CountUp';
 
 interface GalleryCardProps {
   record: RoundRecord;
@@ -223,7 +225,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
 
   return (
-    <div className="min-h-screen p-4 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="fade-enter min-h-screen p-4 py-8 max-w-5xl mx-auto space-y-6">
       <CelebrationConfetti count={56} />
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
@@ -284,7 +286,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                 </span>
               </div>
               <span className="font-display font-bold text-2xl text-brand-dark">
-                {p.score}
+                <CountUp value={p.score} delayMs={250} durationMs={1100} />
               </span>
             </div>
           ))}
@@ -447,6 +449,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
         </div>
       </div>
 
+      <Presence>
       {timelapseRecord && (
         <TimelapseModal
           record={timelapseRecord}
@@ -454,7 +457,9 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           onClose={() => setTimelapseRecord(null)}
         />
       )}
+      </Presence>
 
+      <Presence>
       {incomingRematchRequest && state.rematchRequest && (
         <div
           role="dialog"
@@ -505,6 +510,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           </div>
         </div>
       )}
+      </Presence>
     </div>
   );
 };

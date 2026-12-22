@@ -9,6 +9,7 @@ import {
 import { soundFX } from '../utils/sound';
 import { musicEngine } from '../utils/music';
 import { vibrate } from '../utils/haptics';
+import { trackEvent, trackPageView } from '../utils/analytics';
 import { emitWithAck, socket } from '../socket';
 import type {
   TeamBattleBroadcastSnapshot,
@@ -37,6 +38,7 @@ import { TeamBattleWordPick } from './TeamBattleWordPick';
 import { TeamBattleDrawStage } from './TeamBattleDrawStage';
 import { TeamBattleScoreboard } from './TeamBattleScoreboard';
 import { TeamBattleFinal } from './TeamBattleFinal';
+import { Presence } from './Presence';
 
 type TeamBattlePhase =
   | 'setup'
@@ -170,6 +172,23 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       musicEngine.setTrack('menu');
     } else {
       musicEngine.setTrack('game');
+    }
+  }, [phase]);
+
+  // Track virtual pageviews for Team Battle sub-screens
+  useEffect(() => {
+    if (phase === 'setup') {
+      trackPageView('/team-battle/setup', 'DibujaYa! · Batalla por Equipos');
+    } else if (phase === 'game_over') {
+      trackPageView(
+        '/team-battle/final',
+        'DibujaYa! · Batalla por Equipos (Resultados)'
+      );
+    } else {
+      trackPageView(
+        '/team-battle/play',
+        'DibujaYa! · Batalla por Equipos (En juego)'
+      );
     }
   }, [phase]);
 
@@ -387,6 +406,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       broadcastCodeRef.current = res.data.code;
       setBroadcastCode(res.data.code);
       setBroadcastViewers(0);
+      trackEvent('team_battle_broadcast_start');
     } finally {
       creatingBroadcastRef.current = false;
       setBroadcastLoading(false);
@@ -428,6 +448,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
     try {
       await navigator.clipboard.writeText(url);
       soundFX.playCopy();
+      trackEvent('room_share', { method: kind, context: 'team_battle' });
       setCopiedBroadcastLink(kind);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(
@@ -462,6 +483,18 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       )
     );
     setPhase('word_pick');
+    trackEvent('team_battle_start', {
+      players_per_team: Math.max(
+        cleanConfig.teams[0].players.length,
+        cleanConfig.teams[1].players.length
+      ),
+      total_players:
+        cleanConfig.teams[0].players.length +
+        cleanConfig.teams[1].players.length,
+      total_rounds: cleanConfig.totalRounds,
+      turn_duration_sec: cleanConfig.turnDurationSec,
+      language: cleanConfig.language,
+    });
   };
 
   const handleRerollWordChoices = () => {
@@ -549,6 +582,17 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
           return;
         }
       }
+      const baseTurnCount =
+        Math.max(
+          config.teams[0].players.length,
+          config.teams[1].players.length
+        ) *
+        2 *
+        config.totalRounds;
+      trackEvent('team_battle_complete', {
+        total_turns: turns.length,
+        had_tiebreaker: turns.length > baseTurnCount,
+      });
       setPhase('game_over');
       soundFX.playVictory();
       vibrate([60, 50, 60, 50, 120]);
@@ -793,7 +837,8 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
   const withExitModal = (content: React.ReactNode) => (
     <>
       {content}
-      {broadcastModal}
+      <Presence>{broadcastModal}</Presence>
+      <Presence>
       {exitModalOpen && (
         <div
           role="dialog"
@@ -850,6 +895,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
           </div>
         </div>
       )}
+      </Presence>
     </>
   );
 

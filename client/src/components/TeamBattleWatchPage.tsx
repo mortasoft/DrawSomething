@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { StrokeOperation } from '@drawsomething/shared';
 import { emitWithAck, socket } from '../socket';
+import { trackEvent } from '../utils/analytics';
 import {
   TEAM_UI,
   TeamBattleConfig,
@@ -158,6 +159,7 @@ export const TeamBattleWatchPage: React.FC<TeamBattleWatchPageProps> = ({
   );
   const [now, setNow] = useState(() => Date.now());
   const lastTurnRef = useRef<number | null>(null);
+  const trackedWatchJoinRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -169,6 +171,10 @@ export const TeamBattleWatchPage: React.FC<TeamBattleWatchPageProps> = ({
       const res = await emitWithAck('teambattle:watch', { code }, 5000);
       if (!active) return;
       if (res.ok) {
+        if (!trackedWatchJoinRef.current) {
+          trackedWatchJoinRef.current = true;
+          trackEvent('team_battle_watch_join', { tv_mode: tvMode });
+        }
         setStatus((prev) => (prev === 'ended' ? prev : 'watching'));
       } else {
         setStatus('error');

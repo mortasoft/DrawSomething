@@ -48,6 +48,35 @@ import { loadTeamBattleMatch } from './utils/teamBattle';
 import { AdminPage } from './components/AdminPage';
 import { CelebrationConfetti } from './components/CelebrationConfetti';
 import { vibrate } from './utils/haptics';
+import {
+  initAnalytics,
+  isAdminPath,
+  resetLastTrackedPath,
+  trackEvent,
+  trackPageView,
+} from './utils/analytics';
+import { Presence } from './components/Presence';
+import { TurnSplash, type TurnSplashContent } from './components/TurnSplash';
+import { WordRevealTiles } from './components/WordRevealTiles';
+
+function getTurnSplash(state: RoomStateView): TurnSplashContent {
+  if (state.meRole === 'spectator') {
+    const names = state.drawerIds
+      .map((id) => state.players.find((p) => p.id === id)?.nickname)
+      .filter(Boolean)
+      .join(' & ');
+    return { title: '¡Empieza el dibujo!', detail: `Dibuja ${names}` };
+  }
+  if (state.drawerIds.includes(state.meId)) {
+    return { title: '¡A dibujar!', detail: state.currentWord?.word ?? '' };
+  }
+  return {
+    title: '¡A adivinar!',
+    detail: [state.wordCategory, `${state.wordLength} letras`]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
 
 interface GameAppProps {
   onOpenAdmin: () => void;
@@ -93,6 +122,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     avatar?: PlayerAvatar;
   } | null>(null);
   const matchmakingRef = useRef(false);
+  const matchmakingStartedAtRef = useRef<number | null>(null);
   const [publicWins, setPublicWins] = useState(() => {
     const raw = Number(sessionStorage.getItem('drawsomething_public_wins') ?? '0');
     return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
@@ -100,6 +130,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const [liveStrokeInk, setLiveStrokeInk] = useState(0);
   const [relaySecLeft, setRelaySecLeft] = useState<number | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
+  const [turnSplash, setTurnSplash] = useState<TurnSplashContent | null>(null);
   const [isDisconnected, setIsDisconnected] = useState(!socket.connected);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confettiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -182,10 +213,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   }, []);
 
   const handleGoogleLogin = () => {
+    trackEvent('login_click', { method: 'google' });
     window.location.href = '/api/auth/google';
   };
 
   const handleGoogleLogout = async () => {
+    trackEvent('logout');
     await logoutAccount();
     setAuthUser(null);
     setError(null);
@@ -347,6 +380,17 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       prevMeGuessedRef.current = next.meGuessed;
 
       if (next.isPublicMatch) {
+        if (matchmakingRef.current) {
+          const waitSeconds = matchmakingStartedAtRef.current
+            ? Math.max(
+                0,
+                Math.round((Date.now() - matchmakingStartedAtRef.current) / 1000)
+              )
+            : 0;
+          trackEvent('matchmaking_matched', { wait_seconds: waitSeconds });
+          matchmakingStartedAtRef.current = null;
+          matchmakingRef.current = false;
+        }
         sessionStorage.setItem('drawsomething_room', next.roomCode);
         setMatchmaking(null);
         if (next.phase === 'game_over') {
@@ -397,8 +441,13 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       }
 
       if (prevPhase !== next.phase) {
+        setTurnSplash(null);
         if (next.phase === 'drawing') {
           soundFX.playTurnStart();
+          // Not when rejoining a round that was already under way
+          if (prevPhase === 'choosing_word') {
+            setTurnSplash(getTurnSplash(next));
+          }
         } else if (next.phase === 'round_end') {
           if (next.lastRoundResult?.guessed) {
             if (!prevMeGuessed) {
@@ -413,6 +462,28 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           soundFX.playVictory();
           vibrate([60, 50, 60, 50, 120]);
         }
+      }
+
+      const isPlayingPhase = (phase: string | null) =>
+        phase !== null && phase !== 'lobby' && phase !== 'game_over';
+      if (isPlayingPhase(next.phase) && !isPlayingPhase(prevPhase)) {
+        trackEvent('game_start', {
+          game_mode: next.settings.gameMode,
+          is_public_match: next.isPublicMatch,
+          player_count: next.players.length,
+          spectator_count: next.spectators.length,
+          language: next.settings.language,
+          total_rounds: next.settings.totalRounds,
+        });
+      }
+      if (next.phase === 'game_over' && prevPhase !== 'game_over') {
+        trackEvent('game_complete', {
+          game_mode: next.settings.gameMode,
+          is_public_match: next.isPublicMatch,
+          player_count: next.players.length,
+          spectator_count: next.spectators.length,
+          total_rounds: next.settings.totalRounds,
+        });
       }
 
       setRoomState(next);
@@ -568,6 +639,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       return;
     }
     if (res.data?.roomCode) {
+      trackEvent('room_create', { role: 'player' });
       setInviteRoomCode('');
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
@@ -602,13 +674,18 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       setError(res.error ?? 'No se pudo iniciar la búsqueda de partida.');
       return;
     }
+    trackEvent('matchmaking_start');
     if (res.data?.status === 'matched' && res.data.roomCode) {
+      matchmakingStartedAtRef.current = null;
+      trackEvent('matchmaking_matched', { wait_seconds: 0 });
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       setLoading(false);
       return;
     }
+    const startedAt = Date.now();
+    matchmakingStartedAtRef.current = startedAt;
     setLoading(false);
-    setMatchmaking({ startedAt: Date.now(), nickname, avatarColor, avatar });
+    setMatchmaking({ startedAt, nickname, avatarColor, avatar });
   };
 
   const handleFindPublicMatch = async (
@@ -650,6 +727,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   };
 
   const handleCancelMatchmaking = async () => {
+    const waitSeconds = matchmaking
+      ? Math.max(0, Math.round((Date.now() - matchmaking.startedAt) / 1000))
+      : 0;
+    matchmakingStartedAtRef.current = null;
+    trackEvent('matchmaking_cancel', { wait_seconds: waitSeconds });
     await emitWithAck('matchmaking:cancel');
     setMatchmaking(null);
     setLoading(false);
@@ -683,6 +765,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       asSpectator,
       avatar,
     });
+    const viaInvite = Boolean(inviteRoomCode);
     setLoading(false);
     if (!res.ok) {
       setError(res.error ?? 'No se pudo entrar a la sala.');
@@ -692,6 +775,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       return;
     }
     if (res.data?.roomCode) {
+      trackEvent('room_join', {
+        role: res.data.role,
+        tv_mode: asSpectator && tvMode,
+        via_invite: viaInvite,
+        reconnected: res.data.reconnected,
+      });
       setInviteRoomCode('');
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       const suffix =
@@ -906,6 +995,72 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     }
   };
 
+  const handleToggleTvMode = (context: 'lobby' | 'game') => {
+    setTvMode((prev) => {
+      const next = !prev;
+      trackEvent('tv_mode_toggle', { enabled: next, context });
+      return next;
+    });
+  };
+
+  const handleRematch = () => {
+    if (roomState) {
+      trackEvent('rematch_start', {
+        game_mode: roomState.settings.gameMode,
+        is_public_match: roomState.isPublicMatch,
+      });
+    }
+    void emitWithAck('game:rematch');
+  };
+
+  const handleRequestRematch = () => {
+    if (roomState) {
+      trackEvent('rematch_start', {
+        game_mode: roomState.settings.gameMode,
+        is_public_match: roomState.isPublicMatch,
+      });
+    }
+    void emitWithAck('rematch:request');
+  };
+
+  const isMatchmakingActive = matchmaking !== null;
+  const roomPhase = roomState?.phase ?? null;
+  const roomGameMode = roomState?.settings.gameMode ?? null;
+  const isPublicAbandoned = Boolean(
+    roomState?.isPublicMatch && roomState?.publicMatchAbandoned
+  );
+
+  useEffect(() => {
+    if (teamBattleActive) return;
+    let virtualPath = '/';
+    let virtualTitle = 'DibujaYa! · Inicio';
+    if (!roomPhase) {
+      if (isMatchmakingActive) {
+        virtualPath = '/matchmaking';
+        virtualTitle = 'DibujaYa! · Buscando partida';
+      }
+    } else if (isPublicAbandoned) {
+      virtualPath = '/public-abandoned';
+      virtualTitle = 'DibujaYa! · Partida abandonada';
+    } else if (roomPhase === 'lobby') {
+      virtualPath = '/lobby';
+      virtualTitle = 'DibujaYa! · Lobby';
+    } else if (roomPhase === 'game_over') {
+      virtualPath = '/game-over';
+      virtualTitle = 'DibujaYa! · Galería final';
+    } else if (roomGameMode) {
+      virtualPath = `/game/${roomGameMode}`;
+      virtualTitle = `DibujaYa! · Partida (${roomGameMode})`;
+    }
+    trackPageView(virtualPath, virtualTitle);
+  }, [
+    teamBattleActive,
+    isMatchmakingActive,
+    roomPhase,
+    roomGameMode,
+    isPublicAbandoned,
+  ]);
+
   const audioProps = {
     musicEnabled,
     musicVolume,
@@ -981,7 +1136,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       <LobbyScreen
         state={roomState}
         tvMode={tvMode}
-        onToggleTvMode={() => setTvMode((v) => !v)}
+        onToggleTvMode={() => handleToggleTvMode('lobby')}
         onUpdateSettings={(s: Partial<RoomSettings>) =>
           void emitWithAck('room:update_settings', s)
         }
@@ -1008,7 +1163,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
               visibleSteps,
             })
           }
-          onRematch={() => void emitWithAck('game:rematch')}
+          onRematch={handleRematch}
           onSwitchToPlayer={() => handleSwitchRole('player')}
           onLeave={handleLeaveRoom}
           {...audioProps}
@@ -1019,8 +1174,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       <GameOverGallery
         state={roomState}
         publicWins={publicWins}
-        onRematch={() => void emitWithAck('game:rematch')}
-        onRequestRematch={() => void emitWithAck('rematch:request')}
+        onRematch={handleRematch}
+        onRequestRematch={handleRequestRematch}
         onRespondRematch={(accept) =>
           void emitWithAck('rematch:respond', { accept })
         }
@@ -1113,6 +1268,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       {confettiKey > 0 && (
         <CelebrationConfetti key={confettiKey} count={36} />
       )}
+      {turnSplash && (
+        <TurnSplash {...turnSplash} onDone={() => setTurnSplash(null)} />
+      )}
       {isDisconnected && (
         <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-ink shadow-hard-3 flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
           <WifiOff className="w-4 h-4 shrink-0" />
@@ -1124,7 +1282,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         state={roomState}
         tvMode={tvMode}
         publicWins={publicWins}
-        onToggleTvMode={() => setTvMode((v) => !v)}
+        onToggleTvMode={() => handleToggleTvMode('game')}
         onOpenShare={
           roomState.isPublicMatch
             ? undefined
@@ -1134,12 +1292,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         {...audioProps}
       />
 
+      <Presence>
       {shareModalOpen && (
         <RoomShareModal
           roomCode={roomState.roomCode}
           onClose={() => setShareModalOpen(false)}
         />
       )}
+      </Presence>
 
       {isTelephonePhase ? (
         <TelephoneStage
@@ -1185,7 +1345,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           />
         </div>
       ) : (
-        <div className="side-layout flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
+        <div className="phase-enter-0 side-layout flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
           {/* Role Info Banner */}
           <div
             className={`${toast ? 'flex' : isDrawer ? 'flex short:hidden' : 'hidden roomy:flex'
@@ -1426,7 +1586,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                     type="button"
                     onClick={() => {
                       soundFX.playToggle(!tvMode);
-                      setTvMode((v) => !v);
+                      handleToggleTvMode('game');
                     }}
                     className={`arcade-btn px-3 py-1.5 rounded-xl font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
                       tvMode
@@ -1455,11 +1615,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 </div>
               </div>
             ) : roomState.meGuessed ? (
-              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-ink text-center space-y-1.5 animate-pop-in">
+              <div className="arcade-card-sm rounded-3xl p-3 roomy:p-5 bg-emerald-50 border-[3px] border-ink text-center space-y-2 animate-pop-in">
                 <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
                   <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                  ¡Adivinaste! La palabra es {roomState.currentWord?.word}
+                  ¡Adivinaste!
                 </div>
+                {roomState.currentWord && (
+                  <WordRevealTiles word={roomState.currentWord.word} />
+                )}
                 <p className="text-sm font-bold text-emerald-700">
                   Esperando a que los demás jugadores terminen la ronda...
                 </p>
@@ -1497,12 +1660,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         </div>
       )}
 
+      <Presence>
       {roomState.phase === 'round_end' && (
         <RoundResultModal
           state={roomState}
           onNextRound={() => void emitWithAck('round:next')}
         />
       )}
+      </Presence>
     </div>
   );
 }
@@ -1577,6 +1742,23 @@ export function App() {
       active = false;
     };
   }, [teamWatchCode, teamWatchLookupDone]);
+
+  useEffect(() => {
+    if (!isAdminPath(pathname)) {
+      void initAnalytics();
+    } else {
+      resetLastTrackedPath();
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isAdminPath(pathname) && teamWatchLookupDone && teamWatchCode) {
+      trackPageView(
+        '/team-battle/watch',
+        'DibujaYa! · Espectador Batalla por Equipos'
+      );
+    }
+  }, [pathname, teamWatchLookupDone, teamWatchCode]);
 
   useEffect(() => {
     const handleGlobalClick = (event: MouseEvent) => {

@@ -21,6 +21,8 @@ import {
 } from '../utils/teamBattle';
 import { CelebrationConfetti } from './CelebrationConfetti';
 import { TimelapsePlayer } from './TimelapsePlayer';
+import { Presence } from './Presence';
+import { CountUp } from './CountUp';
 
 interface TeamBattleFinalProps {
   config: TeamBattleConfig;
@@ -165,7 +167,11 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-display font-bold text-3xl sm:text-4xl leading-none text-ink">
-                    {summary.totalPoints}
+                    <CountUp
+                      value={summary.totalPoints}
+                      delayMs={250}
+                      durationMs={1100}
+                    />
                   </div>
                   <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                     puntos
@@ -320,6 +326,7 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
       </div>
 
       {/* Timelapse modal */}
+      <Presence>
       {selectedResult && (
         <div
           role="dialog"
@@ -371,6 +378,7 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
           </div>
         </div>
       )}
+      </Presence>
     </div>
   );
 };

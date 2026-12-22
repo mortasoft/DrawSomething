@@ -155,3 +155,4 @@ docker compose -f docker-compose.prod.yml up -d --build
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8088/api/auth/google/callback` | URI de callback autorizada en Google Cloud Console |
 | `AUTH_SESSION_SECRET` | *(aleatorio)* | Secreto HMAC para firmar sesiones de usuario |
 | `AUTH_DB_PATH` | `./data/drawsomething.db` | Ruta de la base SQLite de usuarios y estadísticas |
+| `GA_MEASUREMENT_ID` | *(vacío)* | ID de medición de Google Analytics 4 (ej. `G-XXXXXXXXXX`); vacío desactiva el seguimiento |

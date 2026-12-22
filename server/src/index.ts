@@ -25,10 +25,11 @@ import { WordStore } from './wordStore.js';
 import { AuthStore } from './authStore.js';
 import { GoogleAuthService } from './googleAuth.js';
 import {
+  createSecurityHeaders,
   handleHttpError,
   isSameOrigin,
+  normalizeGaMeasurementId,
   requireSameOrigin,
-  setSecurityHeaders,
 } from './httpGuard.js';
 import {
   TokenBucket,
@@ -71,6 +72,7 @@ export interface CreateDrawServerOptions extends RoomManagerOptions {
   googleRedirectUri?: string;
   authSessionSecret?: string;
   googleFetchImpl?: typeof fetch;
+  gaMeasurementId?: string;
   maxRooms?: number;
   maxRoomsPerIpPerMinute?: number;
   maxConnectionsPerIp?: number;
@@ -83,8 +85,14 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   if (trustProxy) {
     app.set('trust proxy', 1);
   }
+  const rawGaId = options.gaMeasurementId ?? process.env.GA_MEASUREMENT_ID;
+  const gaMeasurementId = normalizeGaMeasurementId(rawGaId);
+  if (rawGaId && rawGaId.trim() && !gaMeasurementId) {
+    console.warn('[Analytics] GA_MEASUREMENT_ID inválido; seguimiento desactivado.');
+  }
+
   app.disable('x-powered-by');
-  app.use(setSecurityHeaders);
+  app.use(createSecurityHeaders({ analyticsEnabled: gaMeasurementId !== null }));
   app.use('/api', requireSameOrigin);
   app.use(express.json());
 
@@ -114,6 +122,11 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.get('/api/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, gaMeasurementId });
   });
 
   app.use('/api/admin', createAdminRouter(wordStore, adminAuth));

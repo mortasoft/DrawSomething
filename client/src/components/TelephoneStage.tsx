@@ -158,7 +158,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
   const totalPlayers = state.players.length;
 
   return (
-    <div className={`flex-1 min-h-0 flex flex-col gap-3 w-full mx-auto ${
+    <div className={`phase-enter-${task.stepIndex % 2} flex-1 min-h-0 flex flex-col gap-3 w-full mx-auto ${
         !isSpectator && !task.submitted && task.kind === 'draw'
           ? 'max-w-4xl lg:max-w-none'
           : 'max-w-4xl'

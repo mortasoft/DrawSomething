@@ -43,6 +43,7 @@ import { LobbyChat } from './LobbyChat';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 import { ShareQrCode } from './ShareQrCode';
 import { soundFX } from '../utils/sound';
+import { trackEvent } from '../utils/analytics';
 
 interface LobbyScreenProps {
   state: RoomStateView;
@@ -146,6 +147,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     soundFX.playCopy();
     try {
       await navigator.clipboard.writeText(text);
+      trackEvent('room_share', { method: type, context: 'lobby' });
       setCopiedType(type);
       setTimeout(() => setCopiedType(null), 2000);
     } catch {

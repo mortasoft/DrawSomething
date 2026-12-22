@@ -32,8 +32,8 @@ export const WordRevealTiles: React.FC<WordRevealTilesProps> = ({ word }) => {
           <span
             key={idx}
             aria-hidden="true"
-            className="scrabble-tile text-base sm:text-lg flex-1 min-w-0 max-w-[44px] aspect-[4/5] rounded-lg flex items-center justify-center font-bold leading-none select-none"
-            style={{ fontSize }}
+            className="scrabble-tile tile-reveal text-base sm:text-lg flex-1 min-w-0 max-w-[44px] aspect-[4/5] rounded-lg flex items-center justify-center font-bold leading-none select-none"
+            style={{ fontSize, animationDelay: `${150 + idx * 60}ms` }}
           >
             {ch}
           </span>
