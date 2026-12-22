@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Eye, Flag, LogOut, Monitor, Palette, Puzzle } from 'lucide-react';
+import { CheckCircle2, Eye, Flag, LogOut, Monitor, Palette, Puzzle, Tv } from 'lucide-react';
 import {
   RoomStateView,
   TELEPHONE_TEXT_DURATION_SEC,
@@ -14,6 +14,7 @@ interface GameHeaderProps {
   state: RoomStateView;
   tvMode?: boolean;
   onToggleTvMode?: () => void;
+  onOpenShare?: () => void;
   onLeave: () => void;
   musicEnabled: boolean;
   musicVolume: number;
@@ -27,6 +28,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   state,
   tvMode = false,
   onToggleTvMode,
+  onOpenShare,
   onLeave,
   musicEnabled,
   musicVolume,
@@ -118,6 +120,22 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
 
         {/* Timer + Controls (top-right on mobile so header stays compact) */}
         <div className="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
+          {onOpenShare && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playButtonClick();
+                onOpenShare();
+              }}
+              title="Ver como Espectador / TV"
+              aria-label="Ver como Espectador o TV"
+              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl bg-sky-100 text-[#1E1B4B] font-display font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">TV / Espectador</span>
+              <span className="sm:hidden">TV</span>
+            </button>
+          )}
           {state.meRole === 'spectator' && onToggleTvMode && (
             <button
               type="button"

@@ -122,12 +122,24 @@ npm run typecheck  # Verificación de tipos TypeScript en shared, server y clien
 
 ## 🐳 Despliegue con Docker Compose
 
-El proyecto incluye `Dockerfile`, `docker-compose.yml` y `docker-compose.prod.yml` con persistencia de palabras en volumen Docker y *healthcheck* en `/api/health`.
+El proyecto incluye `Dockerfile`, `Dockerfile.dev`, `docker-compose.yml` y `docker-compose.prod.yml` con persistencia de palabras en volumen Docker y *healthcheck* en `/api/health`.
+
+### Desarrollo con hot reload
+
+`docker-compose.yml` usa `Dockerfile.dev`, monta el código fuente y ejecuta shared/server/client en modo watch. Abre `http://localhost:5173`:
 
 ```bash
 cp .env.example .env
 # Edita ADMIN_PASSWORD y ADMIN_SESSION_SECRET en .env
-docker compose up -d --build
+docker compose up --build
+```
+
+Los cambios en `client/src`, `server/src` y `shared/src` se recargan automáticamente. Si cambias dependencias (`package.json`), reconstruye con `docker compose up --build`.
+
+### Producción
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 ### Variables de Entorno (`.env`)

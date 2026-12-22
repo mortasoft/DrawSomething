@@ -21,6 +21,7 @@ import { loadSavedAvatar, saveAvatar } from './utils/avatarStorage';
 import { HomeScreen } from './components/HomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameHeader } from './components/GameHeader';
+import { RoomShareModal } from './components/RoomShareModal';
 import { WordPickerOverlay } from './components/WordPickerOverlay';
 import { DrawingCanvas, createClearOp } from './components/DrawingCanvas';
 import { ToolPalette } from './components/ToolPalette';
@@ -71,6 +72,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   // Toast for wrong guess or disconnect info
   const [toast, setToast] = useState<string | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [liveStrokeInk, setLiveStrokeInk] = useState(0);
   const [relaySecLeft, setRelaySecLeft] = useState<number | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
@@ -514,6 +516,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     setInviteRoomCode('');
     setCanSpectateRoomCode(null);
     setTvMode(false);
+    setShareModalOpen(false);
     sessionStorage.removeItem('drawsomething_room');
     window.history.replaceState(null, '', '/');
     prevPhaseRef.current = null;
@@ -863,9 +866,17 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         state={roomState}
         tvMode={tvMode}
         onToggleTvMode={() => setTvMode((v) => !v)}
+        onOpenShare={() => setShareModalOpen(true)}
         onLeave={handleLeaveRoom}
         {...audioProps}
       />
+
+      {shareModalOpen && (
+        <RoomShareModal
+          roomCode={roomState.roomCode}
+          onClose={() => setShareModalOpen(false)}
+        />
+      )}
 
       {isTelephonePhase ? (
         <TelephoneStage
@@ -1217,10 +1228,18 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
 export function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
-  const [teamWatchCode, setTeamWatchCode] = useState(() => {
+  const [initialTeamWatch] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return (params.get('team') ?? '').trim().toUpperCase();
+    const team = (params.get('team') ?? '').trim().toUpperCase();
+    const room = (params.get('room') ?? '').trim().toUpperCase();
+    if (team) return { code: team, needsLookup: false };
+    if (room) return { code: room, needsLookup: true };
+    return { code: '', needsLookup: false };
   });
+  const [teamWatchCode, setTeamWatchCode] = useState(initialTeamWatch.code);
+  const [teamWatchLookupDone, setTeamWatchLookupDone] = useState(
+    !initialTeamWatch.needsLookup
+  );
   const [teamWatchTv] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     const tv = params.get('tv');
@@ -1232,6 +1251,51 @@ export function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // Shared links use the same ?room=CODE format for normal rooms and team
+  // battles. Ask the server whether that code is a team broadcast so the
+  // right view is opened.
+  useEffect(() => {
+    if (teamWatchLookupDone || !teamWatchCode) return;
+    let active = true;
+    const lookup = async () => {
+      if (!socket.connected) {
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            socket.off('connect', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, 2500);
+          socket.once('connect', finish);
+          socket.connect();
+        });
+      }
+      if (!active) return;
+      if (!socket.connected) {
+        setTeamWatchCode('');
+        setTeamWatchLookupDone(true);
+        return;
+      }
+      const res = await emitWithAck<{ exists: boolean }>(
+        'teambattle:lookup',
+        { code: teamWatchCode },
+        4000
+      );
+      if (!active) return;
+      if (!res.ok || !res.data?.exists) {
+        setTeamWatchCode('');
+      }
+      setTeamWatchLookupDone(true);
+    };
+    void lookup();
+    return () => {
+      active = false;
+    };
+  }, [teamWatchCode, teamWatchLookupDone]);
 
   useEffect(() => {
     const handleGlobalClick = (event: MouseEvent) => {
@@ -1255,6 +1319,16 @@ export function App() {
     return <AdminPage onBackToGame={() => navigate('/')} />;
   }
 
+  if (!teamWatchLookupDone) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="arcade-card rounded-2xl px-6 py-4 bg-white border-[3px] border-[#1E1B4B] font-display font-bold text-sm text-[#1E1B4B]">
+          Conectando...
+        </div>
+      </div>
+    );
+  }
+
   if (teamWatchCode) {
     return (
       <TeamBattleWatchPage
@@ -1263,6 +1337,7 @@ export function App() {
         onExit={() => {
           window.history.replaceState(null, '', '/');
           setTeamWatchCode('');
+          setTeamWatchLookupDone(true);
           setPathname('/');
         }}
       />

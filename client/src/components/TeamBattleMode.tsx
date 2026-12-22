@@ -31,6 +31,7 @@ import {
   summarizeTeamBattle,
 } from '../utils/teamBattle';
 import { AudioControls } from './AudioControls';
+import { ShareQrCode } from './ShareQrCode';
 import { TeamBattleSetup } from './TeamBattleSetup';
 import { TeamBattleWordPick } from './TeamBattleWordPick';
 import { TeamBattleDrawStage } from './TeamBattleDrawStage';
@@ -421,7 +422,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
 
   const copyBroadcastLink = async (kind: 'watch' | 'tv') => {
     if (!broadcastCode) return;
-    const url = `${window.location.origin}/?team=${broadcastCode}${
+    const url = `${window.location.origin}/?room=${broadcastCode}${
       kind === 'tv' ? '&tv=1' : ''
     }`;
     try {
@@ -720,6 +721,13 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
               </div>
             </div>
 
+            <div className="flex justify-center">
+              <ShareQrCode
+                value={`${window.location.origin}/?room=${broadcastCode}`}
+                label="Escanea para ver la batalla"
+              />
+            </div>
+
             <div className="space-y-2">
               <button
                 type="button"
@@ -743,7 +751,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
                 type="button"
                 onClick={() =>
                   window.open(
-                    `${window.location.origin}/?team=${broadcastCode}&tv=1`,
+                    `${window.location.origin}/?room=${broadcastCode}&tv=1`,
                     '_blank',
                     'noopener,noreferrer'
                   )

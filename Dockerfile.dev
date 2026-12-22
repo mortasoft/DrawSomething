@@ -1,0 +1,20 @@
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Install all workspace dependencies (including dev tooling for watch mode)
+COPY package.json package-lock.json ./
+COPY shared/package.json ./shared/package.json
+COPY server/package.json ./server/package.json
+COPY client/package.json ./client/package.json
+RUN npm ci
+
+COPY shared ./shared
+COPY server ./server
+COPY client ./client
+
+RUN mkdir -p /app/data
+
+EXPOSE 3001 5173
+
+CMD ["npm", "run", "dev"]

@@ -2308,6 +2308,19 @@ test('Team Battle relay broadcasts state, live strokes, watcher counts and ends 
       ended = true;
     });
 
+    const lookup = await emitAck<{ exists: boolean }>(viewer, 'teambattle:lookup', {
+      code,
+    });
+    assert.equal(lookup.ok, true);
+    assert.equal(lookup.data?.exists, true);
+    const missingLookup = await emitAck<{ exists: boolean }>(
+      viewer,
+      'teambattle:lookup',
+      { code: 'ZZZZZZ' }
+    );
+    assert.equal(missingLookup.ok, true);
+    assert.equal(missingLookup.data?.exists, false);
+
     const snapshot = { phase: 'drawing', marker: 'safe' };
     assert.equal(
       (await emitAck(host, 'teambattle:host_state', { code, snapshot })).ok,

@@ -292,6 +292,17 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     );
 
     socket.on(
+      'teambattle:lookup',
+      (
+        payload: { code?: string },
+        ack?: (res: AckResult<{ exists: boolean }>) => void
+      ) => {
+        const code = (payload?.code ?? '').trim().toUpperCase();
+        ack?.({ ok: true, data: { exists: teamBattleSessions.has(code) } });
+      }
+    );
+
+    socket.on(
       'teambattle:watch',
       (payload: { code?: string }, ack?: (res: AckResult) => void) => {
         const code = (payload?.code ?? '').trim().toUpperCase();

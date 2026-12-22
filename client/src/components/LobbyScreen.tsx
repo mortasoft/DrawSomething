@@ -36,6 +36,7 @@ import { AudioControls } from './AudioControls';
 import { AvatarEditorModal } from './AvatarEditorModal';
 import { LobbyChat } from './LobbyChat';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { ShareQrCode } from './ShareQrCode';
 import { soundFX } from '../utils/sound';
 
 interface LobbyScreenProps {
@@ -244,6 +245,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
           <div className="font-display text-5xl sm:text-6xl font-bold tracking-[0.2em] text-[#1E1B4B]">
             {state.roomCode}
+          </div>
+          <div className="flex justify-center">
+            <ShareQrCode
+              value={inviteUrl}
+              label="Escanea para entrar a la sala"
+            />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
