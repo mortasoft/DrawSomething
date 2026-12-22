@@ -229,7 +229,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1E1B4B]/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -243,7 +243,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             soundFX.playBack();
             onClose();
           }}
-          className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 cursor-pointer"
+          className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -256,17 +256,17 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             size="lg"
           />
           <div>
-            <h2 className="font-display text-xl font-bold text-[#1E1B4B]">
+            <h2 className="font-display text-xl font-bold text-ink">
               Personaliza tu Avatar
             </h2>
-            <p className="text-xs font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Elige inicial, ícono o dibuja tu propio avatar (128×128)
             </p>
           </div>
         </div>
 
         {/* Mode Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 bg-indigo-50 p-1 rounded-2xl border-2 border-[#1E1B4B]">
+        <div className="grid grid-cols-3 gap-1.5 bg-indigo-50 p-1 rounded-2xl border-2 border-ink">
           {(
             [
               { id: 'initial', label: 'Inicial', icon: Type },
@@ -286,7 +286,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                 }}
                 className={`py-2 px-2 rounded-xl font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#FFBE0B] text-[#1E1B4B] border-2 border-[#1E1B4B]'
+                    ? 'bg-sun text-ink border-2 border-ink'
                     : 'text-slate-700 hover:bg-white/70'
                 }`}
               >
@@ -299,7 +299,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
         {/* Shared Color Picker */}
         <div className="space-y-1.5">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
             Color de fondo / marco
           </div>
           <div className="flex items-center justify-center gap-2">
@@ -312,9 +312,9 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   soundFX.playOptionSelect();
                   setAvatarColor(c);
                 }}
-                className={`w-8 h-8 rounded-full border-[2.5px] border-[#1E1B4B] transition-transform cursor-pointer ${
+                className={`w-8 h-8 rounded-full border-[2.5px] border-ink transition-transform cursor-pointer ${
                   avatarColor === c
-                    ? 'scale-115 ring-3 ring-[#FFBE0B]'
+                    ? 'scale-115 ring-3 ring-sun'
                     : 'opacity-80 hover:scale-105'
                 }`}
                 style={{ backgroundColor: c }}
@@ -325,7 +325,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
         {/* Mode Content */}
         {mode === 'initial' && (
-          <div className="py-5 rounded-2xl bg-indigo-50/70 border-2 border-[#1E1B4B] flex flex-col items-center gap-2">
+          <div className="py-5 rounded-2xl bg-indigo-50/70 border-2 border-ink flex flex-col items-center gap-2">
             <PlayerAvatarBadge
               nickname={nickname}
               avatarColor={avatarColor}
@@ -339,7 +339,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         )}
 
         {mode === 'icon' && (
-          <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-[#1E1B4B] grid grid-cols-5 gap-2">
+          <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-ink grid grid-cols-5 gap-2">
             {AVATAR_ICONS.map((icon) => {
               const active = selectedIcon === icon;
               return (
@@ -352,8 +352,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   }}
                   className={`h-11 rounded-xl border-2 text-2xl flex items-center justify-center transition-transform cursor-pointer ${
                     active
-                      ? 'bg-[#FFBE0B] border-[#1E1B4B] scale-105'
-                      : 'bg-white border-slate-300 hover:border-[#1E1B4B]'
+                      ? 'bg-sun border-ink scale-105'
+                      : 'bg-white border-slate-300 hover:border-ink'
                   }`}
                 >
                   {icon}
@@ -374,7 +374,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
-                className="w-52 h-52 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] bg-white touch-none cursor-crosshair"
+                className="w-52 h-52 rounded-2xl border-[3px] border-ink shadow-hard-4 bg-white touch-none cursor-crosshair"
               />
             </div>
 
@@ -387,8 +387,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                     soundFX.playOptionSelect();
                     setEraser(false);
                   }}
-                  className={`px-2.5 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
-                    !eraser ? 'bg-[#FFBE0B]' : 'bg-slate-50'
+                  className={`px-2.5 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
+                    !eraser ? 'bg-sun' : 'bg-slate-50'
                   }`}
                 >
                   <Pencil className="w-3.5 h-3.5" /> Lápiz
@@ -399,8 +399,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                     soundFX.playOptionSelect();
                     setEraser(true);
                   }}
-                  className={`px-2.5 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
-                    eraser ? 'bg-[#FFBE0B]' : 'bg-slate-50'
+                  className={`px-2.5 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold flex items-center gap-1 cursor-pointer ${
+                    eraser ? 'bg-sun' : 'bg-slate-50'
                   }`}
                 >
                   <Eraser className="w-3.5 h-3.5" /> Borrar
@@ -417,12 +417,12 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                       soundFX.playOptionSelect();
                       setBrushSize(s);
                     }}
-                    className={`w-7 h-7 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center cursor-pointer ${
-                      brushSize === s ? 'bg-[#2EC4B6]' : 'bg-slate-50'
+                    className={`w-7 h-7 rounded-lg border-2 border-ink flex items-center justify-center cursor-pointer ${
+                      brushSize === s ? 'bg-mint' : 'bg-slate-50'
                     }`}
                   >
                     <span
-                      className="rounded-full bg-[#1E1B4B] block"
+                      className="rounded-full bg-ink block"
                       style={{ width: s * 0.9, height: s * 0.9 }}
                     />
                   </button>
@@ -435,7 +435,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   disabled={!canUndo}
                   onClick={handleUndo}
                   title="Deshacer"
-                  className="p-1.5 rounded-xl border-2 border-[#1E1B4B] bg-sky-100 disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded-xl border-2 border-ink bg-sky-100 disabled:opacity-40 cursor-pointer"
                 >
                   <Undo2 className="w-4 h-4" />
                 </button>
@@ -443,7 +443,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   type="button"
                   onClick={handleClear}
                   title="Limpiar"
-                  className="p-1.5 rounded-xl border-2 border-[#1E1B4B] bg-rose-100 text-rose-800 cursor-pointer"
+                  className="p-1.5 rounded-xl border-2 border-ink bg-rose-100 text-rose-800 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -464,8 +464,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                       setInkColor(c);
                       setEraser(false);
                     }}
-                    className={`w-6 h-6 rounded-full border-2 border-[#1E1B4B] cursor-pointer ${
-                      active ? 'scale-115 ring-2 ring-[#FFBE0B]' : ''
+                    className={`w-6 h-6 rounded-full border-2 border-ink cursor-pointer ${
+                      active ? 'scale-115 ring-2 ring-sun' : ''
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -478,7 +478,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         <button
           type="button"
           onClick={handleSave}
-          className="arcade-btn w-full py-3 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+          className="arcade-btn w-full py-3 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
         >
           <Check className="w-5 h-5" />
           Guardar Avatar

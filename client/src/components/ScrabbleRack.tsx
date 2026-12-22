@@ -208,11 +208,11 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
     <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 sm:p-5 space-y-2.5 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-          <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase">
+          <span className="px-2.5 sm:px-3 py-1 rounded-full bg-brand text-ink border-2 border-ink font-display font-bold text-xs uppercase">
             Adivina ({wordLength} letras)
           </span>
           {wordCategory && (
-            <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
+            <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-ink font-extrabold text-xs text-indigo-950">
               Pista: {wordCategory}
             </span>
           )}
@@ -227,7 +227,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               soundFX.playBomb();
               onUseBomb();
             }}
-            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl bg-sun text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Bomb className="w-4 h-4 shrink-0" />
             {bombUsed ? 'Bomba usada' : 'Bomba (-25%)'}
@@ -264,7 +264,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
         </div>
       </div>
 
-      <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+      <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs font-extrabold uppercase tracking-wide text-slate-600">
         <span>Teclado:</span>
         <span>Letras para colocar</span>
         <span>·</span>
@@ -296,8 +296,8 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   ? `Quitar letra ${tile.letter} de la posición ${idx + 1}`
                   : `Posición ${idx + 1} vacía`
               }
-              className={`w-10 h-12 sm:w-12 sm:h-14 lg:w-10 lg:h-12 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl lg:text-2xl font-bold transition-all ${wrongFlash
-                  ? 'bg-rose-400 text-white border-[3px] border-[#1E1B4B]'
+              className={`w-10 h-[clamp(3rem,6.5dvh,3.75rem)] sm:w-12 sm:h-14 lg:w-10 lg:h-12 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl lg:text-2xl font-bold transition-all ${wrongFlash
+                  ? 'bg-rose-600 text-white border-[3px] border-ink'
                   : tile
                     ? 'scrabble-tile cursor-pointer animate-pop-in'
                     : 'bg-indigo-50 border-[3px] border-dashed border-indigo-400 text-transparent'
@@ -330,7 +330,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   <div
                     key={tile.id}
                     aria-hidden="true"
-                    className="h-12 sm:h-13 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 flex items-center justify-center text-rose-300 font-display text-lg sm:text-xl line-through select-none"
+                    className="h-[clamp(3rem,7dvh,4.25rem)] sm:h-13 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 flex items-center justify-center text-rose-300 font-display text-lg sm:text-xl line-through select-none"
                   >
                     {tile.letter}
                   </div>
@@ -341,7 +341,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                 return (
                   <div
                     key={tile.id}
-                    className="h-12 sm:h-13 rounded-xl border-[2.5px] border-indigo-200 bg-indigo-50/70"
+                    className="h-[clamp(3rem,7dvh,4.25rem)] sm:h-13 rounded-xl border-[2.5px] border-indigo-200 bg-indigo-50/70"
                   />
                 );
               }
@@ -352,7 +352,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   type="button"
                   onClick={() => placeTile(tile.id)}
                   aria-label={`Colocar letra ${tile.letter}`}
-                  className={`scrabble-tile h-12 sm:h-13 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl cursor-pointer select-none ${shuffleCount > 0 ? 'animate-pop-in' : ''
+                  className={`scrabble-tile h-[clamp(3rem,7dvh,4.25rem)] sm:h-13 rounded-xl flex items-center justify-center font-bold text-xl sm:text-2xl cursor-pointer select-none ${shuffleCount > 0 ? 'animate-pop-in' : ''
                     }`}
                 >
                   {tile.letter}
@@ -366,20 +366,20 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="give-up-title"
-          className="fixed inset-0 z-50 bg-[#1E1B4B]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setConfirmGiveUp(false)}
         >
           <div
             className="arcade-card rounded-3xl p-5 max-w-sm w-full text-center space-y-4 animate-pop-in bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-300 border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
-              <Flag className="w-7 h-7 text-[#1E1B4B]" />
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-300 border-[3px] border-ink shadow-hard-4 flex items-center justify-center">
+              <Flag className="w-7 h-7 text-ink" />
             </div>
             <div className="space-y-1.5">
               <h2
                 id="give-up-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B]"
+                className="font-display text-2xl font-bold text-ink"
               >
                 ¿Rendirse en esta ronda?
               </h2>
@@ -395,7 +395,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   soundFX.playBack();
                   setConfirmGiveUp(false);
                 }}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
@@ -406,7 +406,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   soundFX.playGiveUp();
                   onGiveUp();
                 }}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-amber-300 text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-amber-300 text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Sí, rendirse
               </button>

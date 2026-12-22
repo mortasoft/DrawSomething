@@ -1,5 +1,7 @@
+// 6:5 on every device: tall enough to fill phones, still wide on desktop.
+// Keep in sync with the aspect-[6/5] boxes and .canvas-fit in the client.
 export const CANVAS_WIDTH = 960;
-export const CANVAS_HEIGHT = 640;
+export const CANVAS_HEIGHT = 800;
 export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;

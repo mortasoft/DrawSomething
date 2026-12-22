@@ -62,13 +62,13 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
 
   if (compact) {
     return (
-      <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+      <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded-full bg-[#8338EC] text-white border border-[#1E1B4B] font-display text-[11px] uppercase">
+          <span className="px-2 py-0.5 rounded-full bg-grape text-white border border-ink font-display text-xs uppercase">
             🎲 Caos
           </span>
           <span className="text-base leading-none">{current.emoji}</span>
-          <span className="font-display font-bold text-sm text-[#1E1B4B]">
+          <span className="font-display font-bold text-sm text-ink">
             {current.label}:
           </span>
           <span className="text-slate-700">{current.shortRule}</span>
@@ -79,7 +79,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
             {chaosColors.map((c) => (
               <span
                 key={c}
-                className="w-5 h-5 rounded-full border-2 border-[#1E1B4B]"
+                className="w-5 h-5 rounded-full border-2 border-ink"
                 style={{ backgroundColor: c }}
               />
             ))}
@@ -91,18 +91,18 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border-[3px] border-[#1E1B4B] p-4 text-center space-y-2 transition-colors ${
+      className={`rounded-2xl border-[3px] border-ink p-4 text-center space-y-2 transition-colors ${
         settled
           ? 'bg-gradient-to-r from-amber-100 via-fuchsia-50 to-sky-100 animate-pop-in'
           : 'bg-indigo-50'
       }`}
     >
-      <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#8338EC]">
+      <div className="text-xs font-extrabold uppercase tracking-widest text-grape">
         {settled ? '🎲 Modificador Caótico de la Ronda' : '🎲 Girando ruleta del Caos...'}
       </div>
       <div className="flex items-center justify-center gap-2.5">
         <span className="text-3xl leading-none">{current.emoji}</span>
-        <span className="font-display font-bold text-xl sm:text-2xl text-[#1E1B4B]">
+        <span className="font-display font-bold text-xl sm:text-2xl text-ink">
           {current.label}
         </span>
       </div>
@@ -114,7 +114,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
           {chaosColors.map((c) => (
             <span
               key={c}
-              className="w-7 h-7 rounded-full border-2 border-[#1E1B4B] shadow-[0_2px_0_#1E1B4B]"
+              className="w-7 h-7 rounded-full border-2 border-ink shadow-hard-2"
               style={{ backgroundColor: c }}
             />
           ))}

@@ -39,7 +39,7 @@ export const GameSummaryStats: React.FC<GameSummaryStatsProps> = ({
   if (stats.topGuesser) {
     highlights.push({
       key: 'top-guesser',
-      icon: <Target className="w-4 h-4 text-[#3A86FF]" />,
+      icon: <Target className="w-4 h-4 text-brand" />,
       title: 'Mejor adivinador',
       main: stats.topGuesser.nickname,
       detail: `${stats.topGuesser.guesserPoints} pts · ${stats.topGuesser.correctGuesses}/${stats.topGuesser.guessAttempts} aciertos${
@@ -52,7 +52,7 @@ export const GameSummaryStats: React.FC<GameSummaryStatsProps> = ({
   if (stats.bestDrawer) {
     highlights.push({
       key: 'best-drawer',
-      icon: <Palette className="w-4 h-4 text-[#FF4D6D]" />,
+      icon: <Palette className="w-4 h-4 text-coral" />,
       title: 'Mejor dibujante',
       main: stats.bestDrawer.nickname,
       detail: `${stats.bestDrawer.drawerPoints} pts · ${stats.bestDrawer.successfulDraws}/${stats.bestDrawer.draws} dibujos resueltos`,
@@ -73,49 +73,49 @@ export const GameSummaryStats: React.FC<GameSummaryStatsProps> = ({
       aria-label="Estadísticas y resumen de la partida"
       className="space-y-3"
     >
-      <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_3px_0_#1E1B4B] flex items-center gap-2">
-        <Sparkles className="w-6 h-6 text-[#FFBE0B]" />
+      <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)] flex items-center gap-2">
+        <Sparkles className="w-6 h-6 text-sun" />
         Resumen y estadísticas
       </h2>
 
       <div className="arcade-card rounded-3xl p-4 sm:p-6 bg-white space-y-4">
         {/* Global stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50 p-3 text-center">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="rounded-2xl border-2 border-ink bg-indigo-50 p-3 text-center">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
               Dibujos
             </div>
-            <div className="font-display font-bold text-2xl text-[#1E1B4B]">
+            <div className="font-display font-bold text-2xl text-ink">
               {stats.totalRounds}
             </div>
           </div>
-          <div className="rounded-2xl border-2 border-[#1E1B4B] bg-emerald-50 p-3 text-center">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="rounded-2xl border-2 border-ink bg-emerald-50 p-3 text-center">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
               Aciertos
             </div>
-            <div className="font-display font-bold text-2xl text-[#1E1B4B]">
+            <div className="font-display font-bold text-2xl text-ink">
               {stats.successRatePct}%
             </div>
-            <div className="text-[10px] font-extrabold text-slate-500">
+            <div className="text-xs font-extrabold text-slate-600">
               {stats.guessedRounds}/{stats.totalRounds}
             </div>
           </div>
-          <div className="rounded-2xl border-2 border-[#1E1B4B] bg-amber-50 p-3 text-center">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="rounded-2xl border-2 border-ink bg-amber-50 p-3 text-center">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
               Tiempo medio
             </div>
-            <div className="font-display font-bold text-2xl text-[#1E1B4B] inline-flex items-center gap-1">
+            <div className="font-display font-bold text-2xl text-ink inline-flex items-center gap-1">
               <Clock className="w-4 h-4" />
               {stats.averageGuessSec !== null
                 ? `${stats.averageGuessSec}s`
                 : '—'}
             </div>
           </div>
-          <div className="rounded-2xl border-2 border-[#1E1B4B] bg-sky-50 p-3 text-center">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="rounded-2xl border-2 border-ink bg-sky-50 p-3 text-center">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
               Puntos repartidos
             </div>
-            <div className="font-display font-bold text-2xl text-[#1E1B4B] inline-flex items-center gap-1">
+            <div className="font-display font-bold text-2xl text-ink inline-flex items-center gap-1">
               <Trophy className="w-4 h-4 text-amber-500" />
               {stats.totalPointsAwarded}
             </div>
@@ -128,19 +128,19 @@ export const GameSummaryStats: React.FC<GameSummaryStatsProps> = ({
             {highlights.map((item) => (
               <div
                 key={item.key}
-                className="rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 p-3 flex items-start gap-2.5"
+                className="rounded-2xl border-2 border-ink bg-slate-50 p-3 flex items-start gap-2.5"
               >
-                <div className="w-8 h-8 shrink-0 rounded-xl bg-white border-2 border-[#1E1B4B] flex items-center justify-center">
+                <div className="w-8 h-8 shrink-0 rounded-xl bg-white border-2 border-ink flex items-center justify-center">
                   {item.icon}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                     {item.title}
                   </div>
-                  <div className="font-display font-bold text-base text-[#1E1B4B] truncate">
+                  <div className="font-display font-bold text-base text-ink truncate">
                     {item.main}
                   </div>
-                  <div className="text-[11px] font-extrabold text-slate-600">
+                  <div className="text-xs font-extrabold text-slate-600">
                     {item.detail}
                   </div>
                 </div>
@@ -151,47 +151,47 @@ export const GameSummaryStats: React.FC<GameSummaryStatsProps> = ({
 
         {/* Per-player breakdown */}
         <div className="space-y-2">
-          <h3 className="font-display text-lg font-bold text-[#1E1B4B]">
+          <h3 className="font-display text-lg font-bold text-ink">
             Rendimiento por jugador
           </h3>
           <div className="space-y-1.5">
             {stats.players.map((player, idx) => (
               <div
                 key={player.playerId}
-                className="rounded-2xl border-2 border-[#1E1B4B] bg-white p-3 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3"
+                className="rounded-2xl border-2 border-ink bg-white p-3 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3"
               >
                 <div className="flex items-center gap-2 min-w-[160px]">
-                  <span className="w-7 h-7 shrink-0 rounded-lg bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center font-display font-bold text-xs">
+                  <span className="w-7 h-7 shrink-0 rounded-lg bg-sun border-2 border-ink flex items-center justify-center font-display font-bold text-xs">
                     #{idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-base text-[#1E1B4B] truncate">
+                    <div className="font-display font-bold text-base text-ink truncate">
                       {player.nickname}
                     </div>
-                    <div className="text-[10px] font-extrabold text-slate-500">
+                    <div className="text-xs font-extrabold text-slate-600">
                       {player.score} pts totales
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5 text-[11px] font-extrabold text-[#1E1B4B]">
-                  <span className="px-2 py-1 rounded-lg bg-white border-2 border-[#1E1B4B]">
+                <div className="flex flex-wrap gap-1.5 text-xs font-extrabold text-ink">
+                  <span className="px-2 py-1 rounded-lg bg-white border-2 border-ink">
                     🎯 {player.correctGuesses}/{player.guessAttempts} aciertos (
                     {player.accuracyPct}%)
                   </span>
-                  <span className="px-2 py-1 rounded-lg bg-sky-50 border-2 border-[#1E1B4B]">
+                  <span className="px-2 py-1 rounded-lg bg-sky-50 border-2 border-ink">
                     🔎 +{player.guesserPoints} adivinando
                   </span>
-                  <span className="px-2 py-1 rounded-lg bg-amber-50 border-2 border-[#1E1B4B]">
+                  <span className="px-2 py-1 rounded-lg bg-amber-50 border-2 border-ink">
                     🎨 +{player.drawerPoints} dibujando (
                     {player.successfulDraws}/{player.draws})
                   </span>
                   {player.averageGuessSec !== null && (
-                    <span className="px-2 py-1 rounded-lg bg-white border-2 border-[#1E1B4B]">
+                    <span className="px-2 py-1 rounded-lg bg-white border-2 border-ink">
                       ⚡ media {player.averageGuessSec}s
                     </span>
                   )}
                   {player.bestStreak > 1 && (
-                    <span className="px-2 py-1 rounded-lg bg-orange-50 border-2 border-[#1E1B4B]">
+                    <span className="px-2 py-1 rounded-lg bg-orange-50 border-2 border-ink">
                       🔥 racha ×{player.bestStreak}
                     </span>
                   )}

@@ -432,7 +432,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="arcade-card rounded-3xl px-8 py-6 text-center">
-          <p className="font-display font-bold text-lg text-[#1E1B4B]">
+          <p className="font-display font-bold text-lg text-ink">
             Verificando sesión de administrador...
           </p>
         </div>
@@ -445,19 +445,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       <div className="min-h-screen flex flex-col items-center justify-center p-4 py-8">
         <div className="w-full max-w-md space-y-5 animate-pop-in">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sun border-[3px] border-ink shadow-hard-3 text-xs sm:text-sm font-extrabold uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" />
               Zona de Administrador
             </div>
-            <h1 className="text-4xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_0_#1E1B4B]">
-              Dibuja<span className="text-[#FFBE0B]">Ya!</span>
+            <h1 className="text-4xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_0_var(--color-ink)]">
+              Dibuja<span className="text-sun">Ya!</span>
             </h1>
           </div>
 
           <div className="arcade-card rounded-3xl p-6 sm:p-8 space-y-5">
             <div className="space-y-1">
               <h2 className="font-display text-2xl font-bold flex items-center gap-2">
-                <ShieldCheck className="w-6 h-6 text-[#FF4D6D]" />
+                <ShieldCheck className="w-6 h-6 text-coral" />
                 Administración de Palabras
               </h2>
               <p className="text-sm font-bold text-slate-600">
@@ -466,7 +466,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               </p>
             </div>
 
-            <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-bold text-indigo-950 text-center">
+            <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-ink text-xs font-bold text-indigo-950 text-center">
               Solo la cuenta de Google configurada como administradora puede
               entrar a este panel.
             </div>
@@ -480,7 +480,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             <div className="space-y-2.5 pt-1">
               <a
                 href="/api/auth/google?redirect=/admin"
-                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogIn className="w-5 h-5" />
                 Iniciar sesión con Google
@@ -488,7 +488,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <button
                 type="button"
                 onClick={onBackToGame}
-                className="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-base flex items-center justify-center gap-2 cursor-pointer"
+                className="arcade-btn w-full py-2.5 px-4 rounded-2xl bg-white text-ink font-display font-bold text-base flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Volver al juego
@@ -505,8 +505,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       {/* Header */}
       <header className="arcade-card rounded-3xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6 text-[#1E1B4B]" />
+          <div className="w-11 h-11 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6 text-ink" />
           </div>
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
@@ -523,7 +523,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
           <button
             type="button"
             onClick={onBackToGame}
-            className="arcade-btn px-4 py-2 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+            className="arcade-btn px-4 py-2 rounded-2xl bg-white text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             Volver al juego
@@ -543,10 +543,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 animate-pop-in">
           <div
-            className={`px-4 py-3 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] font-display font-bold text-sm flex items-center gap-2 ${
+            className={`px-4 py-3 rounded-2xl border-[3px] border-ink shadow-hard-4 font-display font-bold text-sm flex items-center gap-2 ${
               toast.type === 'success'
-                ? 'bg-[#06D6A0] text-[#1E1B4B]'
-                : 'bg-[#FF4D6D] text-white'
+                ? 'bg-mint text-ink'
+                : 'bg-coral text-ink'
             }`}
           >
             {toast.type === 'success' ? (
@@ -564,12 +564,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         <div className="arcade-card-sm rounded-2xl p-4 bg-white">
           <div className="flex items-center justify-between text-slate-600 text-xs font-extrabold uppercase">
             <span>Total de palabras</span>
-            <BookOpen className="w-4 h-4 text-[#3A86FF]" />
+            <BookOpen className="w-4 h-4 text-brand" />
           </div>
-          <div className="font-display text-3xl font-bold mt-1 text-[#1E1B4B]">
+          <div className="font-display text-3xl font-bold mt-1 text-ink">
             {stats.total}
           </div>
-          <p className="text-xs font-bold text-slate-500 mt-0.5">
+          <p className="text-xs font-bold text-slate-600 mt-0.5">
             En ambos idiomas
           </p>
         </div>
@@ -577,11 +577,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         <div className="arcade-card-sm rounded-2xl p-4 bg-amber-50">
           <div className="flex items-center justify-between text-amber-900 text-xs font-extrabold uppercase">
             <span>Español (ES)</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] text-[10px]">
+            <span className="px-2 py-0.5 rounded-full bg-sun border-2 border-ink text-xs">
               ES
             </span>
           </div>
-          <div className="font-display text-3xl font-bold mt-1 text-[#1E1B4B]">
+          <div className="font-display text-3xl font-bold mt-1 text-ink">
             {stats.byLanguage.es.total}
           </div>
           <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -593,11 +593,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         <div className="arcade-card-sm rounded-2xl p-4 bg-sky-50">
           <div className="flex items-center justify-between text-sky-900 text-xs font-extrabold uppercase">
             <span>English (EN)</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] text-[10px]">
+            <span className="px-2 py-0.5 rounded-full bg-brand text-ink border-2 border-ink text-xs">
               EN
             </span>
           </div>
-          <div className="font-display text-3xl font-bold mt-1 text-[#1E1B4B]">
+          <div className="font-display text-3xl font-bold mt-1 text-ink">
             {stats.byLanguage.en.total}
           </div>
           <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -609,9 +609,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         <div className="arcade-card-sm rounded-2xl p-4 bg-emerald-50">
           <div className="flex items-center justify-between text-emerald-900 text-xs font-extrabold uppercase">
             <span>Categorías</span>
-            <Layers className="w-4 h-4 text-[#059669]" />
+            <Layers className="w-4 h-4 text-mint-dark" />
           </div>
-          <div className="font-display text-3xl font-bold mt-1 text-[#1E1B4B]">
+          <div className="font-display text-3xl font-bold mt-1 text-ink">
             {totalCategoryCount}
           </div>
           <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -624,7 +624,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       <section className="arcade-card rounded-3xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Language tabs */}
-          <div className="inline-flex rounded-2xl border-[3px] border-[#1E1B4B] bg-indigo-50 p-1 gap-1">
+          <div className="inline-flex rounded-2xl border-[3px] border-ink bg-indigo-50 p-1 gap-1">
             {(
               [
                 { value: '', label: 'Todos' },
@@ -638,7 +638,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 onClick={() => setFilterLanguage(tab.value)}
                 className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm transition-colors cursor-pointer ${
                   filterLanguage === tab.value
-                    ? 'bg-[#FFBE0B] text-[#1E1B4B] border-2 border-[#1E1B4B]'
+                    ? 'bg-sun text-ink border-2 border-ink'
                     : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
                 }`}
               >
@@ -652,7 +652,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             <button
               type="button"
               onClick={openCreateModal}
-              className="arcade-btn px-4 py-2 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+              className="arcade-btn px-4 py-2 rounded-2xl bg-mint text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Nueva palabra
@@ -660,7 +660,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             <button
               type="button"
               onClick={openBulkModal}
-              className="arcade-btn px-4 py-2 rounded-2xl bg-[#2EC4B6] text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+              className="arcade-btn px-4 py-2 rounded-2xl bg-mint text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
             >
               <FileUp className="w-4 h-4" />
               Importar lista
@@ -668,7 +668,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             <button
               type="button"
               onClick={() => setResetModalOpen(true)}
-              className="arcade-btn px-3.5 py-2 rounded-2xl bg-slate-100 text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+              className="arcade-btn px-3.5 py-2 rounded-2xl bg-slate-100 text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Restaurar
@@ -679,13 +679,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         {/* Secondary filters */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Buscar palabra o categoría..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-indigo-50/60 font-bold text-sm focus:outline-none focus:bg-white focus:ring-3 focus:ring-[#FFBE0B]/60"
+              className="w-full pl-10 pr-9 py-2.5 rounded-2xl border-[2.5px] border-ink bg-indigo-50/60 font-bold text-sm focus:outline-none focus:bg-white focus:ring-3 focus:ring-sun/60"
             />
             {searchInput && (
               <button
@@ -705,7 +705,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             onChange={(e) =>
               setFilterDifficulty(e.target.value as WordDifficulty | '')
             }
-            className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/60"
+            className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/60"
           >
             <option value="">Todas las dificultades</option>
             <option value="easy">Fácil (100 pts)</option>
@@ -716,7 +716,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             aria-label="Filtrar por categoría"
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/60"
+            className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/60"
           >
             <option value="">Todas las categorías</option>
             {availableCategories.map((cat) => (
@@ -732,7 +732,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
           <span>
             Mostrando {words.length} de {stats.total} palabras
           </span>
-          {loadingWords && <span className="text-[#3A86FF]">Actualizando...</span>}
+          {loadingWords && <span className="text-brand-dark">Actualizando...</span>}
         </div>
 
         {/* Words Table (desktop) & Cards (mobile) */}
@@ -741,17 +741,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             <p className="font-display font-bold text-lg text-slate-700">
               No hay palabras que coincidan con los filtros
             </p>
-            <p className="text-sm font-bold text-slate-500">
+            <p className="text-sm font-bold text-slate-600">
               Prueba limpiando la búsqueda o agrega una nueva palabra.
             </p>
           </div>
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden md:block overflow-x-auto rounded-2xl border-[2.5px] border-[#1E1B4B]">
+            <div className="hidden md:block overflow-x-auto rounded-2xl border-[2.5px] border-ink">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-indigo-50 border-b-[2.5px] border-[#1E1B4B] text-xs font-extrabold uppercase text-indigo-950">
+                  <tr className="bg-indigo-50 border-b-[2.5px] border-ink text-xs font-extrabold uppercase text-indigo-950">
                     <th className="py-3 px-4">Palabra</th>
                     <th className="py-3 px-4">Categoría</th>
                     <th className="py-3 px-4">Idioma</th>
@@ -767,7 +767,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                     >
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-display font-bold text-base tracking-wide text-[#1E1B4B]">
+                          <span className="font-display font-bold text-base tracking-wide text-ink">
                             {item.word}
                           </span>
                           {item.normalized !== item.word && (
@@ -775,22 +775,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                               {item.normalized}
                             </span>
                           )}
-                          <span className="text-xs font-extrabold text-slate-400">
+                          <span className="text-xs font-extrabold text-slate-500">
                             {item.normalized.length} letras
                           </span>
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <span className="inline-block px-2.5 py-1 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B]/20 text-xs font-extrabold text-indigo-950">
+                        <span className="inline-block px-2.5 py-1 rounded-xl bg-indigo-50 border-2 border-ink/20 text-xs font-extrabold text-indigo-950">
                           {item.category}
                         </span>
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold ${
+                          className={`inline-block px-2.5 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold ${
                             item.language === 'es'
-                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                              : 'bg-[#3A86FF] text-white'
+                              ? 'bg-sun text-ink'
+                              : 'bg-brand text-ink'
                           }`}
                         >
                           {item.language.toUpperCase()}
@@ -798,10 +798,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold ${
+                          className={`inline-block px-2.5 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold ${
                             item.difficulty === 'easy'
                               ? 'bg-emerald-200 text-emerald-950'
-                              : 'bg-[#FF4D6D] text-white'
+                              : 'bg-coral text-ink'
                           }`}
                         >
                           {item.difficulty === 'easy'
@@ -815,7 +815,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                             type="button"
                             onClick={() => openEditModal(item)}
                             aria-label={`Editar ${item.word}`}
-                            className="arcade-btn px-3 py-1.5 rounded-xl bg-amber-100 text-[#1E1B4B] font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
+                            className="arcade-btn px-3 py-1.5 rounded-xl bg-amber-100 text-ink font-display font-bold text-xs flex items-center gap-1 cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             Editar
@@ -842,42 +842,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               {words.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl border-[2.5px] border-[#1E1B4B] p-3.5 bg-white flex items-center justify-between gap-3"
+                  className="rounded-2xl border-[2.5px] border-ink p-3.5 bg-white flex items-center justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-display font-bold text-lg text-[#1E1B4B]">
+                      <span className="font-display font-bold text-lg text-ink">
                         {item.word}
                       </span>
                       {item.normalized !== item.word && (
-                        <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                           {item.normalized}
                         </span>
                       )}
-                      <span className="text-xs font-extrabold text-slate-400">
+                      <span className="text-xs font-extrabold text-slate-500">
                         {item.normalized.length} letras
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] text-[10px] font-extrabold ${
+                        className={`px-2 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold ${
                           item.language === 'es'
-                            ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                            : 'bg-[#3A86FF] text-white'
+                            ? 'bg-sun text-ink'
+                            : 'bg-brand text-ink'
                         }`}
                       >
                         {item.language.toUpperCase()}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] text-[10px] font-extrabold ${
+                        className={`px-2 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold ${
                           item.difficulty === 'easy'
                             ? 'bg-emerald-200 text-emerald-950'
-                            : 'bg-[#FF4D6D] text-white'
+                            : 'bg-coral text-ink'
                         }`}
                       >
                         {item.difficulty === 'easy' ? 'Fácil 100' : 'Difícil 200'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-[11px] font-extrabold text-indigo-950">
+                      <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-xs font-extrabold text-indigo-950">
                         {item.category}
                       </span>
                     </div>
@@ -887,7 +887,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                       type="button"
                       onClick={() => openEditModal(item)}
                       aria-label={`Editar ${item.word}`}
-                      className="arcade-btn p-2 rounded-xl bg-amber-100 text-[#1E1B4B] cursor-pointer"
+                      className="arcade-btn p-2 rounded-xl bg-amber-100 text-ink cursor-pointer"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -939,7 +939,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 <span
                   className={`text-xs font-extrabold ${
                     previewLengthOk || formWord.trim() === ''
-                      ? 'text-slate-500'
+                      ? 'text-slate-600'
                       : 'text-rose-600'
                   }`}
                 >
@@ -954,13 +954,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 onChange={(e) => setFormWord(e.target.value)}
                 placeholder="Ej. MARIPOSA"
                 autoFocus
-                className="w-full px-4 py-3 rounded-2xl border-[3px] border-[#1E1B4B] bg-indigo-50/70 font-display font-bold text-xl uppercase tracking-wider focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#FFBE0B]/60"
+                className="w-full px-4 py-3 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-display font-bold text-xl uppercase tracking-wider focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
               />
 
               {/* Live Scrabble preview */}
               <div className="min-h-11 rounded-2xl bg-indigo-50 border-2 border-indigo-200 px-3 py-2 flex flex-wrap items-center gap-1.5">
                 {previewNormalized.length === 0 ? (
-                  <span className="text-xs font-bold text-slate-400">
+                  <span className="text-xs font-bold text-slate-500">
                     Vista previa en fichas Scrabble...
                   </span>
                 ) : (
@@ -988,7 +988,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                   id="word-language"
                   value={formLanguage}
                   onChange={(e) => setFormLanguage(e.target.value as Language)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/60"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/60"
                 >
                   <option value="es">Español (ES)</option>
                   <option value="en">English (EN)</option>
@@ -1008,7 +1008,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                   onChange={(e) =>
                     setFormDifficulty(e.target.value as WordDifficulty)
                   }
-                  className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/60"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-[2.5px] border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/60"
                 >
                   <option value="easy">Fácil · 100 pts</option>
                   <option value="hard">Difícil · 200 pts</option>
@@ -1035,7 +1035,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                     ? 'Ej. Animales, Comida, Objetos...'
                     : 'Ej. Animals, Food, Objects...'
                 }
-                className="w-full px-4 py-2.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/60"
+                className="w-full px-4 py-2.5 rounded-2xl border-[2.5px] border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/60"
               />
               <datalist id="admin-category-suggestions">
                 {modalCategories.map((cat) => (
@@ -1054,14 +1054,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <button
                 type="button"
                 onClick={() => setWordModalOpen(false)}
-                className="arcade-btn px-4 py-2.5 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2.5 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={savingWord}
-                className="arcade-btn px-5 py-2.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-5 py-2.5 rounded-2xl bg-sun text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {savingWord
                   ? 'Guardando...'
@@ -1113,7 +1113,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 <select
                   value={bulkLanguage}
                   onChange={(e) => setBulkLanguage(e.target.value as Language)}
-                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm"
+                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-ink bg-white font-bold text-sm"
                 >
                   <option value="es">Español</option>
                   <option value="en">English</option>
@@ -1128,7 +1128,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                   onChange={(e) =>
                     setBulkDifficulty(e.target.value as WordDifficulty)
                   }
-                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm"
+                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-ink bg-white font-bold text-sm"
                 >
                   <option value="easy">Fácil (100 pts)</option>
                   <option value="hard">Difícil (200 pts)</option>
@@ -1143,7 +1143,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                   maxLength={40}
                   value={bulkCategory}
                   onChange={(e) => setBulkCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-sm"
+                  className="w-full px-3 py-2 rounded-xl border-[2.5px] border-ink bg-white font-bold text-sm"
                 />
               </div>
             </div>
@@ -1153,7 +1153,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
               placeholder={'CABAÑA, Lugares\nKOALA, Animales\nCOMETA'}
-              className="w-full p-3.5 rounded-2xl border-[2.5px] border-[#1E1B4B] bg-indigo-50/60 font-mono text-sm font-bold focus:outline-none focus:bg-white focus:ring-3 focus:ring-[#FFBE0B]/60"
+              className="w-full p-3.5 rounded-2xl border-[2.5px] border-ink bg-indigo-50/60 font-mono text-sm font-bold focus:outline-none focus:bg-white focus:ring-3 focus:ring-sun/60"
             />
 
             {bulkError && (
@@ -1163,7 +1163,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             )}
 
             {bulkResult && (
-              <div className="rounded-2xl border-[2.5px] border-[#1E1B4B] bg-indigo-50 p-3.5 space-y-2 text-xs font-bold">
+              <div className="rounded-2xl border-[2.5px] border-ink bg-indigo-50 p-3.5 space-y-2 text-xs font-bold">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-emerald-800 font-extrabold">
                     Agregadas: {bulkResult.added.length}
@@ -1188,14 +1188,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <button
                 type="button"
                 onClick={() => setBulkModalOpen(false)}
-                className="arcade-btn px-4 py-2.5 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2.5 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cerrar
               </button>
               <button
                 type="submit"
                 disabled={bulkLoading}
-                className="arcade-btn px-5 py-2.5 rounded-2xl bg-[#2EC4B6] text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-5 py-2.5 rounded-2xl bg-mint text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {bulkLoading ? 'Importando...' : 'Importar palabras'}
               </button>
@@ -1213,7 +1213,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             </h2>
             <p className="text-sm font-bold text-slate-700">
               ¿Seguro que deseas eliminar{' '}
-              <span className="font-display font-bold text-[#1E1B4B]">
+              <span className="font-display font-bold text-ink">
                 "{deleteTarget.word}"
               </span>{' '}
               ({deleteTarget.language.toUpperCase()} ·{' '}
@@ -1223,7 +1223,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="arcade-btn px-4 py-2 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1231,7 +1231,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="arcade-btn px-4 py-2 rounded-2xl bg-[#FF4D6D] text-white font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2 rounded-2xl bg-coral text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {deleting ? 'Eliminando...' : 'Sí, eliminar'}
               </button>
@@ -1244,7 +1244,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       {resetModalOpen && (
         <div className="fixed inset-0 z-50 bg-indigo-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="arcade-card rounded-3xl w-full max-w-md p-6 space-y-4 animate-pop-in">
-            <h2 className="font-display text-2xl font-bold text-[#1E1B4B]">
+            <h2 className="font-display text-2xl font-bold text-ink">
               Restaurar catálogo inicial
             </h2>
             <p className="text-sm font-bold text-slate-700">
@@ -1255,7 +1255,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <button
                 type="button"
                 onClick={() => setResetModalOpen(false)}
-                className="arcade-btn px-4 py-2 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
@@ -1263,7 +1263,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 type="button"
                 disabled={resetting}
                 onClick={handleResetDefaults}
-                className="arcade-btn px-4 py-2 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn px-4 py-2 rounded-2xl bg-sun text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {resetting ? 'Restaurando...' : 'Confirmar restauración'}
               </button>

@@ -569,7 +569,7 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
   };
 
   return (
-    <div className="relative w-full aspect-[3/2] bg-white rounded-2xl sm:rounded-3xl border-[3px] border-[#1E1B4B] shadow-[0_6px_0_#1E1B4B] overflow-hidden select-none touch-none">
+    <div className="relative w-full aspect-[6/5] bg-white rounded-2xl sm:rounded-3xl border-[3px] border-ink shadow-hard-6 overflow-hidden select-none touch-none">
       <canvas
         ref={visibleCanvasRef}
         width={CANVAS_WIDTH}
@@ -591,8 +591,8 @@ export const DrawingCanvas: React.FC<DrawingCanvasProps> = ({
         }`}
       />
       {locked && lockMessage && (
-        <div className="absolute inset-0 bg-[#1E1B4B]/20 backdrop-blur-[1px] flex items-center justify-center p-4 pointer-events-none">
-          <div className="px-4 py-2.5 rounded-2xl bg-white/95 border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] font-display font-bold text-sm sm:text-base text-[#1E1B4B] animate-pop-in">
+        <div className="absolute inset-0 bg-ink/20 backdrop-blur-[1px] flex items-center justify-center p-4 pointer-events-none">
+          <div className="px-4 py-2.5 rounded-2xl bg-white/95 border-[3px] border-ink shadow-hard-4 font-display font-bold text-sm sm:text-base text-ink animate-pop-in">
             {lockMessage}
           </div>
         </div>

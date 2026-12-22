@@ -287,7 +287,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="relative rounded-2xl border-[3px] border-[#1E1B4B] overflow-hidden bg-white aspect-[3/2]">
+      <div className="relative rounded-2xl border-[3px] border-ink overflow-hidden bg-white aspect-[6/5]">
         <canvas
           ref={canvasRef}
           width={CANVAS_WIDTH}
@@ -295,14 +295,14 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
           className="w-full h-full block"
         />
         {timeline.totalUnits === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-slate-400">
+          <div className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-slate-500">
             Sin trazos en esta ronda
           </div>
         )}
         {compact && timeline.totalUnits > 0 && (
           <div className="absolute left-0 right-0 bottom-0 h-1.5 bg-slate-200/70 pointer-events-none">
             <div
-              className="h-full bg-[#FFBE0B] transition-[width] duration-75"
+              className="h-full bg-sun transition-[width] duration-75"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
@@ -312,7 +312,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
             type="button"
             onClick={handleRestart}
             title="Repetir timelapse"
-            className="absolute bottom-2 right-2 px-2.5 py-1 rounded-xl bg-[#FFBE0B] border-2 border-[#1E1B4B] text-[#1E1B4B] font-display font-bold text-xs flex items-center gap-1 shadow-[0_2px_0_#1E1B4B] cursor-pointer hover:brightness-105"
+            className="absolute bottom-2 right-2 px-2.5 py-1 rounded-xl bg-sun border-2 border-ink text-ink font-display font-bold text-xs flex items-center gap-1 shadow-hard-2 cursor-pointer hover:brightness-105"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Replay
@@ -325,7 +325,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
           <button
             type="button"
             onClick={handleTogglePlay}
-            className="arcade-btn px-3 py-2 rounded-xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="arcade-btn px-3 py-2 rounded-xl bg-mint text-ink font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             {playing ? (
               <>
@@ -343,7 +343,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
             type="button"
             onClick={handleRestart}
             title="Reiniciar"
-            className="arcade-btn p-2 rounded-xl bg-slate-100 text-[#1E1B4B] cursor-pointer"
+            className="arcade-btn p-2 rounded-xl bg-slate-100 text-ink cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -355,7 +355,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
             value={Math.round(progress * 1000)}
             onChange={(e) => handleScrub(Number(e.target.value) / 1000)}
             aria-label="Progreso del timelapse"
-            className="flex-1 min-w-[100px] accent-[#FF4D6D] cursor-pointer"
+            className="flex-1 min-w-[100px] accent-coral cursor-pointer"
           />
 
           <div className="flex items-center gap-1">
@@ -367,9 +367,9 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
                   soundFX.playOptionSelect();
                   setSpeed(s);
                 }}
-                className={`px-2 py-1.5 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-xs cursor-pointer ${
+                className={`px-2 py-1.5 rounded-xl border-2 border-ink font-display font-bold text-xs cursor-pointer ${
                   speed === s
-                    ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                    ? 'bg-sun text-ink'
                     : 'bg-slate-50 text-slate-700'
                 }`}
               >
@@ -382,7 +382,7 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
             <button
               type="button"
               onClick={handleDownload}
-              className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               PNG

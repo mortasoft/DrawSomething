@@ -88,7 +88,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
         {bubbles.map((bubble) => (
           <div
             key={bubble.id}
-            className="animate-pop-in inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white border-2 border-[#1E1B4B] shadow-[0_2px_0_#1E1B4B] text-xs font-extrabold max-w-[85%]"
+            className="animate-pop-in inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-white border-2 border-ink shadow-hard-2 text-xs font-extrabold max-w-[85%]"
           >
             <PlayerAvatarBadge
               nickname={bubble.nickname}
@@ -96,7 +96,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
               avatar={bubble.avatar}
               size="xs"
             />
-            <span className="text-slate-500 shrink-0">{bubble.nickname}:</span>
+            <span className="text-slate-600 shrink-0">{bubble.nickname}:</span>
             <span className="truncate">{bubble.text}</span>
           </div>
         ))}
@@ -113,16 +113,16 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
           onContextMenu={(e) => e.preventDefault()}
           aria-label="Reacciones y mensajes rápidos"
           aria-expanded={open}
-          className="pointer-events-auto arcade-btn min-h-[44px] px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer select-none touch-manipulation"
+          className="pointer-events-auto arcade-btn min-h-[44px] px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer select-none touch-manipulation"
         >
-          <SmilePlus className="w-4 h-4 text-[#FF4D6D]" />
+          <SmilePlus className="w-4 h-4 text-coral" />
           <span className="hidden sm:inline">Reaccionar</span>
         </button>
 
         {open && (
           <div className="pointer-events-auto arcade-card rounded-2xl p-3 w-72 max-w-[calc(100vw-2.5rem)] space-y-2.5 animate-pop-in select-none">
             <div className="space-y-1.5">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 Reacción
               </div>
               <div className="grid grid-cols-6 gap-1">
@@ -136,7 +136,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
                       setOpen(false);
                     }}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="min-h-[44px] py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-amber-50 hover:bg-amber-100 text-xl leading-none transition-transform hover:scale-105 cursor-pointer select-none touch-manipulation flex items-center justify-center"
+                    className="min-h-[44px] py-1.5 rounded-xl border-2 border-ink bg-amber-50 hover:bg-amber-100 text-xl leading-none transition-transform hover:scale-105 cursor-pointer select-none touch-manipulation flex items-center justify-center"
                   >
                     <span className="pointer-events-none select-none" aria-hidden="true">
                       {emoji}
@@ -147,7 +147,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1">
                 <MessageCircle className="w-3 h-3" /> Mensaje rápido
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -159,7 +159,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
                       onSendMessage(message.id);
                       setOpen(false);
                     }}
-                    className="min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-sky-50 hover:bg-sky-100 font-extrabold text-[11px] transition-colors cursor-pointer select-none touch-manipulation"
+                    className="min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 border-ink bg-sky-50 hover:bg-sky-100 font-extrabold text-xs transition-colors cursor-pointer select-none touch-manipulation"
                   >
                     {message.text}
                   </button>

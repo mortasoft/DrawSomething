@@ -177,17 +177,17 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] font-display font-bold text-white ${
-                isTeamA ? 'bg-[#FF4D6D]' : 'bg-[#3A86FF]'
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border-[3px] border-ink shadow-hard-3 font-display font-bold text-ink ${
+                isTeamA ? 'bg-coral' : 'bg-brand'
               }`}
             >
               {teamId}
             </span>
             <div>
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 Equipo {teamId}
               </div>
-              <div className="font-display font-bold text-lg leading-tight text-[#1E1B4B]">
+              <div className="font-display font-bold text-lg leading-tight text-ink">
                 {team.name.trim() || (isTeamA ? 'Equipo A' : 'Equipo B')}
               </div>
             </div>
@@ -199,13 +199,13 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
               aria-label={`Quitar jugador de ${team.name || `Equipo ${teamId}`}`}
               disabled={team.players.length <= TEAM_BATTLE_MIN_PLAYERS}
               onClick={() => handleRemovePlayer(teamIndex)}
-              className="arcade-btn w-11 h-11 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
+              className="arcade-btn w-11 h-11 rounded-xl bg-white text-ink flex items-center justify-center cursor-pointer"
             >
               <Minus className="w-5 h-5" />
             </button>
             <span
               aria-live="polite"
-              className="min-w-[84px] text-center px-3 py-2 rounded-xl bg-white border-[2.5px] border-[#1E1B4B] text-xs font-extrabold"
+              className="min-w-[84px] text-center px-3 py-2 rounded-xl bg-white border-[2.5px] border-ink text-xs font-extrabold"
             >
               {team.players.length}{' '}
               {team.players.length === 1 ? 'jugador' : 'jugadores'}
@@ -215,7 +215,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
               aria-label={`Agregar jugador a ${team.name || `Equipo ${teamId}`}`}
               disabled={team.players.length >= TEAM_BATTLE_MAX_PLAYERS}
               onClick={() => handleAddPlayer(teamIndex)}
-              className="arcade-btn w-11 h-11 rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
+              className="arcade-btn w-11 h-11 rounded-xl bg-white text-ink flex items-center justify-center cursor-pointer"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -223,7 +223,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-[11px] font-extrabold uppercase tracking-wide text-slate-600">
+          <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600">
             Nombre del equipo
           </label>
           <input
@@ -233,14 +233,14 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
             aria-label={`Nombre del equipo ${teamId}`}
             onChange={(e) => handleTeamNameChange(teamIndex, e.target.value)}
             placeholder={isTeamA ? 'Equipo A' : 'Equipo B'}
-            className={`w-full px-3.5 py-2.5 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-bold text-base focus:outline-none focus:ring-4 ${
-              isTeamA ? 'focus:ring-[#FF4D6D]/30' : 'focus:ring-[#3A86FF]/30'
+            className={`w-full px-3.5 py-2.5 rounded-xl border-[2.5px] border-ink bg-white font-bold text-base focus:outline-none focus:ring-4 ${
+              isTeamA ? 'focus:ring-coral/30' : 'focus:ring-brand/30'
             }`}
           />
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-600">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-600">
             <Users className="w-3.5 h-3.5" />
             Nombre de los jugadores
           </div>
@@ -248,7 +248,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
             {team.players.map((player, idx) => (
               <div key={idx} className="flex items-center gap-2">
                 <span
-                  className={`w-7 h-7 shrink-0 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center text-xs font-extrabold ${ui.softBg} ${ui.accentText}`}
+                  className={`w-7 h-7 shrink-0 rounded-lg border-2 border-ink flex items-center justify-center text-xs font-extrabold ${ui.softBg} ${ui.accentText}`}
                 >
                   {idx + 1}
                 </span>
@@ -261,7 +261,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                   }
                   placeholder={`Jugador ${idx + 1}`}
                   aria-label={`Jugador ${idx + 1} de ${team.name || `Equipo ${teamId}`}`}
-                  className="w-full px-3 py-2 rounded-xl border-2 border-[#1E1B4B] bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-[#FFBE0B]/50"
+                  className="w-full px-3 py-2 rounded-xl border-2 border-ink bg-white font-bold text-sm focus:outline-none focus:ring-3 focus:ring-sun/50"
                 />
               </div>
             ))}
@@ -281,7 +281,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
             soundFX.playBack();
             onExit();
           }}
-          className="arcade-btn px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+          className="arcade-btn px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Volver al inicio
@@ -294,14 +294,14 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
 
       {/* Hero */}
       <div className="text-center space-y-2 animate-pop-in">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] text-xs font-extrabold uppercase tracking-wider">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-sun border-[3px] border-ink shadow-hard-3 text-xs font-extrabold uppercase tracking-wider">
           <Swords className="w-4 h-4" />
           Un solo dispositivo · 2 equipos
         </div>
-        <h1 className="font-display text-3xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_0_#1E1B4B]">
+        <h1 className="font-display text-3xl sm:text-5xl font-bold text-white drop-shadow-[0_4px_0_var(--color-ink)]">
           Batalla de 2 Equipos
         </h1>
-        <p className="text-indigo-100 font-bold text-sm sm:text-base max-w-2xl mx-auto">
+        <p className="text-white font-bold text-sm sm:text-base max-w-2xl mx-auto">
           Pasan el dispositivo, alternan turnos entre equipos y descubren el
           marcador después de cada dibujo. Sin avances automáticos.
         </p>
@@ -315,8 +315,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
 
       {config.teams[0].players.length !==
         config.teams[1].players.length && (
-        <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs sm:text-sm font-extrabold text-indigo-950">
-          <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#8338EC]" />
+        <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-2xl bg-indigo-50 border-2 border-ink text-xs sm:text-sm font-extrabold text-indigo-950">
+          <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-grape" />
           <span>
             Los equipos tienen tamaños distintos: en cada ronda ambos jugarán la
             misma cantidad de turnos ({turnsPerTeamPerRound} por equipo) y los
@@ -328,14 +328,14 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
       {/* Match settings */}
       <div className="arcade-card rounded-3xl p-4 sm:p-6 space-y-5 bg-white">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
-            <Trophy className="w-5 h-5 text-[#1E1B4B]" />
+          <div className="w-9 h-9 rounded-xl bg-sun border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
+            <Trophy className="w-5 h-5 text-ink" />
           </div>
           <div>
-            <h2 className="font-display text-xl font-bold text-[#1E1B4B]">
+            <h2 className="font-display text-xl font-bold text-ink">
               Ajustes de la batalla
             </h2>
-            <p className="text-xs font-bold text-slate-500">
+            <p className="text-xs font-bold text-slate-600">
               Configura rondas, tiempo y banco de palabras
             </p>
           </div>
@@ -362,8 +362,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                     aria-pressed={active}
                     className={`arcade-btn min-h-[44px] px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
-                        ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                        : 'bg-white text-[#1E1B4B]'
+                        ? 'bg-sun text-ink'
+                        : 'bg-white text-ink'
                     }`}
                   >
                     {rounds}
@@ -396,8 +396,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                     aria-pressed={active}
                     className={`arcade-btn min-h-[44px] px-2 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
-                        ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                        : 'bg-white text-[#1E1B4B]'
+                        ? 'bg-sun text-ink'
+                        : 'bg-white text-ink'
                     }`}
                   >
                     {duration}s
@@ -429,8 +429,8 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                     aria-pressed={active}
                     className={`arcade-btn min-h-[44px] px-3 py-2.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
                       active
-                        ? 'bg-[#2EC4B6] text-[#1E1B4B]'
-                        : 'bg-white text-[#1E1B4B]'
+                        ? 'bg-sun text-ink'
+                        : 'bg-white text-ink'
                     }`}
                   >
                     {label}
@@ -441,9 +441,9 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
           </div>
 
           {/* Info card */}
-          <div className="rounded-2xl border-2 border-[#1E1B4B] bg-amber-50 p-3.5 flex flex-col justify-center gap-1.5">
-            <div className="flex items-center gap-2 font-display font-bold text-sm text-[#1E1B4B]">
-              <Clock className="w-4 h-4 text-[#FF9F1C]" />
+          <div className="rounded-2xl border-2 border-ink bg-amber-50 p-3.5 flex flex-col justify-center gap-1.5">
+            <div className="flex items-center gap-2 font-display font-bold text-sm text-ink">
+              <Clock className="w-4 h-4 text-tangerine" />
               Resumen de la partida
             </div>
             <p className="text-xs font-bold text-slate-600 leading-relaxed">
@@ -464,7 +464,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
               <Sparkles className="w-3.5 h-3.5" />
               Categorías de palabras
             </div>
-            <span className="text-[11px] font-extrabold text-slate-500">
+            <span className="text-xs font-extrabold text-slate-600">
               {config.selectedCategories.length === 0
                 ? 'Todas las categorías'
                 : `${config.selectedCategories.length} seleccionada${
@@ -480,10 +480,10 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                 setConfig((prev) => ({ ...prev, selectedCategories: [] }));
               }}
               aria-pressed={config.selectedCategories.length === 0}
-              className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight ${
+              className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight ${
                 config.selectedCategories.length === 0
-                  ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-                  : 'bg-white text-[#1E1B4B]'
+                  ? 'bg-sun text-ink'
+                  : 'bg-white text-ink'
               }`}
             >
               🎲 Todas
@@ -497,10 +497,10 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
                   onClick={() => toggleCategory(cat.name)}
                   title={`${cat.total} palabras`}
                   aria-pressed={active}
-                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight break-words ${
+                  className={`w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer flex items-center justify-center text-center leading-tight break-words ${
                     active
-                      ? 'bg-[#8338EC] text-white'
-                      : 'bg-white text-[#1E1B4B]'
+                      ? 'bg-sun text-ink'
+                      : 'bg-white text-ink'
                   }`}
                 >
                   {cat.name}
@@ -510,7 +510,7 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
           </div>
         </div>
 
-        <p className="text-center text-[11px] font-bold text-slate-400">
+        <p className="text-center text-xs font-bold text-slate-500">
           Tu configuración y la partida en curso se guardan automáticamente en
           este dispositivo.
         </p>
@@ -518,9 +518,9 @@ export const TeamBattleSetup: React.FC<TeamBattleSetupProps> = ({
         <button
           type="button"
           onClick={handleStart}
-          className="arcade-btn w-full min-h-[56px] py-4 px-5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
+          className="arcade-btn w-full min-h-[56px] py-4 px-5 rounded-2xl bg-mint text-ink font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Play className="w-5 h-5 fill-[#1E1B4B]" />
+          <Play className="w-5 h-5 fill-ink" />
           ¡Empezar Batalla!
         </button>
       </div>

@@ -9,6 +9,7 @@ import {
   Swords,
 } from 'lucide-react';
 import { WordEntry } from '@drawsomething/shared';
+import { FitWord } from './FitWord';
 import { soundFX } from '../utils/sound';
 import {
   TEAM_UI,
@@ -66,17 +67,17 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
             soundFX.playBack();
             onExit();
           }}
-          className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+          className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
         >
           Salir
         </button>
         <div className="flex flex-wrap items-center gap-2 justify-end">
           {isTiebreak && (
-            <span className="px-3 py-1.5 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] text-xs font-extrabold">
+            <span className="px-3 py-1.5 rounded-full bg-grape text-white border-2 border-ink text-xs font-extrabold">
               ⚡ Desempate
             </span>
           )}
-          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-ink text-xs font-extrabold text-ink">
             {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
           {broadcastButton}
@@ -96,17 +97,17 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`w-7 h-7 shrink-0 rounded-lg border-2 border-[#1E1B4B] flex items-center justify-center font-display font-bold text-xs ${teamUi.badge}`}
+                  className={`w-7 h-7 shrink-0 rounded-lg border-2 border-ink flex items-center justify-center font-display font-bold text-xs ${teamUi.badge}`}
                 >
                   {teamItem.id}
                 </span>
-                <span className="font-display font-bold text-sm sm:text-base truncate text-[#1E1B4B]">
+                <span className="font-display font-bold text-sm sm:text-base truncate text-ink">
                   {teamItem.name}
                 </span>
               </div>
-              <span className="font-display font-bold text-base sm:text-xl text-[#1E1B4B] shrink-0">
+              <span className="font-display font-bold text-base sm:text-xl text-ink shrink-0">
                 {summary.totalPoints}
-                <span className="text-[10px] font-extrabold text-slate-500 ml-1">
+                <span className="text-xs font-extrabold text-slate-600 ml-1">
                   pts
                 </span>
               </span>
@@ -119,23 +120,23 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
         <div className="flex-1 flex items-center justify-center py-4">
           <div className="arcade-card rounded-3xl p-6 sm:p-10 max-w-lg w-full text-center space-y-5 animate-pop-in">
             <div
-              className={`w-20 h-20 mx-auto rounded-3xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center animate-float-slow ${ui.solidBg}`}
+              className={`w-20 h-20 mx-auto rounded-3xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow ${ui.solidBg}`}
             >
               <Hand className="w-10 h-10 text-white" />
             </div>
 
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase tracking-wider text-indigo-950">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border-2 border-ink text-xs font-extrabold uppercase tracking-wider text-indigo-950">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Pantalla de privacidad
               </div>
               <div
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-ink text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
               >
                 <Swords className="w-3.5 h-3.5" />
                 {team.name}
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1B4B]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 Pasa el dispositivo a {turn.playerName}
               </h2>
               <p className="text-sm font-bold text-slate-600">
@@ -152,7 +153,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 soundFX.playOptionSelect();
                 setRevealed(true);
               }}
-              className="arcade-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[52px] py-3.5 px-5 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Eye className="w-5 h-5" />
               Soy {turn.playerName}, ver palabras
@@ -164,12 +165,12 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
           <div className="arcade-card rounded-3xl p-5 sm:p-8 max-w-2xl w-full space-y-5 animate-pop-in">
             <div className="text-center space-y-1.5">
               <div
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-[#1E1B4B] text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-ink text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Turno de {turn.playerName} · {team.name}
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1B4B]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 Elige una palabra para dibujar
               </h2>
               <p className="text-sm font-bold text-slate-600">
@@ -194,30 +195,28 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                   >
                     <div className="flex items-center justify-between w-full">
                       <span
-                        className={`px-3 py-1 rounded-full border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase ${
+                        className={`px-3 py-1 rounded-full border-2 border-ink font-display font-bold text-xs uppercase ${
                           isEasy
-                            ? 'bg-[#06D6A0] text-[#1E1B4B]'
-                            : 'bg-[#8338EC] text-white'
+                            ? 'bg-mint text-ink'
+                            : 'bg-grape text-white'
                         }`}
                       >
                         {isEasy ? 'Fácil' : 'Difícil'}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-display font-bold text-base text-amber-600">
-                        <Star className="w-4 h-4 fill-amber-400 text-[#1E1B4B]" />
+                      <span className="inline-flex items-center gap-1 font-display font-bold text-base text-amber-700">
+                        <Star className="w-4 h-4 fill-amber-400 text-ink" />
                         +{entry.points} pts
                       </span>
                     </div>
 
                     <div className="py-2 text-center">
-                      <div className="font-display text-3xl sm:text-4xl font-bold tracking-wide text-[#1E1B4B]">
-                        {entry.word}
-                      </div>
-                      <div className="text-xs font-extrabold text-slate-500 mt-1 uppercase tracking-wider">
+                      <FitWord word={entry.word} />
+                      <div className="text-xs font-extrabold text-slate-600 mt-1 uppercase tracking-wider">
                         {entry.category} · {entry.normalized.length} letras
                       </div>
                     </div>
 
-                    <div className="w-full py-2 rounded-xl bg-[#1E1B4B] text-white font-display font-bold text-center text-sm">
+                    <div className="w-full py-2 rounded-xl bg-ink text-white font-display font-bold text-center text-sm">
                       Dibujar esta palabra
                     </div>
                   </button>
@@ -232,20 +231,20 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 onClick={() => {
                   if (!rerollUsed) onReroll();
                 }}
-                className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+                className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-indigo-100 text-ink font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <RefreshCw className="w-4 h-4" />
                 {rerollUsed
                   ? 'Cambio de palabras usado'
                   : 'Cambiar palabras (1 por turno)'}
               </button>
-              <p className="text-center text-[11px] font-bold text-slate-400">
+              <p className="text-center text-xs font-bold text-slate-500">
                 Puedes cambiar las 2 palabras una sola vez antes de elegir en
                 este turno.
               </p>
             </div>
 
-            <p className="text-center text-[11px] font-bold text-slate-400">
+            <p className="text-center text-xs font-bold text-slate-500">
               Puntuación base: Fácil 100 pts · Difícil 200 pts · Bonus por
               velocidad hasta +100 pts · Bonus por detalle hasta +80 pts
             </p>

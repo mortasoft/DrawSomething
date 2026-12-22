@@ -128,7 +128,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                   isDisabled
                     ? 'bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed'
                     : active
-                      ? 'bg-[#FFBE0B] text-[#1E1B4B] cursor-pointer'
+                      ? 'bg-sun text-ink cursor-pointer'
                       : 'bg-slate-50 text-slate-700 cursor-pointer'
                 }`}
               >
@@ -150,9 +150,9 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             aria-pressed={stylusOnly}
             className={`arcade-btn min-h-[44px] px-2.5 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1 shrink-0 cursor-pointer ${
               stylusOnly
-                ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                ? 'bg-mint text-ink'
                 : stylusDetected
-                  ? 'bg-amber-100 text-[#1E1B4B]'
+                  ? 'bg-amber-100 text-ink'
                   : 'bg-slate-50 text-slate-700'
             }`}
           >
@@ -170,7 +170,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               }}
               title="Deshacer (Ctrl+Z)"
               aria-label="Deshacer"
-              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Undo2 className="w-4 h-4" />
               <span className="hidden md:inline lg:hidden">Deshacer</span>
@@ -184,7 +184,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               }}
               title="Rehacer (Ctrl+Y)"
               aria-label="Rehacer"
-              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Redo2 className="w-4 h-4" />
               <span className="hidden md:inline lg:hidden">Rehacer</span>
@@ -199,7 +199,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               }}
               title="Limpiar lienzo"
               aria-label="Limpiar lienzo"
-              className="arcade-btn min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
+              className="arcade-btn ml-2 min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
               <span className="hidden md:inline lg:hidden">Limpiar</span>
@@ -212,9 +212,9 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:flex-col lg:flex-nowrap lg:items-stretch gap-2.5 pt-2 border-t-2 border-slate-100">
         {/* Preset Colors (or locked/allowed colors in Collaborative/Chaos) */}
         {lockedColor ? (
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B]">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-ink">
             <span
-              className="w-6 h-6 rounded-full border-2 border-[#1E1B4B] shrink-0"
+              className="w-6 h-6 rounded-full border-2 border-ink shrink-0"
               style={{ backgroundColor: lockedColor }}
             />
             <span className="text-xs font-extrabold text-indigo-950">
@@ -239,8 +239,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                     onSelectColor(c);
                     if (tool === 'eraser') onSelectTool('pen');
                   }}
-                  className={`w-10 h-10 rounded-full border-[3px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
-                    active ? 'scale-110 ring-3 ring-[#FFBE0B]' : 'hover:scale-105'
+                  className={`w-10 h-10 rounded-full border-[3px] border-ink transition-transform shrink-0 cursor-pointer ${
+                    active ? 'scale-110 ring-3 ring-sun' : 'hover:scale-105'
                   }`}
                   style={{ backgroundColor: c }}
                 />
@@ -262,8 +262,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                   onSelectColor(c);
                   if (tool === 'eraser') onSelectTool('pen');
                 }}
-                className={`w-9 h-9 rounded-full border-[2.5px] border-[#1E1B4B] transition-transform shrink-0 cursor-pointer ${
-                  active ? 'scale-110 ring-3 ring-[#FFBE0B]' : 'hover:scale-105'
+                className={`w-9 h-9 rounded-full border-[2.5px] border-ink transition-transform shrink-0 cursor-pointer ${
+                  active ? 'scale-110 ring-3 ring-sun' : 'hover:scale-105'
                 }`}
                 style={{ backgroundColor: c }}
               />
@@ -272,7 +272,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
 
           <label
             title="Color personalizado"
-            className="hidden sm:inline-flex ml-1 lg:ml-0 lg:col-span-2 items-center gap-1.5 px-2.5 py-1 rounded-xl border-[2.5px] border-[#1E1B4B] bg-slate-50 shrink-0 cursor-pointer text-xs font-extrabold"
+            className="hidden sm:inline-flex ml-1 lg:ml-0 lg:col-span-2 items-center gap-1.5 px-2.5 py-1 rounded-xl border-[2.5px] border-ink bg-slate-50 shrink-0 cursor-pointer text-xs font-extrabold"
           >
             <Brush className="w-3.5 h-3.5" />
             <input
@@ -290,7 +290,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
 
         {/* Size Controls (+ mobile custom color picker) */}
         {lockedSize !== null ? (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border-2 border-ink text-xs font-extrabold text-ink">
             🖌️ Grosor fijo: {lockedSize}px
           </div>
         ) : (
@@ -306,12 +306,12 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 }}
                 aria-label={`Grosor ${s}px`}
                 aria-pressed={size === s}
-                className={`w-9 h-9 rounded-xl border-2 border-[#1E1B4B] flex items-center justify-center cursor-pointer ${
-                  size === s ? 'bg-[#FFBE0B]' : 'bg-slate-50 hover:bg-slate-100'
+                className={`w-9 h-9 rounded-xl border-2 border-ink flex items-center justify-center cursor-pointer ${
+                  size === s ? 'bg-sun' : 'bg-slate-50 hover:bg-slate-100'
                 }`}
               >
                 <span
-                  className="rounded-full bg-[#1E1B4B] block"
+                  className="rounded-full bg-ink block"
                   style={{
                     width: Math.max(4, Math.min(20, s * 0.7)),
                     height: Math.max(4, Math.min(20, s * 0.7)),
@@ -326,14 +326,14 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             max={36}
             value={size}
             onChange={(e) => onSelectSize(Number(e.target.value))}
-            className="flex-1 min-w-[60px] sm:flex-none sm:w-24 lg:flex-1 lg:w-auto accent-[#FF4D6D] cursor-pointer"
+            className="flex-1 min-w-[60px] sm:flex-none sm:w-24 lg:flex-1 lg:w-auto accent-coral cursor-pointer"
           />
           <span className="font-display font-bold text-xs w-8 text-right shrink-0">
             {size}px
           </span>
           <label
             title="Color personalizado"
-            className="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-xl border-2 border-[#1E1B4B] bg-slate-50 shrink-0 cursor-pointer"
+            className="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-xl border-2 border-ink bg-slate-50 shrink-0 cursor-pointer"
           >
             <Brush className="w-3.5 h-3.5" />
             <input

@@ -69,7 +69,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="round-result-title"
-      className="fixed inset-0 z-40 bg-[#1E1B4B]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-40 bg-ink/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
     >
       {result.guessed && (
         <CelebrationConfetti key={result.roundNumber} count={40} />
@@ -78,11 +78,11 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         {/* Status Banner */}
         <div className="space-y-2">
           <div
-            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${result.guessed
-                ? 'bg-[#06D6A0]'
+            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center ${result.guessed
+                ? 'bg-mint'
                 : result.gaveUp
                   ? 'bg-amber-300'
-                  : 'bg-[#FF4D6D] text-white'
+                  : 'bg-coral text-ink'
               }`}
           >
             {result.guessed ? (
@@ -106,7 +106,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
           {result.chaosModifier && (() => {
             const mod = CHAOS_MODIFIERS.find((m) => m.id === result.chaosModifier);
             return mod ? (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-100 border-2 border-ink text-xs font-extrabold text-ink">
                 <span>🎲</span>
                 <span>{mod.emoji}</span>
                 <span>{mod.label}</span>
@@ -126,8 +126,8 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         )}
 
         {/* Secret Word Reveal */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-ink space-y-2">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
             La palabra secreta era ({result.category})
           </div>
           <WordRevealTiles word={result.normalizedWord} />
@@ -135,7 +135,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 
         {/* Points Breakdown */}
         {result.guessed ? (
-          <div className="space-y-2 text-sm font-bold bg-indigo-50/80 p-4 rounded-2xl border-2 border-[#1E1B4B]">
+          <div className="space-y-2 text-sm font-bold bg-indigo-50/80 p-4 rounded-2xl border-2 border-ink">
             <div className="flex justify-between">
               <span>Base de la palabra ({result.difficulty === 'easy' ? 'Fácil' : 'Difícil'})</span>
               <span className="font-display font-bold">+{result.basePoints}</span>
@@ -149,7 +149,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                     <div className="flex flex-col min-w-0 gap-0.5">
                       <span className="flex items-center gap-1.5 min-w-0 truncate">
                         {g.guessOrder !== null && result.guesses.length > 1 && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-amber-200 border border-[#1E1B4B] text-xs font-display font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-md bg-amber-200 border border-ink text-xs font-display font-bold shrink-0">
                             #{g.guessOrder}
                           </span>
                         )}
@@ -162,7 +162,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                         )}
                       </span>
                       {g.guessed && (
-                        <span className="text-[10px] font-bold text-slate-500 leading-tight">
+                        <span className="text-xs font-bold text-slate-600 leading-tight">
                           Base {result.basePoints} + velocidad {g.speedBonus}
                           {g.bombUsed ? ' · bomba −25%' : ''}
                           {isTurbo ? ' · turbo ×1.5' : ''}
@@ -171,11 +171,11 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                       )}
                     </div>
                     {g.guessed ? (
-                      <span className="font-display font-bold text-[#3A86FF] shrink-0">
+                      <span className="font-display font-bold text-brand-dark shrink-0">
                         +{g.points} pts
                       </span>
                     ) : (
-                      <span className="text-xs font-extrabold text-slate-500 shrink-0">
+                      <span className="text-xs font-extrabold text-slate-600 shrink-0">
                         {g.gaveUp ? 'Se rindió' : 'No adivinó'}
                       </span>
                     )}
@@ -188,18 +188,18 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                     {drawerLabel}{' '}
                     {coDrawer ? '(Dibujaron · cada uno)' : '(Dibujó)'}
                   </span>
-                  <span className="font-display font-bold text-[#FF4D6D] shrink-0">
+                  <span className="font-display font-bold text-coral-dark shrink-0">
                     +{result.drawerPoints} pts
                   </span>
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 leading-tight text-right">
+                <div className="text-xs font-bold text-slate-600 leading-tight text-right">
                   Base {result.basePoints}×0.75 + vel. media {avgSpeedBonus}×0.5 ·
                   aciertos {solvedGuesses.length}/{result.guesses.length}
                   {isTurbo ? ' · turbo ×1.5' : ''}
                   {coDrawer ? ' · repartido entre 2' : ''}
                 </div>
                 {result.detailMetrics && result.detailBonus > 0 && (
-                  <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border-2 border-[#1E1B4B] text-left space-y-1">
+                  <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border-2 border-ink text-left space-y-1">
                     <div className="flex justify-between gap-2 text-xs font-extrabold text-emerald-900">
                       <span>
                         🎨 Bonus por detalle ({result.detailMetrics.colorsUsed}{' '}
@@ -211,7 +211,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                         {coDrawer ? ' total' : ''}
                       </span>
                     </div>
-                    <div className="text-[10px] font-bold text-emerald-800/80 leading-tight">
+                    <div className="text-xs font-bold text-emerald-800/80 leading-tight">
                       Colores +{result.detailMetrics.colorsBonus} (máx. 5) ·
                       Trazos +{result.detailMetrics.strokesBonus} (máx. 20) ·
                       Rellenos +{result.detailMetrics.fillsBonus} (máx. 2)
@@ -230,13 +230,13 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
               </div>
             </div>
             ) : (
-            <div className="p-3 rounded-2xl bg-slate-100 border-2 border-[#1E1B4B] text-sm font-extrabold text-slate-600">
+            <div className="p-3 rounded-2xl bg-slate-100 border-2 border-ink text-sm font-extrabold text-slate-600">
               Ningún jugador sumó puntos en esta ronda.
             </div>
         )}
 
             {isSpectator ? (
-              <div className="w-full py-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-indigo-950 font-display font-bold text-sm">
+              <div className="w-full py-3 rounded-2xl bg-indigo-50 border-2 border-ink text-indigo-950 font-display font-bold text-sm">
                 {autoAdvance
                   ? isFinalRound
                     ? `Mostrando resultados en ${countdown}s...`
@@ -252,7 +252,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
                   soundFX.playConfirm();
                   onNextRound();
                 }}
-                className="arcade-btn w-full min-h-[52px] py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+                className="arcade-btn w-full min-h-[52px] py-3.5 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isFinalRound ? (
                   <>

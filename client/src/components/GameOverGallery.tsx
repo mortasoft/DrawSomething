@@ -63,13 +63,13 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
           autoPlay={false}
           startAtEnd
         />
-        <span className="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs">
+        <span className="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-sun border-2 border-ink font-display font-bold text-xs">
           Ronda {record.roundNumber}
         </span>
         <span
-          className={`absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 ${record.guessed
-              ? 'bg-[#06D6A0] text-[#1E1B4B]'
-              : 'bg-rose-500 text-white'
+          className={`absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full border-2 border-ink font-extrabold text-xs flex items-center gap-1 ${record.guessed
+              ? 'bg-mint text-ink'
+              : 'bg-rose-600 text-white'
             }`}
         >
           {record.guessed ? (
@@ -92,13 +92,13 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
           <div className="font-display font-bold text-xl truncate">
             {record.word}
           </div>
-          <div className="text-xs font-extrabold text-slate-500">
+          <div className="text-xs font-extrabold text-slate-600">
             Dibujó: {drawerName}
           </div>
           {record.chaosModifier && (() => {
             const mod = CHAOS_MODIFIERS.find((m) => m.id === record.chaosModifier);
             return mod ? (
-              <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-fuchsia-100 border border-[#1E1B4B] text-[10px] font-extrabold text-[#1E1B4B]">
+              <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-fuchsia-100 border border-ink text-xs font-extrabold text-ink">
                 <span>{mod.emoji}</span>
                 <span>{mod.label}</span>
               </div>
@@ -114,7 +114,7 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
                 onWatchTimelapse();
               }}
               title="Ver timelapse"
-              className="arcade-btn px-2.5 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+              className="arcade-btn px-2.5 py-2 rounded-xl bg-sun text-ink font-extrabold text-xs flex items-center gap-1 cursor-pointer"
             >
               <Film className="w-4 h-4" />
               Timelapse
@@ -123,7 +123,7 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
           <button
             type="button"
             onClick={handleDownload}
-            className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="arcade-btn px-3 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             PNG
@@ -227,8 +227,8 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
       <CelebrationConfetti count={56} />
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
-        <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_#1E1B4B]">
-          Dibuja<span className="text-[#FFBE0B]">Ya!</span>
+        <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)]">
+          Dibuja<span className="text-sun">Ya!</span>
         </div>
         <AudioControls
           compact
@@ -243,19 +243,19 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
 
       {/* Winner Podium Card */}
       <div className="arcade-card rounded-3xl p-6 sm:p-8 text-center space-y-5 animate-pop-in bg-gradient-to-b from-amber-50 to-white">
-        <div className="w-20 h-20 mx-auto rounded-3xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center animate-float-slow">
-          <Trophy className="w-10 h-10 text-[#1E1B4B]" />
+        <div className="w-20 h-20 mx-auto rounded-3xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
+          <Trophy className="w-10 h-10 text-ink" />
         </div>
 
         <div className="space-y-1">
           <div className="text-xs font-extrabold uppercase tracking-widest text-indigo-900">
             Fin de la Partida
           </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#1E1B4B]">
+          <h1 className="font-display text-4xl sm:text-5xl font-bold text-ink">
             {isTie ? '¡Empate Épico!' : `¡Gana ${winner?.nickname}!`}
           </h1>
           {state.isPublicMatch && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 border-2 border-ink text-xs font-extrabold text-ink">
               Partida pública 1v1
               {publicWins > 0 ? ` · 🏆 ${publicWins} victoria${publicWins === 1 ? '' : 's'} de la sesión` : ''}
             </div>
@@ -266,11 +266,11 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           {sorted.map((p, idx) => (
             <div
               key={p.id}
-              className={`arcade-card-sm rounded-2xl p-4 flex items-center justify-between ${idx === 0 && !isTie ? 'bg-[#FFF3B0]' : 'bg-white'
+              className={`arcade-card-sm rounded-2xl p-4 flex items-center justify-between ${idx === 0 && !isTie ? 'bg-sun-soft' : 'bg-white'
                 }`}
             >
               <div className="flex items-center gap-3">
-                <span className="font-display font-bold text-xl text-slate-500">
+                <span className="font-display font-bold text-xl text-slate-600">
                   #{idx + 1}
                 </span>
                 <PlayerAvatarBadge
@@ -283,7 +283,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                   {p.nickname}
                 </span>
               </div>
-              <span className="font-display font-bold text-2xl text-[#3A86FF]">
+              <span className="font-display font-bold text-2xl text-brand-dark">
                 {p.score}
               </span>
             </div>
@@ -300,13 +300,13 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                     soundFX.playConfirm();
                     onSwitchToPlayer();
                   }}
-                  className="arcade-btn px-6 py-3.5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+                  className="arcade-btn px-6 py-3.5 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
                 >
                   <UserPlus className="w-5 h-5" />
                   Unirme como jugador ({state.players.length}/{MAX_PLAYERS})
                 </button>
               )}
-              <div className="px-4 py-2.5 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs sm:text-sm font-extrabold text-indigo-950">
+              <div className="px-4 py-2.5 rounded-2xl bg-indigo-50 border-2 border-ink text-xs sm:text-sm font-extrabold text-indigo-950">
                 Esperando a que los jugadores inicien la revancha...
               </div>
             </>
@@ -321,8 +321,8 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
               }}
               className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
                 rematchLocked || state.rematchRequest
-                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                  : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
+                  ? 'bg-slate-200 text-slate-600 cursor-not-allowed'
+                  : 'bg-mint text-ink cursor-pointer'
               }`}
             >
               {rematchLocked ? (
@@ -358,8 +358,8 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
               }}
               className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
                 rematchLocked
-                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                  : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
+                  ? 'bg-slate-200 text-slate-600 cursor-not-allowed'
+                  : 'bg-mint text-ink cursor-pointer'
               }`}
             >
               {rematchLocked ? (
@@ -382,7 +382,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                 soundFX.playConfirm();
                 onSearchAnotherPublicMatch();
               }}
-              className="arcade-btn px-5 py-3.5 rounded-2xl bg-[#3A86FF] text-white font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+              className="arcade-btn px-5 py-3.5 rounded-2xl bg-brand text-ink font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
             >
               <Search className="w-5 h-5" />
               Buscar otra partida pública
@@ -394,7 +394,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
               soundFX.playBack();
               onLeave();
             }}
-            className="arcade-btn px-5 py-3.5 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+            className="arcade-btn px-5 py-3.5 rounded-2xl bg-white text-ink font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
           >
             <Home className="w-5 h-5" />
             Volver al inicio
@@ -415,7 +415,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
         )}
 
         {rematchLocked && (
-          <p className="text-xs font-extrabold text-slate-500">
+          <p className="text-xs font-extrabold text-slate-600">
             Tómate unos segundos para ver la galería de dibujos 🖼️
           </p>
         )}
@@ -426,7 +426,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
 
       {/* Gallery */}
       <div className="space-y-3">
-        <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_3px_0_#1E1B4B]">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)]">
           Galería de Dibujos de la Partida
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -460,16 +460,16 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="public-rematch-request-title"
-          className="fixed inset-0 z-[90] bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[90] bg-ink/80 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="arcade-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4 bg-white animate-pop-in">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
-              <RotateCcw className="w-8 h-8 text-[#1E1B4B]" />
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center">
+              <RotateCcw className="w-8 h-8 text-ink" />
             </div>
             <div className="space-y-1">
               <h2
                 id="public-rematch-request-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B]"
+                className="font-display text-2xl font-bold text-ink"
               >
                 ¿Revancha?
               </h2>
@@ -496,7 +496,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                   soundFX.playConfirm();
                   onRespondRematch?.(true);
                 }}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-mint text-ink font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Aceptar

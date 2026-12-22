@@ -10,9 +10,13 @@ import {
   Link2,
   LogOut,
   Monitor,
+  Palette,
   Pencil,
+  PenLine,
   Play,
+  RefreshCw,
   Repeat,
+  SkipForward,
   Tag,
   Tv,
   UserCheck,
@@ -230,8 +234,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       <div className="w-full max-w-2xl space-y-5">
         {/* Top bar */}
         <div className="flex items-center justify-between gap-2">
-          <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_#1E1B4B]">
-            Dibuja<span className="text-[#FFBE0B]">Ya!</span>
+          <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)]">
+            Dibuja<span className="text-sun">Ya!</span>
           </div>
           <div className="flex items-center gap-2">
             <AudioControls
@@ -263,7 +267,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <div className="text-xs font-extrabold uppercase tracking-widest text-indigo-900">
             Código de Sala Privada
           </div>
-          <div className="font-display text-5xl sm:text-6xl font-bold tracking-[0.2em] text-[#1E1B4B]">
+          <div className="font-display text-5xl sm:text-6xl font-bold tracking-[0.2em] text-ink">
             {state.roomCode}
           </div>
           <div className="flex justify-center">
@@ -276,7 +280,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={() => copyText(state.roomCode, 'code')}
-              className="arcade-btn px-4 py-2.5 rounded-xl bg-[#FFBE0B] font-bold text-sm flex items-center gap-2 cursor-pointer"
+              className="arcade-btn px-4 py-2.5 rounded-xl bg-sun font-bold text-sm flex items-center gap-2 cursor-pointer"
             >
               {copiedType === 'code' ? (
                 <Check className="w-4 h-4" />
@@ -288,7 +292,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={() => copyText(inviteUrl, 'link')}
-              className="arcade-btn px-4 py-2.5 rounded-xl bg-[#3A86FF] text-white font-bold text-sm flex items-center gap-2 cursor-pointer"
+              className="arcade-btn px-4 py-2.5 rounded-xl bg-brand text-ink font-bold text-sm flex items-center gap-2 cursor-pointer"
             >
               {copiedType === 'link' ? (
                 <Check className="w-4 h-4" />
@@ -302,7 +306,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             <button
               type="button"
               onClick={() => copyText(tvUrl, 'tv')}
-              className="arcade-btn px-4 py-2.5 rounded-xl bg-indigo-100 text-[#1E1B4B] font-bold text-sm flex items-center gap-2 cursor-pointer"
+              className="arcade-btn px-4 py-2.5 rounded-xl bg-indigo-100 text-ink font-bold text-sm flex items-center gap-2 cursor-pointer"
             >
               {copiedType === 'tv' ? (
                 <Check className="w-4 h-4" />
@@ -317,10 +321,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       {/* Players Slots (2 to 4) */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between px-1">
-                          <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-100">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-white">
                             Jugadores ({state.players.length}/4)
                           </span>
-                          <span className="text-xs font-bold text-indigo-200">
+                          <span className="text-xs font-bold text-white">
                             Mínimo 2 · Máximo 4
                           </span>
                         </div>
@@ -337,7 +341,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 >
                                   <div
                                     className={`w-14 h-14 rounded-2xl border-[3px] border-dashed flex items-center justify-center font-display text-2xl ${isOptional
-                                        ? 'border-slate-300 bg-slate-50 text-slate-400'
+                                        ? 'border-slate-300 bg-slate-50 text-slate-500'
                                         : 'border-amber-400 bg-amber-50 text-amber-500 animate-pulse'
                                       }`}
                                   >
@@ -349,7 +353,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           ? `Jugador ${slotIdx + 1} (opcional)`
                                           : 'Esperando jugador...'}
                                       </div>
-                                      <div className="text-xs font-bold text-slate-500">
+                                      <div className="text-xs font-bold text-slate-600">
                                         {isOptional
                                           ? 'Pueden unirse hasta 4 personas'
                                           : 'Comparte el código o enlace'}
@@ -383,11 +387,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         </div>
                                         <div className="flex items-center gap-2 text-xs font-extrabold mt-1">
                                           {p.isHost ? (
-                                            <span className="inline-flex items-center gap-1 text-amber-600">
+                                            <span className="inline-flex items-center gap-1 text-amber-700">
                                               <Crown className="w-3.5 h-3.5" /> Anfitrión
                                             </span>
                                           ) : (
-                                            <span className="inline-flex items-center gap-1 text-emerald-600">
+                                            <span className="inline-flex items-center gap-1 text-emerald-700">
                                               <UserCheck className="w-3.5 h-3.5" /> Listo para jugar
                                             </span>
                                           )}
@@ -401,7 +405,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             setShowAvatarEditor(true);
                                           }}
                                           title="Editar avatar"
-                                          className="arcade-btn p-2 rounded-xl bg-amber-50 text-[#1E1B4B] cursor-pointer shrink-0"
+                                          className="arcade-btn p-2 rounded-xl bg-amber-50 text-ink cursor-pointer shrink-0"
                                         >
                                           <Pencil className="w-4 h-4" />
                                         </button>
@@ -416,11 +420,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             <div className="arcade-card-sm rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 bg-white/95">
                               <div className="flex flex-wrap items-center gap-2 min-w-0">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-indigo-950">
-                                  <Eye className="w-4 h-4 text-[#3A86FF]" />
+                                  <Eye className="w-4 h-4 text-brand" />
                                   Espectadores ({state.spectators.length})
                                 </span>
                                 {state.spectators.length === 0 ? (
-                                  <span className="text-xs font-bold text-slate-500">
+                                  <span className="text-xs font-bold text-slate-600">
                                     Nadie observando aún
                                   </span>
                                 ) : (
@@ -428,7 +432,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     {state.spectators.map((s) => (
                                       <span
                                         key={s.id}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold"
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border-2 border-ink text-xs font-extrabold"
                                       >
                                         <PlayerAvatarBadge
                                           nickname={s.nickname}
@@ -438,7 +442,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         />
                                         <span className="max-w-[110px] truncate">{s.nickname}</span>
                                         {s.id === state.meId && (
-                                          <span className="text-[10px] text-indigo-700">(Tú)</span>
+                                          <span className="text-xs text-indigo-700">(Tú)</span>
                                         )}
                                       </span>
                                     ))}
@@ -455,7 +459,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         soundFX.playButtonClick();
                                         setShowAvatarEditor(true);
                                       }}
-                                      className="arcade-btn px-3 py-1.5 rounded-xl bg-amber-50 text-[#1E1B4B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                                      className="arcade-btn px-3 py-1.5 rounded-xl bg-amber-50 text-ink text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
                                     >
                                       <Pencil className="w-3.5 h-3.5" /> Avatar
                                     </button>
@@ -467,7 +471,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                       }}
                                       className={`arcade-btn px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
                                         tvMode
-                                          ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                          ? 'bg-sun text-ink'
                                           : 'bg-slate-100 text-slate-700'
                                       }`}
                                     >
@@ -481,7 +485,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           soundFX.playConfirm();
                                           onSwitchRole('player');
                                         }}
-                                        className="arcade-btn px-3 py-1.5 rounded-xl bg-[#06D6A0] text-[#1E1B4B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                                        className="arcade-btn px-3 py-1.5 rounded-xl bg-mint text-ink text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
                                       >
                                         <UserPlus className="w-3.5 h-3.5" />
                                         Unirme como jugador
@@ -519,7 +523,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   Configuración de la partida
                                 </h2>
                                 {!isHost && (
-                                  <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 border-2 border-[#1E1B4B]">
+                                  <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-slate-100 border-2 border-ink">
                                     Solo el anfitrión edita
                                   </span>
                                 )}
@@ -531,7 +535,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     {settingsSummary.map((item) => (
                                       <span
                                         key={item}
-                                        className="px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-indigo-950"
+                                        className="px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-ink text-xs font-extrabold text-indigo-950"
                                       >
                                         {item}
                                       </span>
@@ -573,9 +577,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           soundFX.playOptionSelect();
                                           onUpdateSettings({ gameMode: m.id });
                                         }}
-                                        className={`p-3 rounded-2xl border-[2.5px] border-[#1E1B4B] text-left transition-colors cursor-pointer ${
+                                        className={`p-3 rounded-2xl border-[2.5px] border-ink text-left transition-colors cursor-pointer ${
                                           active
-                                            ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                            ? 'bg-sun text-ink'
                                             : 'bg-slate-50 text-slate-800 hover:bg-slate-100'
                                         }`}
                                       >
@@ -583,7 +587,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           <span>{m.emoji}</span>
                                           <span>{m.label}</span>
                                         </div>
-                                        <div className="text-[11px] font-bold text-slate-700 mt-0.5">
+                                        <div className="text-xs font-bold text-slate-700 mt-0.5">
                                           {m.desc}
                                         </div>
                                       </button>
@@ -592,7 +596,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 </div>
 
                                 {state.settings.gameMode === 'collaborative' && (
-                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-xs font-extrabold text-indigo-950">
                                       Estilo colaborativo:
                                     </span>
@@ -611,9 +615,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             soundFX.playOptionSelect();
                                             onUpdateSettings({ collaborativeStyle: opt.id });
                                           }}
-                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer ${
                                             state.settings.collaborativeStyle === opt.id
-                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-white text-slate-700'
                                           }`}
                                         >
@@ -625,7 +629,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
 
                                 {state.settings.gameMode === 'one_line' && (
-                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-xs font-extrabold text-indigo-950">
                                       Trazos permitidos:
                                     </span>
@@ -639,9 +643,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             soundFX.playOptionSelect();
                                             onUpdateSettings({ oneLineMaxStrokes: n });
                                           }}
-                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer ${
                                             state.settings.oneLineMaxStrokes === n
-                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-white text-slate-700'
                                           }`}
                                         >
@@ -653,7 +657,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
 
                                 {state.settings.gameMode === 'limited_ink' && (
-                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2">
+                                  <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2">
                                     <span className="text-xs font-extrabold text-indigo-950">
                                       Presupuesto de tinta:
                                     </span>
@@ -673,9 +677,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             soundFX.playOptionSelect();
                                             onUpdateSettings({ limitedInkBudget: opt.val });
                                           }}
-                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer ${
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer ${
                                             state.settings.limitedInkBudget === opt.val
-                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-white text-slate-700'
                                           }`}
                                         >
@@ -687,15 +691,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
 
                                 {state.settings.gameMode === 'chaos' && (
-                                  <div className="p-3 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-[#1E1B4B] space-y-2">
-                                    <div className="text-xs font-extrabold text-[#1E1B4B]">
+                                  <div className="p-3 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-ink space-y-2">
+                                    <div className="text-xs font-extrabold text-ink">
                                       🎲 En cada ronda gira la ruleta con uno de estos modificadores:
                                     </div>
                                     <div className="flex flex-wrap gap-1.5">
                                       {CHAOS_MODIFIERS.map((m) => (
                                         <span
                                           key={m.id}
-                                          className="px-2.5 py-1 rounded-xl bg-white border border-[#1E1B4B] text-[11px] font-extrabold text-slate-800 inline-flex items-center gap-1"
+                                          className="px-2.5 py-1 rounded-xl bg-white border border-ink text-xs font-extrabold text-slate-800 inline-flex items-center gap-1"
                                         >
                                           <span>{m.emoji}</span>
                                           <span>{m.label}</span>
@@ -716,7 +720,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                       : 'Rondas totales'}
                                   </div>
                                   {state.settings.gameMode === 'telephone' ? (
-                                    <div className="py-2 px-3 rounded-xl border-[2.5px] border-[#1E1B4B] bg-indigo-50 text-xs font-extrabold text-indigo-950">
+                                    <div className="py-2 px-3 rounded-xl border-[2.5px] border-ink bg-indigo-50 text-xs font-extrabold text-indigo-950">
                                       {state.players.length >= 4
                                         ? '5 pasos (Frase → Dibujo → Adivina → Dibujo → Adivina)'
                                         : '3 pasos (Frase → Dibujo → Adivina)'}
@@ -732,8 +736,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               soundFX.playOptionSelect();
                                               onUpdateSettings({ totalRounds: r });
                                             }}
-                                            className={`py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.totalRounds === r
-                                                ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                            className={`py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.totalRounds === r
+                                                ? 'bg-sun text-ink'
                                                 : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                               }`}
                                           >
@@ -759,8 +763,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             soundFX.playOptionSelect();
                                             onUpdateSettings({ turnDurationSec: sec });
                                           }}
-                                          className={`py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.turnDurationSec === sec
-                                              ? 'bg-[#2EC4B6] text-[#1E1B4B]'
+                                          className={`py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.turnDurationSec === sec
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                             }`}
                                         >
@@ -790,8 +794,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             soundFX.playOptionSelect();
                                             onUpdateSettings({ language: lang.id });
                                           }}
-                                          className={`py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.language === lang.id
-                                              ? 'bg-[#FF4D6D] text-white'
+                                          className={`py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-sm transition-colors cursor-pointer ${state.settings.language === lang.id
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                             }`}
                                         >
@@ -805,8 +809,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 {showAdvanced && state.settings.gameMode !== 'telephone' && (
                                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t-2 border-slate-100">
                                     <div className="space-y-2">
-                                      <div className="text-xs font-extrabold uppercase text-slate-600">
-                                        ⏭️ Resultado de ronda
+                                      <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
+                                        <SkipForward className="w-3.5 h-3.5" /> Resultado de ronda
                                       </div>
                                       <div className="grid grid-cols-2 gap-1.5">
                                         <button
@@ -822,10 +826,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               roundResultAutoAdvance: true,
                                             });
                                           }}
-                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-xs transition-colors cursor-pointer ${
                                             state.settings
                                               .roundResultAutoAdvance !== false
-                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                           }`}
                                         >
@@ -844,25 +848,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               roundResultAutoAdvance: false,
                                             });
                                           }}
-                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-xs transition-colors cursor-pointer ${
                                             state.settings
                                               .roundResultAutoAdvance === false
-                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                           }`}
                                         >
                                           ✋ Manual
                                         </button>
                                       </div>
-                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                      <p className="text-xs font-bold text-slate-600 leading-snug">
                                         En modo manual nadie avanza hasta que un
                                         jugador pulse el botón de siguiente turno.
                                       </p>
                                     </div>
 
                                     <div className="space-y-2">
-                                      <div className="text-xs font-extrabold uppercase text-slate-600">
-                                        🔄 Cambios de palabra extra
+                                      <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
+                                        <RefreshCw className="w-3.5 h-3.5" /> Cambios de palabra extra
                                       </div>
                                       <div className="grid grid-cols-4 gap-1.5">
                                         {([0, 1, 2, 3] as const).map((n) => {
@@ -882,9 +886,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                                   extraWordRerollsPerPlayer: n,
                                                 });
                                               }}
-                                              className={`min-h-[44px] py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-sm transition-colors cursor-pointer ${
+                                              className={`min-h-[44px] py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-sm transition-colors cursor-pointer ${
                                                 active
-                                                  ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                                  ? 'bg-sun text-ink'
                                                   : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                               }`}
                                             >
@@ -893,7 +897,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           );
                                         })}
                                       </div>
-                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                      <p className="text-xs font-bold text-slate-600 leading-snug">
                                         Además del cambio gratuito por turno,
                                         cada jugador tendrá esta cantidad de
                                         cambios extra durante toda la partida.
@@ -901,8 +905,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     </div>
 
                                     <div className="space-y-2">
-                                      <div className="text-xs font-extrabold uppercase text-slate-600">
-                                        🎨 Bonus por detalle
+                                      <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
+                                        <Palette className="w-3.5 h-3.5" /> Bonus por detalle
                                       </div>
                                       <div className="grid grid-cols-2 gap-1.5">
                                         <button
@@ -918,10 +922,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               detailBonusEnabled: true,
                                             });
                                           }}
-                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-xs transition-colors cursor-pointer ${
                                             state.settings
                                               .detailBonusEnabled !== false
-                                              ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                           }`}
                                         >
@@ -940,17 +944,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               detailBonusEnabled: false,
                                             });
                                           }}
-                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] font-display font-bold text-xs transition-colors cursor-pointer ${
+                                          className={`min-h-[44px] px-2 py-2 rounded-xl border-[2.5px] border-ink font-display font-bold text-xs transition-colors cursor-pointer ${
                                             state.settings
                                               .detailBonusEnabled === false
-                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                           }`}
                                         >
                                           Desactivado
                                         </button>
                                       </div>
-                                      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+                                      <p className="text-xs font-bold text-slate-600 leading-snug">
                                         El dibujante gana hasta +80 pts extra
                                         por colores distintos, trazos y
                                         rellenos cuando su palabra es adivinada.
@@ -965,7 +969,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
                                       <Tag className="w-3.5 h-3.5" /> Categorías y Paquetes
                                     </div>
-                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-[#1E1B4B] text-[11px] font-extrabold text-indigo-950">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-ink text-xs font-extrabold text-indigo-950">
                                       {isAllCategories
                                         ? `Todas (${totalAvailableWords} palabras)`
                                         : `${state.settings.selectedCategories.length} cat. · ${selectedWordsCount} palabras`}
@@ -981,9 +985,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           type="button"
                                           disabled={!isHost}
                                           onClick={() => handleSelectPack(pack.categories)}
-                                          className={`px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                          className={`px-3 py-1.5 rounded-xl border-2 border-ink font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ${
                                             active
-                                              ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                                              ? 'bg-sun text-ink'
                                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                                           }`}
                                         >
@@ -998,7 +1002,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         soundFX.playButtonClick();
                                         setShowAllCategories((v) => !v);
                                       }}
-                                      className="px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1E1B4B] bg-white text-xs font-extrabold text-indigo-900 cursor-pointer hover:bg-indigo-50"
+                                      className="px-3 py-1.5 rounded-xl border-2 border-dashed border-ink bg-white text-xs font-extrabold text-indigo-900 cursor-pointer hover:bg-indigo-50"
                                     >
                                       {showAllCategories
                                         ? 'Ocultar categorías'
@@ -1007,7 +1011,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   </div>
 
                                   {showAllCategories && (
-                                    <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-[#1E1B4B] flex flex-wrap gap-1.5">
+                                    <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-ink flex flex-wrap gap-1.5">
                                       {state.availableCategories.map((cat) => {
                                         const selected =
                                           !isAllCategories && selectedSet.has(cat.name);
@@ -1017,9 +1021,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             type="button"
                                             disabled={!isHost}
                                             onClick={() => handleToggleCategory(cat.name)}
-                                            className={`px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold transition-colors cursor-pointer ${
+                                            className={`px-2.5 py-1 rounded-xl border-2 border-ink text-xs font-extrabold transition-colors cursor-pointer ${
                                               selected
-                                                ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                                                ? 'bg-sun text-ink'
                                                 : 'bg-white text-slate-700 hover:bg-amber-50'
                                             }`}
                                           >
@@ -1033,7 +1037,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
                                   {!isAllCategories &&
                                     selectedWordsCount < state.settings.totalRounds * 2 && (
-                                      <p className="text-[11px] font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-300">
+                                      <p className="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-300">
                                         Esta selección tiene pocas palabras ({selectedWordsCount}) para {state.settings.totalRounds} rondas; podrían repetirse o mezclarse si es necesario.
                                       </p>
                                     )}
@@ -1046,7 +1050,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     soundFX.playButtonClick();
                                     setShowAdvanced((v) => !v);
                                   }}
-                                  className="w-full min-h-[44px] px-4 py-2 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3 cursor-pointer"
+                                  className="w-full min-h-[44px] px-4 py-2 rounded-2xl border-2 border-ink bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3 cursor-pointer"
                                 >
                                   <span>
                                     <span className="block font-display font-bold text-sm">
@@ -1068,9 +1072,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 <div className="space-y-2 pt-2 border-t-2 border-slate-100">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
-                                      ✍️ Palabras personalizadas
+                                      <PenLine className="w-3.5 h-3.5" /> Palabras personalizadas
                                     </div>
-                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-[#1E1B4B] text-[11px] font-extrabold text-indigo-950">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 border border-ink text-xs font-extrabold text-indigo-950">
                                       {state.settings.customWordsCount >= 2
                                         ? `${state.settings.customWordsCount} palabras activas`
                                         : 'Desactivado'}
@@ -1086,7 +1090,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         onChange={(e) => setCustomDraft(e.target.value)}
                                         rows={4}
                                         placeholder={'Una palabra por línea o separadas por comas.\nEj: Jefe, Café, Reunión, Impresora'}
-                                        className="w-full p-2.5 rounded-xl border-2 border-[#1E1B4B] bg-white text-sm font-bold text-slate-800 resize-y"
+                                        className="w-full p-2.5 rounded-xl border-2 border-ink bg-white text-sm font-bold text-slate-800 resize-y"
                                       />
                                       <div className="flex flex-wrap items-center gap-2">
                                         <button
@@ -1100,7 +1104,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                             onUpdateSettings({ customWords: words });
                                             setCustomDraft(null);
                                           }}
-                                          className="px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-[#06D6A0] text-xs font-extrabold text-[#1E1B4B] cursor-pointer"
+                                          className="px-3 py-1.5 rounded-xl border-2 border-ink bg-mint text-xs font-extrabold text-ink cursor-pointer"
                                         >
                                           Guardar lista
                                         </button>
@@ -1112,19 +1116,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                               onUpdateSettings({ customWords: [] });
                                               setCustomDraft(null);
                                             }}
-                                            className="px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] bg-white text-xs font-extrabold text-slate-700 cursor-pointer"
+                                            className="px-3 py-1.5 rounded-xl border-2 border-ink bg-white text-xs font-extrabold text-slate-700 cursor-pointer"
                                           >
                                             Borrar lista
                                           </button>
                                         )}
                                       </div>
-                                      <p className="text-[11px] font-bold text-slate-500">
+                                      <p className="text-xs font-bold text-slate-600">
                                         Mínimo 2 palabras (2–12 letras, máx. 100). Si hay lista, se usa solo esa y se ignoran las categorías. Solo tú ves la lista.
                                       </p>
                                     </>
                                   ) : (
                                     state.settings.customWordsCount >= 2 && (
-                                      <p className="text-[11px] font-bold text-slate-500">
+                                      <p className="text-xs font-bold text-slate-600">
                                         El anfitrión definió una lista propia para esta sala.
                                       </p>
                                     )
@@ -1145,7 +1149,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         soundFX.playConfirm();
                                         onStartGame();
                                       }}
-                                      className="arcade-btn w-full min-h-[52px] px-3 py-3 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer"
+                                      className="arcade-btn w-full min-h-[52px] px-3 py-3 rounded-2xl bg-mint text-ink font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                       <Play className="w-6 h-6 fill-current" />
                                       {readyToStart

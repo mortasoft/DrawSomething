@@ -1,5 +1,6 @@
 import React from 'react';
 import { PlayerAvatar } from '@drawsomething/shared';
+import { readableTextColor } from '../utils/color';
 
 export type AvatarBadgeSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -15,8 +16,8 @@ const SIZE_CLASSES: Record<AvatarBadgeSize, string> = {
   xs: 'w-5 h-5 rounded-md border-2 text-[10px]',
   sm: 'w-6 h-6 sm:w-7 sm:h-7 rounded-lg border-2 text-xs',
   md: 'w-10 h-10 rounded-xl border-2 text-base',
-  lg: 'w-12 h-12 rounded-2xl border-[3px] shadow-[0_3px_0_#1E1B4B] text-xl',
-  xl: 'w-14 h-14 rounded-2xl border-[3px] shadow-[0_3px_0_#1E1B4B] text-2xl',
+  lg: 'w-12 h-12 rounded-2xl border-[3px] shadow-hard-3 text-xl',
+  xl: 'w-14 h-14 rounded-2xl border-[3px] shadow-hard-3 text-2xl',
 };
 
 const ICON_SCALE: Record<AvatarBadgeSize, string> = {
@@ -43,9 +44,10 @@ export const PlayerAvatarBadge: React.FC<PlayerAvatarBadgeProps> = ({
 
   return (
     <div
-      className={`${SIZE_CLASSES[size]} border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold shrink-0 overflow-hidden select-none ${className}`}
+      className={`${SIZE_CLASSES[size]} border-ink flex items-center justify-center font-display font-bold shrink-0 overflow-hidden select-none ${className}`}
       style={{
         backgroundColor: isDrawing || isGooglePhoto ? '#FFFFFF' : avatarColor,
+        color: readableTextColor(avatarColor),
       }}
     >
       {isDrawing ? (

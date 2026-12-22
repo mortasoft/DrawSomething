@@ -89,20 +89,20 @@ export const TEAM_UI: Record<
   }
 > = {
   A: {
-    badge: 'bg-[#FF4D6D] text-white',
-    solidBg: 'bg-[#FF4D6D]',
+    badge: 'bg-coral text-ink',
+    solidBg: 'bg-coral',
     softBg: 'bg-rose-50',
-    accentText: 'text-[#FF4D6D]',
-    accentBorder: 'border-[#FF4D6D]',
-    bar: 'bg-[#FF4D6D]',
+    accentText: 'text-coral-dark',
+    accentBorder: 'border-coral',
+    bar: 'bg-coral',
   },
   B: {
-    badge: 'bg-[#3A86FF] text-white',
-    solidBg: 'bg-[#3A86FF]',
+    badge: 'bg-brand text-ink',
+    solidBg: 'bg-brand',
     softBg: 'bg-sky-50',
-    accentText: 'text-[#3A86FF]',
-    accentBorder: 'border-[#3A86FF]',
-    bar: 'bg-[#3A86FF]',
+    accentText: 'text-brand-dark',
+    accentBorder: 'border-brand',
+    bar: 'bg-brand',
   },
 };
 

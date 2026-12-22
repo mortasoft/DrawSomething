@@ -90,7 +90,7 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
         {GHOSTS.map((ghost) => (
           <div
             key={`${ghost.icon}-${ghost.className}`}
-            className={`absolute w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center text-lg sm:text-xl ${ghost.className}`}
+            className={`absolute w-10 h-10 sm:w-12 sm:h-12 rounded-2xl border-[3px] border-ink shadow-hard-3 flex items-center justify-center text-lg sm:text-xl ${ghost.className}`}
             style={{ backgroundColor: ghost.color }}
           >
             <span>{ghost.icon}</span>
@@ -100,9 +100,9 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
 
       <div className="arcade-card relative z-10 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 bg-gradient-to-b from-sky-50 via-white to-emerald-50 animate-pop-in">
         <div className="relative w-32 h-32 mx-auto flex items-center justify-center">
-          <span className="absolute inset-0 rounded-full border-[3px] border-[#3A86FF]/50 animate-match-ring" />
-          <span className="absolute inset-0 rounded-full border-[3px] border-[#06D6A0]/45 animate-match-ring [animation-delay:0.8s]" />
-          <span className="absolute inset-0 rounded-full border-[3px] border-[#FFBE0B]/50 animate-match-ring [animation-delay:1.6s]" />
+          <span className="absolute inset-0 rounded-full border-[3px] border-brand/50 animate-match-ring" />
+          <span className="absolute inset-0 rounded-full border-[3px] border-mint/45 animate-match-ring [animation-delay:0.8s]" />
+          <span className="absolute inset-0 rounded-full border-[3px] border-sun/50 animate-match-ring [animation-delay:1.6s]" />
           <div
             className="absolute inset-0 rounded-full animate-match-sweep"
             style={{
@@ -110,19 +110,19 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
                 'conic-gradient(from 0deg, rgba(58,134,255,0) 0deg, rgba(58,134,255,0.34) 65deg, rgba(58,134,255,0) 130deg)',
             }}
           />
-          <div className="relative z-10 w-20 h-20 rounded-3xl bg-[#3A86FF] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center animate-float-slow">
+          <div className="relative z-10 w-20 h-20 rounded-3xl bg-brand border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
             <Users className="w-10 h-10 text-white" />
-            <span className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
-              <Search className="w-4 h-4 text-[#1E1B4B] animate-match-wiggle" />
+            <span className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
+              <Search className="w-4 h-4 text-ink animate-match-wiggle" />
             </span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
             Partida pública 1v1
           </div>
-          <h1 className="font-display text-3xl font-bold text-[#1E1B4B]">
+          <h1 className="font-display text-3xl font-bold text-ink">
             Buscando rival...
           </h1>
           <p className="text-sm font-bold text-slate-600">
@@ -131,24 +131,24 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
           </p>
         </div>
 
-        <div className="rounded-2xl border-2 border-[#1E1B4B] bg-white p-4 space-y-2">
-          <div className="flex items-center justify-center gap-2 font-display font-bold text-[#1E1B4B]">
-            <Loader2 className="w-5 h-5 animate-spin text-[#3A86FF]" />
+        <div className="rounded-2xl border-2 border-ink bg-white p-4 space-y-2">
+          <div className="flex items-center justify-center gap-2 font-display font-bold text-ink">
+            <Loader2 className="w-5 h-5 animate-spin text-brand" />
             Emparejando jugadores
           </div>
-          <div className="font-display text-2xl font-bold tabular-nums text-[#1E1B4B]">
+          <div className="font-display text-2xl font-bold tabular-nums text-ink">
             {mm}:{ss}
           </div>
-          <div className="h-2 w-full rounded-full bg-indigo-100 border border-[#1E1B4B]/20 overflow-hidden">
-            <div className="h-full w-1/3 rounded-full bg-[#3A86FF] animate-match-bar" />
+          <div className="h-2 w-full rounded-full bg-indigo-100 border border-ink/20 overflow-hidden">
+            <div className="h-full w-1/3 rounded-full bg-brand animate-match-bar" />
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
             Clásico · 6 rondas · 90s · Español
           </div>
         </div>
 
         {/* Edit nickname / avatar while waiting */}
-        <div className="rounded-2xl border-2 border-[#1E1B4B] bg-white p-3 flex items-center gap-3 text-left">
+        <div className="rounded-2xl border-2 border-ink bg-white p-3 flex items-center gap-3 text-left">
           <button
             type="button"
             onClick={() => {
@@ -165,8 +165,8 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
               avatar={avatar}
               size="md"
             />
-            <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
-              <Pencil className="w-2.5 h-2.5 text-[#1E1B4B]" />
+            <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
+              <Pencil className="w-2.5 h-2.5 text-ink" />
             </span>
           </button>
           <input
@@ -182,12 +182,12 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
               }
             }}
             aria-label="Tu apodo"
-            className="min-w-0 flex-1 px-3 py-2 rounded-xl border-2 border-[#1E1B4B] bg-indigo-50/70 font-bold text-sm focus:outline-none focus:bg-white focus:ring-3 focus:ring-[#FFBE0B]/60"
+            className="min-w-0 flex-1 px-3 py-2 rounded-xl border-2 border-ink bg-indigo-50/70 font-bold text-sm focus:outline-none focus:bg-white focus:ring-3 focus:ring-sun/60"
           />
         </div>
 
         {publicWins > 0 && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-100 border-2 border-ink text-xs font-extrabold text-ink">
             <Trophy className="w-3.5 h-3.5 text-amber-600" />
             Victorias públicas de la sesión: {publicWins}
           </div>

@@ -24,7 +24,7 @@ import { AudioControls } from './AudioControls';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
 const menuItem =
-  'w-full min-h-[44px] px-3 rounded-xl border-2 border-[#1E1B4B] font-extrabold text-sm text-[#1E1B4B] flex items-center gap-2 cursor-pointer';
+  'w-full min-h-[44px] px-3 rounded-xl border-2 border-ink font-extrabold text-sm text-ink flex items-center gap-2 cursor-pointer';
 
 interface GameHeaderProps {
   state: RoomStateView;
@@ -111,7 +111,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   const pct = Math.min(100, Math.max(0, (remainingMs / (totalSec * 1000)) * 100));
 
   const barColor =
-    pct > 50 ? 'bg-[#06D6A0]' : pct > 20 ? 'bg-[#FFBE0B]' : 'bg-[#FF4D6D]';
+    pct > 50 ? 'bg-mint' : pct > 20 ? 'bg-sun' : 'bg-coral';
   const isUrgent =
     (state.phase === 'drawing' ||
       state.phase === 'telephone_prompt' ||
@@ -130,10 +130,10 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         {/* Brand + Round */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 order-1">
-          <span className="font-display text-lg sm:text-2xl font-bold text-[#1E1B4B]">
-            Dibuja<span className="text-[#FF4D6D]">Ya!</span>
+          <span className="font-display text-lg sm:text-2xl font-bold text-ink">
+            Dibuja<span className="text-coral">Ya!</span>
           </span>
-          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm">
+          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-sun border-2 border-ink font-display font-bold text-xs sm:text-sm">
             {state.settings.gameMode === 'telephone' && state.telephoneTask
               ? `Paso ${state.telephoneTask.stepIndex + 1}/${state.telephoneTask.totalSteps}`
               : `${state.currentRound}/${state.settings.totalRounds}`}
@@ -141,7 +141,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           {state.isPublicMatch && (
             <span
               title="Partida pública 1v1"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-100 border-2 border-[#1E1B4B] font-extrabold text-[10px] sm:text-xs text-[#1E1B4B]"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-100 border-2 border-ink font-extrabold text-xs text-ink"
             >
               Pública
               {publicWins > 0 && (
@@ -150,16 +150,16 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             </span>
           )}
           {state.phase === 'drawing' && state.wordCategory && (
-            <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
+            <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-ink font-extrabold text-xs text-indigo-950">
               {state.wordCategory}
             </span>
           )}
           {state.spectators.length > 0 && (
             <span
               title={`${state.spectators.length} espectador(es)`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-xl bg-sky-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-[#1E1B4B]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 sm:py-1 rounded-xl bg-sky-100 border-2 border-ink font-extrabold text-xs text-ink"
             >
-              <Eye className="w-3.5 h-3.5 text-[#3A86FF]" />
+              <Eye className="w-3.5 h-3.5 text-brand" />
               {state.spectators.length}
             </span>
           )}
@@ -176,7 +176,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               }}
               title="Ver como Espectador / TV"
               aria-label="Ver como Espectador o TV"
-              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl bg-sky-100 text-[#1E1B4B] font-display font-bold text-xs hidden sm:flex items-center justify-center gap-1 cursor-pointer"
+              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl bg-sky-100 text-ink font-display font-bold text-xs hidden sm:flex items-center justify-center gap-1 cursor-pointer"
             >
               <Tv className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">TV / Espectador</span>
@@ -194,7 +194,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               aria-pressed={tvMode}
               className={`arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl font-display font-bold text-xs hidden sm:flex items-center justify-center gap-1 cursor-pointer ${
                 tvMode
-                  ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                  ? 'bg-sun text-ink'
                   : 'bg-slate-100 text-slate-700'
               }`}
             >
@@ -206,10 +206,10 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             <div
               role="timer"
               aria-label={`Tiempo restante: ${remainingSec} segundos`}
-              className={`min-w-[48px] sm:min-w-[58px] min-h-[44px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] font-display font-bold text-base flex items-center justify-center ${
+              className={`min-w-[48px] sm:min-w-[58px] min-h-[44px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-ink font-display font-bold text-base flex items-center justify-center ${
                 isUrgent
-                  ? 'bg-[#FF4D6D] text-white animate-pulse'
-                  : 'bg-white text-[#1E1B4B]'
+                  ? 'bg-coral text-ink animate-pulse'
+                  : 'bg-white text-ink'
               }`}
             >
               {remainingSec}s
@@ -250,7 +250,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                     soundFX.playToggle(!musicEnabled);
                     onToggleMusic();
                   }}
-                  className={`${menuItem} ${musicEnabled ? 'bg-[#FFBE0B]' : 'bg-slate-50'}`}
+                  className={`${menuItem} ${musicEnabled ? 'bg-sun' : 'bg-slate-50'}`}
                 >
                   <Music className="w-4 h-4" />
                   Música: {musicEnabled ? 'activada' : 'apagada'}
@@ -264,7 +264,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                     value={musicVolume}
                     onChange={(e) => onChangeMusicVolume(Number(e.target.value))}
                     aria-label="Volumen de la música"
-                    className="w-full h-8 accent-[#FF4D6D] cursor-pointer"
+                    className="w-full h-8 accent-coral cursor-pointer"
                   />
                 )}
                 <button
@@ -327,7 +327,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             return (
               <div
                 key={p.id}
-                className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl border-2 border-[#1E1B4B] min-w-0 ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl border-2 border-ink min-w-0 ${
                   hasGuessed
                     ? 'bg-emerald-100'
                     : p.id === state.meId
@@ -345,7 +345,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                   <div className="flex items-center gap-1 text-xs font-extrabold">
                     <span className="truncate">{p.nickname}</span>
                     {isDrawer && (
-                      <Palette className="w-3.5 h-3.5 text-[#FF4D6D] shrink-0" aria-label="Dibujante" />
+                      <Palette className="w-3.5 h-3.5 text-coral shrink-0" aria-label="Dibujante" />
                     )}
                     {hasGuessed && (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Adivinó" />
@@ -354,10 +354,10 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                       <Flag className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-label="Se rindió" />
                     )}
                     {isActiveGuesser && (
-                      <Puzzle className="w-3.5 h-3.5 text-[#3A86FF] shrink-0" aria-label="Adivinando" />
+                      <Puzzle className="w-3.5 h-3.5 text-brand shrink-0" aria-label="Adivinando" />
                     )}
                   </div>
-                  <div className="font-display font-bold text-[11px] sm:text-xs text-indigo-950">
+                  <div className="font-display font-bold text-xs text-indigo-950">
                     {p.score} pts
                   </div>
                 </div>
@@ -375,7 +375,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(pct)}
-          className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden"
+          className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-ink overflow-hidden"
         >
           <div
             className={`h-full transition-all duration-150 ${barColor}`}

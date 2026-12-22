@@ -56,8 +56,8 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
           compact ? 'p-2 min-w-[44px] min-h-[44px]' : 'px-3 py-1.5 min-h-[44px]'
         } ${
           musicEnabled
-            ? 'bg-[#FFBE0B] text-[#1E1B4B]'
-            : 'bg-white text-slate-500'
+            ? 'bg-sun text-ink'
+            : 'bg-white text-slate-600'
         }`}
       >
         <Music className={`w-4 h-4 ${musicEnabled ? '' : 'opacity-50'}`} />
@@ -66,7 +66,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
 
       {/* Inline volume slider when expanded, or compact popover button */}
       {musicEnabled && !compact && (
-        <div className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 border-[2.5px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+        <div className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 border-[2.5px] border-ink shadow-hard-3">
           <input
             type="range"
             min={0}
@@ -75,7 +75,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
             value={musicVolume}
             onChange={(e) => onChangeMusicVolume(Number(e.target.value))}
             aria-label="Volumen de la música"
-            className="w-20 accent-[#FF4D6D] cursor-pointer"
+            className="w-20 accent-coral cursor-pointer"
           />
         </div>
       )}
@@ -89,7 +89,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
           }}
           aria-label="Volumen de la música"
           title="Ajustar volumen de la música"
-          className="arcade-btn p-2 min-w-[44px] min-h-[44px] rounded-xl bg-white text-[#1E1B4B] flex items-center justify-center cursor-pointer"
+          className="arcade-btn p-2 min-w-[44px] min-h-[44px] rounded-xl bg-white text-ink flex items-center justify-center cursor-pointer"
         >
           <SlidersHorizontal className="w-4 h-4" />
         </button>
@@ -126,7 +126,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
             value={musicVolume}
             onChange={(e) => onChangeMusicVolume(Number(e.target.value))}
             aria-label="Volumen de la música"
-            className="w-full accent-[#FF4D6D] cursor-pointer"
+            className="w-full accent-coral cursor-pointer"
           />
         </div>
       )}

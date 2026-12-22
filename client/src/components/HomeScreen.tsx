@@ -197,10 +197,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Hero Title */}
         <div className="text-center space-y-2 animate-pop-in">
 
-          <h1 className="text-5xl sm:text-6xl font-bold text-white drop-shadow-[0_5px_0_#1E1B4B] tracking-tight">
-            Dibuja<span className="text-[#FFBE0B]">Ya!</span>
+          <h1 className="text-5xl sm:text-6xl font-bold text-white drop-shadow-[0_5px_0_var(--color-ink)] tracking-tight">
+            Dibuja<span className="text-sun">Ya!</span>
           </h1>
-          <p className="text-indigo-100 font-bold text-base sm:text-lg max-w-md mx-auto">
+          <p className="text-white font-bold text-base sm:text-lg max-w-md mx-auto">
             Elige una de 2 palabras, dibújala en vivo y reta a tus amigos a
             descifrar las letras tipo Scrabble.
           </p>
@@ -230,8 +230,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     avatar={effectiveAvatar}
                     size="lg"
                   />
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
-                    <Pencil className="w-2.5 h-2.5 text-[#1E1B4B]" />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
+                    <Pencil className="w-2.5 h-2.5 text-ink" />
                   </span>
                 </button>
                 <input
@@ -240,7 +240,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder="Ej. Picasso99"
-                  className="w-full px-4 py-3 rounded-2xl border-[3px] border-[#1E1B4B] bg-indigo-50/70 font-bold text-lg focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#FFBE0B]/60"
+                  className="w-full px-4 py-3 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-lg focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
                 />
               </div>
               <div className="flex items-center gap-1.5 justify-center">
@@ -253,8 +253,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       soundFX.playOptionSelect();
                       setAvatarColor(c);
                     }}
-                    className={`w-8 h-8 rounded-full border-[3px] border-[#1E1B4B] transition-transform ${avatarColor === c
-                      ? 'scale-115 ring-3 ring-[#FFBE0B]'
+                    className={`w-8 h-8 rounded-full border-[3px] border-ink transition-transform ${avatarColor === c
+                      ? 'scale-115 ring-3 ring-sun'
                       : 'opacity-80 hover:scale-105'
                       }`}
                     style={{ backgroundColor: c }}
@@ -265,7 +265,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {(authUser || (authGoogleConfigured && onGoogleLogin)) && (
-            <div className="rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border-2 border-ink bg-indigo-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
               {authUser ? (
                 <>
                   <div className="flex items-center gap-3 min-w-0">
@@ -276,13 +276,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       size="md"
                     />
                     <div className="min-w-0">
-                      <div className="font-display font-bold text-sm text-[#1E1B4B] truncate">
+                      <div className="font-display font-bold text-sm text-ink truncate">
                         {authUser.name}
                       </div>
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
+                      <div className="text-xs font-bold text-slate-600 truncate">
                         {authUser.email}
                       </div>
-                      <div className="text-[11px] font-extrabold text-indigo-950">
+                      <div className="text-xs font-extrabold text-indigo-950">
                         {authUser.stats.wins} victorias · {authUser.stats.matchesPlayed} partidas · {authUser.stats.totalPoints} pts
                       </div>
                     </div>
@@ -294,7 +294,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         soundFX.playButtonClick();
                         setShowAccountModal(true);
                       }}
-                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs cursor-pointer"
+                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs cursor-pointer"
                     >
                       Mi perfil
                     </button>
@@ -314,7 +314,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               ) : (
                 <>
                   <div>
-                    <div className="font-display font-bold text-sm text-[#1E1B4B]">
+                    <div className="font-display font-bold text-sm text-ink">
                       Guardar tu progreso
                     </div>
                     <div className="text-xs font-bold text-slate-600">
@@ -327,7 +327,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       soundFX.playConfirm();
                       onGoogleLogin?.();
                     }}
-                    className="arcade-btn min-h-[44px] px-4 py-2.5 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
+                    className="arcade-btn min-h-[44px] px-4 py-2.5 rounded-xl bg-white text-ink font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
                     Iniciar sesión con Google
@@ -345,7 +345,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={handleSpectateFallback}
-                  className="arcade-btn px-4 py-2 rounded-xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+                  className="arcade-btn px-4 py-2 rounded-xl bg-sun text-ink font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Eye className="w-4 h-4" />
                   Entrar como Espectador / TV
@@ -359,14 +359,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {onFindPublicMatch && (
           <div className="arcade-card rounded-3xl p-5 bg-gradient-to-br from-sky-50 via-white to-emerald-50 space-y-4 animate-pop-in">
             <div className="flex items-start gap-3">
-              <div className="w-12 h-12 shrink-0 rounded-2xl bg-[#3A86FF] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-2xl bg-brand border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
                 <Search className="w-6 h-6 text-white" />
               </div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#06D6A0] text-[#1E1B4B] border-2 border-[#1E1B4B] text-[10px] font-extrabold uppercase tracking-wider">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mint text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
                   Partidas Online 1v1
                 </div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                   Partida Pública
                 </h2>
                 <p className="text-xs sm:text-sm font-bold text-slate-600">
@@ -376,7 +376,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
             {publicWins > 0 && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border-2 border-ink text-xs font-extrabold text-ink">
                 <Trophy className="w-3.5 h-3.5 text-amber-600" />
                 Victorias públicas de la sesión: {publicWins}
               </div>
@@ -385,7 +385,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               type="button"
               disabled={loading}
               onClick={handleFindPublicMatch}
-              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-[#3A86FF] text-white font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-brand text-white font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Search className="w-5 h-5" />
               {loading ? 'Conectando...' : 'Buscar partida'}
@@ -396,11 +396,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Custom / private rooms */}
         <div className="arcade-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-start gap-3">
-            <div className="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
-              <Brush className="w-6 h-6 text-[#FF4D6D]" />
+            <div className="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
+              <Brush className="w-6 h-6 text-coral" />
             </div>
             <div className="space-y-1">
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                 Salas personalizadas
               </h2>
               <p className="text-xs sm:text-sm font-bold text-slate-600">
@@ -412,10 +412,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
           {/* Create or Join */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <form onSubmit={handleCreate} className="flex flex-col justify-between p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-3">
+            <form onSubmit={handleCreate} className="flex flex-col justify-between p-4 rounded-2xl bg-amber-50 border-[3px] border-ink space-y-3">
               <div>
                 <h3 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Brush className="w-5 h-5 text-[#FF4D6D]" />
+                  <Brush className="w-5 h-5 text-coral" />
                   Nueva Sala
                 </h3>
                 <p className="text-xs font-bold text-slate-600 mt-1">
@@ -425,16 +425,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
+                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-lg cursor-pointer"
               >
                 {loading ? 'Conectando...' : 'Crear Sala'}
               </button>
             </form>
 
-            <form onSubmit={handleJoin} className="flex flex-col justify-between p-4 rounded-2xl bg-sky-50 border-[3px] border-[#1E1B4B] space-y-3">
+            <form onSubmit={handleJoin} className="flex flex-col justify-between p-4 rounded-2xl bg-sky-50 border-[3px] border-ink space-y-3">
               <div>
                 <h3 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#3A86FF]" />
+                  <Users className="w-5 h-5 text-brand" />
                   Unirse a Sala
                 </h3>
                 <input
@@ -443,14 +443,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   value={roomCode}
                   onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                   placeholder="CÓDIGO (ej. K7M2PX)"
-                  className="mt-2 w-full px-3 py-2 rounded-xl border-[2.5px] border-[#1E1B4B] bg-white font-display font-bold text-center tracking-widest uppercase focus:outline-none focus:ring-3 focus:ring-[#3A86FF]/40"
+                  className="mt-2 w-full px-3 py-2 rounded-xl border-[2.5px] border-ink bg-white font-display font-bold text-center tracking-widest uppercase focus:outline-none focus:ring-3 focus:ring-brand/40"
                 />
               </div>
               <div className="space-y-2">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#2EC4B6] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
+                  className="arcade-btn w-full py-3 px-4 rounded-2xl bg-mint text-ink font-display font-bold text-lg cursor-pointer"
                 >
                   {loading ? 'Entrando...' : 'Entrar a Jugar'}
                 </button>
@@ -460,7 +460,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   onClick={(e) => handleJoin(e, true)}
                   className="arcade-btn w-full py-2 px-3 rounded-xl bg-white text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Tv className="w-3.5 h-3.5 text-[#3A86FF]" />
+                  <Tv className="w-3.5 h-3.5 text-brand" />
                   Ver como Espectador / TV
                 </button>
               </div>
@@ -472,14 +472,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {onOpenTeamBattle && (
           <div className="arcade-card rounded-3xl p-5 bg-gradient-to-br from-rose-50 via-white to-sky-50 space-y-4 animate-pop-in">
             <div className="flex items-start gap-3">
-              <div className="w-12 h-12 shrink-0 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
-                <Swords className="w-6 h-6 text-[#1E1B4B]" />
+              <div className="w-12 h-12 shrink-0 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
+                <Swords className="w-6 h-6 text-ink" />
               </div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FF4D6D] text-white border-2 border-[#1E1B4B] text-[10px] font-extrabold uppercase tracking-wider">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-coral text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
                   Nuevo · 1 solo dispositivo
                 </div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                   Batalla de 2 Equipos
                 </h2>
                 <p className="text-xs sm:text-sm font-bold text-slate-600">
@@ -495,7 +495,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundFX.playConfirm();
                 onOpenTeamBattle();
               }}
-              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Swords className="w-5 h-5" />
               Jugar Batalla de 2 Equipos
@@ -506,7 +506,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* How to play pills */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
           <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-[#FF4D6D] text-sm">
+            <div className="font-display font-bold text-coral-dark text-sm">
               1. Elige 1 de 2
             </div>
             <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -514,7 +514,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </p>
           </div>
           <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-[#3A86FF] text-sm">
+            <div className="font-display font-bold text-brand-dark text-sm">
               2. Dibuja en vivo
             </div>
             <p className="text-xs font-bold text-slate-600 mt-0.5">
@@ -522,7 +522,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </p>
           </div>
           <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-[#059669] text-sm flex items-center justify-center gap-1">
+            <div className="font-display font-bold text-mint-dark text-sm flex items-center justify-center gap-1">
               <Zap className="w-3.5 h-3.5" />
               3. Adivina Scrabble
             </div>
@@ -542,7 +542,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white border-2 border-white/30 font-display font-bold text-xs sm:text-sm transition-colors cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4 text-[#FFBE0B]" />
+              <ShieldCheck className="w-4 h-4 text-sun" />
               Administrar palabras
             </button>
           </div>
@@ -551,7 +551,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Mini Modal for Invite Link */}
       {inviteRoomCode && (
-        <div className="fixed inset-0 z-50 bg-[#1E1B4B]/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleInviteJoin}
             className="arcade-card rounded-3xl p-6 max-w-sm w-full space-y-4 animate-pop-in relative bg-white"
@@ -564,18 +564,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   soundFX.playBack();
                   onDismissInvite();
                 }}
-                className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
 
             <div className="text-center space-y-1.5 pt-1">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sun border-2 border-ink font-display font-bold text-xs uppercase">
                 <Users className="w-3.5 h-3.5" />
                 Invitación a Sala {inviteRoomCode}
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#1E1B4B]">
+              <h2 className="font-display text-2xl font-bold text-ink">
                 ¡Pon tu apodo para entrar!
               </h2>
             </div>
@@ -597,8 +597,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     avatar={effectiveAvatar}
                     size="lg"
                   />
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
-                    <Pencil className="w-2.5 h-2.5 text-[#1E1B4B]" />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
+                    <Pencil className="w-2.5 h-2.5 text-ink" />
                   </span>
                 </button>
                 <input
@@ -608,7 +608,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder="Tu apodo (ej. Sofi)"
-                  className="w-full px-3.5 py-2.5 rounded-2xl border-[3px] border-[#1E1B4B] bg-indigo-50/70 font-bold text-base focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#FFBE0B]/60"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-base focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
                 />
               </div>
 
@@ -622,8 +622,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       soundFX.playOptionSelect();
                       setAvatarColor(c);
                     }}
-                    className={`w-7 h-7 rounded-full border-[2.5px] border-[#1E1B4B] transition-transform cursor-pointer ${avatarColor === c
-                      ? 'scale-115 ring-3 ring-[#FFBE0B]'
+                    className={`w-7 h-7 rounded-full border-[2.5px] border-ink transition-transform cursor-pointer ${avatarColor === c
+                      ? 'scale-115 ring-3 ring-sun'
                       : 'opacity-80 hover:scale-105'
                       }`}
                     style={{ backgroundColor: c }}
@@ -641,7 +641,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="arcade-btn w-full py-3.5 px-4 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
+              className="arcade-btn w-full py-3.5 px-4 rounded-2xl bg-mint text-ink font-display font-bold text-lg cursor-pointer"
             >
               {loading
                 ? 'Entrando a la sala...'
@@ -656,7 +656,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 onClick={(e) => handleInviteJoin(e, true)}
                 className="arcade-btn w-full py-2.5 px-4 rounded-xl bg-indigo-50 text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Tv className="w-4 h-4 text-[#3A86FF]" />
+                <Tv className="w-4 h-4 text-brand" />
                 Entrar como Espectador / TV
               </button>
             )}

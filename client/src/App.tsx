@@ -8,6 +8,7 @@ import {
   FillOperation,
   PlayerAvatar,
   RoomMemberRole,
+  QUICK_REACTION_EMOJIS,
   RoomSettings,
   RoomStatePatch,
   RoomStateView,
@@ -1101,7 +1102,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         <CelebrationConfetti key={confettiKey} count={36} />
       )}
       {isDisconnected && (
-        <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
+        <div className="w-full max-w-6xl mx-auto px-4 py-2.5 rounded-2xl bg-rose-600 text-white border-[3px] border-ink shadow-hard-3 flex items-center justify-center gap-2 font-display font-bold text-sm animate-pulse">
           <WifiOff className="w-4 h-4 shrink-0" />
           Conexión perdida · Reconectando y sincronizando partida...
         </div>
@@ -1179,7 +1180,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
               } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1 shrink-0`}
           >
             {isDrawer ? (
-              <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
+              <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
                 <Sparkles className="w-4 h-4 shrink-0" />
                 <span className="text-xs sm:text-sm font-extrabold uppercase">
                   Dibuja:
@@ -1189,8 +1190,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 </span>
               </div>
             ) : (
-              <div className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B]">
-                <Eye className="w-4 h-4 text-[#3A86FF]" />
+              <div className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-ink shadow-hard-3">
+                <Eye className="w-4 h-4 text-brand" />
                 <span className="font-display font-bold text-sm sm:text-base">
                   Observando dibujo en tiempo real...
                 </span>
@@ -1198,7 +1199,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             )}
 
             {toast && (
-              <div className="px-3 py-1.5 rounded-xl bg-rose-500 text-white border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm animate-pop-in">
+              <div className="px-3 py-1.5 rounded-xl bg-rose-600 text-white border-2 border-ink font-display font-bold text-xs sm:text-sm animate-pop-in">
                 {toast}
               </div>
             )}
@@ -1215,11 +1216,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           )}
 
           {isOneLine && (
-            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-amber-50 border-2 border-[#1E1B4B] flex items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-amber-50 border-2 border-ink flex items-center justify-between gap-2 text-xs font-extrabold shrink-0">
               <span>✏️ Modo Trazo Único</span>
               <span
-                className={`px-2.5 py-0.5 rounded-full border border-[#1E1B4B] font-display ${
-                  strokesRemaining > 0 ? 'bg-[#06D6A0]' : 'bg-rose-500 text-white'
+                className={`px-2.5 py-0.5 rounded-full border border-ink font-display ${
+                  strokesRemaining > 0 ? 'bg-mint' : 'bg-rose-600 text-white'
                 }`}
               >
                 {strokesRemaining} / {strokesLimit} trazos restantes
@@ -1228,42 +1229,42 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           )}
 
           {isLimitedInk && (
-            <div className="w-full max-w-[880px] mx-auto px-3 py-2 rounded-2xl bg-white border-2 border-[#1E1B4B] flex items-center gap-3 shrink-0">
+            <div className="w-full max-w-[880px] mx-auto px-3 py-2 rounded-2xl bg-white border-2 border-ink flex items-center gap-3 shrink-0">
               <span className="text-xs font-extrabold whitespace-nowrap">
                 🖋️ Tinta: {inkPct}%
               </span>
-              <div className="flex-1 h-3 rounded-full bg-slate-200 border-2 border-[#1E1B4B] overflow-hidden">
+              <div className="flex-1 h-3 rounded-full bg-slate-200 border-2 border-ink overflow-hidden">
                 <div
                   className={`h-full transition-all duration-100 ${
                     inkPct > 45
-                      ? 'bg-[#06D6A0]'
+                      ? 'bg-mint'
                       : inkPct > 15
-                        ? 'bg-[#FFBE0B]'
-                        : 'bg-[#FF4D6D]'
+                        ? 'bg-sun'
+                        : 'bg-coral'
                   }`}
                   style={{ width: `${inkPct}%` }}
                 />
               </div>
-              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
+              <span className="text-xs font-bold text-slate-600 whitespace-nowrap">
                 {inkRemaining} / {inkBudget} px
               </span>
             </div>
           )}
 
           {gameMode === 'collaborative' && (
-            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+            <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-indigo-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
               <span>
                 🤝 Dibujo Colaborativo:{' '}
-                <strong className="text-[#1E1B4B]">
+                <strong className="text-ink">
                   {drawerPlayer?.nickname}
                 </strong>{' '}
                 &amp;{' '}
-                <strong className="text-[#1E1B4B]">
+                <strong className="text-ink">
                   {coDrawerPlayer?.nickname}
                 </strong>
               </span>
               {roomState.settings.collaborativeStyle === 'relay' ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FFBE0B] border border-[#1E1B4B] font-display">
+                <span className="px-2.5 py-0.5 rounded-full bg-sun border border-ink font-display">
                   Relevo:{' '}
                   {roomState.players.find(
                     (p) => p.id === roomState.activeDrawerIds[0]
@@ -1271,7 +1272,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                   ({relaySecLeft ?? 0}s)
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#06D6A0] border border-[#1E1B4B]">
+                <span className="px-2.5 py-0.5 rounded-full bg-mint border border-ink">
                   Simultáneo · 2 colores
                 </span>
               )}
@@ -1321,6 +1322,20 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 }
               />
             </div>
+            <div className="quick-reactions">
+              {QUICK_REACTION_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  aria-label={`Enviar reacción ${emoji}`}
+                  onClick={() => void emitWithAck('reaction:send', { emoji })}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="arcade-btn h-11 rounded-xl bg-white text-xl leading-none flex items-center justify-center cursor-pointer"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Bottom Controls: ToolPalette (Drawer), Spectator/TV Bar, or ScrabbleRack (Guesser) */}
@@ -1364,12 +1379,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             ) : isSpectator ? (
               <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 bg-white/95">
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span className="px-3 py-1 rounded-full bg-[#3A86FF] text-white border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase flex items-center gap-1.5">
+                  <span className="px-3 py-1 rounded-full bg-brand text-ink border-2 border-ink font-display font-bold text-xs uppercase flex items-center gap-1.5">
                     <Eye className="w-3.5 h-3.5" />
                     Espectador
                   </span>
                   {roomState.wordCategory && (
-                    <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
+                    <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-ink font-extrabold text-xs text-indigo-950">
                       {roomState.wordCategory}
                     </span>
                   )}
@@ -1378,7 +1393,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                       {Array.from({ length: roomState.wordLength }).map((_, idx) => (
                         <span
                           key={idx}
-                          className="w-5 h-6 sm:w-6 sm:h-7 rounded-md bg-indigo-50 border-2 border-[#1E1B4B] flex items-center justify-center font-display font-bold text-xs text-indigo-900"
+                          className="w-5 h-6 sm:w-6 sm:h-7 rounded-md bg-indigo-50 border-2 border-ink flex items-center justify-center font-display font-bold text-xs text-indigo-900"
                         >
                           _
                         </span>
@@ -1387,7 +1402,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                   )}
                   <span className="text-xs sm:text-sm font-extrabold text-slate-600">
                     Dibujando:{' '}
-                    <strong className="text-[#1E1B4B]">
+                    <strong className="text-ink">
                       {drawerPlayer?.nickname ?? 'Jugador'}
                     </strong>{' '}
                     · {roomState.guessedPlayerIds.length}/{totalGuessers} adivinaron
@@ -1403,7 +1418,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                     }}
                     className={`arcade-btn px-3 py-1.5 rounded-xl font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer ${
                       tvMode
-                        ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                        ? 'bg-sun text-ink'
                         : 'bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -1414,7 +1429,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                     type="button"
                     onClick={() => void handleToggleFullscreen()}
                     title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                    className="arcade-btn px-3 py-1.5 rounded-xl bg-indigo-100 text-[#1E1B4B] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+                    className="arcade-btn px-3 py-1.5 rounded-xl bg-indigo-100 text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     {isFullscreen ? (
                       <Minimize2 className="w-4 h-4" />
@@ -1428,7 +1443,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 </div>
               </div>
             ) : roomState.meGuessed ? (
-              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+              <div className="arcade-card-sm rounded-3xl p-5 bg-emerald-50 border-[3px] border-ink text-center space-y-1.5 animate-pop-in">
                 <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-emerald-800">
                   <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                   ¡Adivinaste! La palabra es {roomState.currentWord?.word}
@@ -1438,7 +1453,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 </p>
               </div>
             ) : roomState.meGaveUp ? (
-              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-[#1E1B4B] text-center space-y-1.5 animate-pop-in">
+              <div className="arcade-card-sm rounded-3xl p-5 bg-amber-50 border-[3px] border-ink text-center space-y-1.5 animate-pop-in">
                 <div className="inline-flex items-center gap-2 font-display font-bold text-xl text-amber-900">
                   <Flag className="w-5 h-5 text-amber-600" />
                   Te rendiste en este turno
@@ -1576,7 +1591,7 @@ export function App() {
   if (!teamWatchLookupDone) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="arcade-card rounded-2xl px-6 py-4 bg-white border-[3px] border-[#1E1B4B] font-display font-bold text-sm text-[#1E1B4B]">
+        <div className="arcade-card rounded-2xl px-6 py-4 bg-white border-[3px] border-ink font-display font-bold text-sm text-ink">
           Conectando...
         </div>
       </div>

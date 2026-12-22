@@ -70,16 +70,16 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] text-xs font-extrabold uppercase tracking-wider text-[#1E1B4B]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sun border-2 border-ink shadow-hard-3 text-xs font-extrabold uppercase tracking-wider text-ink">
             <Sparkles className="w-3.5 h-3.5" />
             Marcador
           </span>
           {isTiebreakRound && (
-            <span className="px-3 py-1.5 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] text-xs font-extrabold">
+            <span className="px-3 py-1.5 rounded-full bg-grape text-white border-2 border-ink text-xs font-extrabold">
               ⚡ Desempate
             </span>
           )}
-          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-ink text-xs font-extrabold text-ink">
             {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
         </div>
@@ -92,14 +92,14 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
               soundFX.playBack();
               onExit();
             }}
-            className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs sm:text-sm cursor-pointer"
+            className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs sm:text-sm cursor-pointer"
           >
             Salir
           </button>
         </div>
       </div>
 
-      <h1 className="font-display text-2xl sm:text-4xl font-bold text-white text-center drop-shadow-[0_4px_0_#1E1B4B]">
+      <h1 className="font-display text-2xl sm:text-4xl font-bold text-white text-center drop-shadow-[0_4px_0_var(--color-ink)]">
         Así va la batalla
       </h1>
 
@@ -111,23 +111,23 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
       >
         <div className="space-y-2">
           <div
-            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${
+            className={`w-16 h-16 mx-auto rounded-2xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center ${
               result.guessed
-                ? 'bg-[#06D6A0]'
+                ? 'bg-mint'
                 : result.gaveUp
                   ? 'bg-amber-300'
-                  : 'bg-[#FF4D6D] text-white'
+                  : 'bg-coral text-ink'
             }`}
           >
             {result.guessed ? (
-              <PartyPopper className="w-8 h-8 text-[#1E1B4B]" />
+              <PartyPopper className="w-8 h-8 text-ink" />
             ) : result.gaveUp ? (
-              <Flag className="w-8 h-8 text-[#1E1B4B]" />
+              <Flag className="w-8 h-8 text-ink" />
             ) : (
               <Clock className="w-8 h-8" />
             )}
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1B4B]">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
             {result.guessed
               ? '¡Palabra Adivinada!'
               : result.gaveUp
@@ -136,25 +136,25 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
           </h2>
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-extrabold text-slate-600">
             <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-2 border-[#1E1B4B] ${ui.badge}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-2 border-ink ${ui.badge}`}
             >
               <Swords className="w-3.5 h-3.5" />
               {team.name}
             </span>
             <span>
-              Dibujó <strong className="text-[#1E1B4B]">{result.playerName}</strong>
+              Dibujó <strong className="text-ink">{result.playerName}</strong>
             </span>
           </div>
         </div>
 
         {/* Secret word reveal */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-[#1E1B4B] space-y-2">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+        <div className="p-3 sm:p-4 rounded-2xl bg-amber-50 border-[3px] border-ink space-y-2">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
             La palabra era ({result.category})
           </div>
           <WordRevealTiles word={result.word} />
-          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase">
-            <Star className="w-3 h-3 fill-amber-400 text-[#1E1B4B]" />
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border-2 border-ink text-xs font-extrabold uppercase">
+            <Star className="w-3 h-3 fill-amber-400 text-ink" />
             {result.difficulty === 'easy' ? 'Fácil' : 'Difícil'}
           </div>
         </div>
@@ -162,7 +162,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
         {/* Drawing timelapse */}
         {result.operations.length > 0 && (
           <div className="max-w-md mx-auto w-full space-y-1.5">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+            <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1">
               <Film className="w-3.5 h-3.5" />
               Timelapse del dibujo
             </div>
@@ -177,7 +177,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
 
         {/* Points breakdown */}
         {result.guessed ? (
-          <div className="space-y-2 text-sm font-bold bg-indigo-50/80 p-4 rounded-2xl border-2 border-[#1E1B4B] max-w-md mx-auto">
+          <div className="space-y-2 text-sm font-bold bg-indigo-50/80 p-4 rounded-2xl border-2 border-ink max-w-md mx-auto">
             <div className="flex justify-between gap-2">
               <span>
                 Base de la palabra (
@@ -208,7 +208,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                     +{result.detailBonus}
                   </span>
                 </div>
-                <div className="text-[10px] font-bold text-slate-500 leading-tight text-right">
+                <div className="text-xs font-bold text-slate-600 leading-tight text-right">
                   Colores +{result.detailMetrics.colorsBonus} (máx. 5) · Trazos +
                   {result.detailMetrics.strokesBonus} (máx. 20) · Rellenos +
                   {result.detailMetrics.fillsBonus} (máx. 2)
@@ -232,7 +232,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             </div>
           </div>
         ) : (
-          <div className="p-3.5 rounded-2xl bg-slate-100 border-2 border-[#1E1B4B] text-sm font-extrabold text-slate-600 max-w-md mx-auto">
+          <div className="p-3.5 rounded-2xl bg-slate-100 border-2 border-ink text-sm font-extrabold text-slate-600 max-w-md mx-auto">
             {result.gaveUp
               ? 'Se rindieron antes de terminar el tiempo.'
               : 'El tiempo se agotó sin acertar.'}{' '}
@@ -252,33 +252,33 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             <div
               key={teamItem.id}
               className={`arcade-card rounded-3xl p-4 sm:p-5 space-y-3 ${teamUi.softBg} ${
-                isNext ? 'ring-4 ring-[#FFBE0B] shadow-[0_6px_0_#1E1B4B]' : ''
+                isNext ? 'ring-4 ring-sun shadow-hard-6' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`w-9 h-9 shrink-0 rounded-xl border-[3px] border-[#1E1B4B] flex items-center justify-center font-display font-bold text-sm shadow-[0_2px_0_#1E1B4B] ${teamUi.badge}`}
+                    className={`w-9 h-9 shrink-0 rounded-xl border-[3px] border-ink flex items-center justify-center font-display font-bold text-sm shadow-hard-2 ${teamUi.badge}`}
                   >
                     {teamItem.id}
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-display font-bold text-base sm:text-lg text-[#1E1B4B] truncate">
+                      <span className="font-display font-bold text-base sm:text-lg text-ink truncate">
                         {teamItem.name}
                       </span>
                       {isNext && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] text-[9px] font-extrabold uppercase">
+                        <span className="px-1.5 py-0.5 rounded-full bg-sun border-2 border-ink text-xs font-extrabold uppercase">
                           Sigue
                         </span>
                       )}
                       {isCurrent && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-white border-2 border-[#1E1B4B] text-[9px] font-extrabold uppercase">
+                        <span className="px-1.5 py-0.5 rounded-full bg-white border-2 border-ink text-xs font-extrabold uppercase">
                           Último
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] font-extrabold text-slate-500">
+                    <div className="text-xs font-extrabold text-slate-600">
                       {summary.correct}/{summary.draws} aciertos
                       {summary.detailBonusTotal > 0
                         ? ` · 🎨 +${summary.detailBonusTotal} detalle`
@@ -287,10 +287,10 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-display font-bold text-2xl sm:text-3xl leading-none text-[#1E1B4B]">
+                  <div className="font-display font-bold text-2xl sm:text-3xl leading-none text-ink">
                     {summary.totalPoints}
                   </div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                     puntos
                   </div>
                 </div>
@@ -305,26 +305,26 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                       key={player.index}
                       className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border-2 ${
                         wasDrawer
-                          ? 'border-[#FFBE0B] shadow-[0_2px_0_#FFBE0B]'
-                          : 'border-[#1E1B4B]'
+                          ? 'border-sun shadow-[0_2px_0_var(--color-sun)]'
+                          : 'border-ink'
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <span
-                          className={`w-6 h-6 shrink-0 rounded-md border-2 border-[#1E1B4B] flex items-center justify-center text-[11px] font-extrabold ${teamUi.softBg} ${teamUi.accentText}`}
+                          className={`w-6 h-6 shrink-0 rounded-md border-2 border-ink flex items-center justify-center text-xs font-extrabold ${teamUi.softBg} ${teamUi.accentText}`}
                         >
                           {player.index + 1}
                         </span>
-                        <span className="truncate font-bold text-sm text-[#1E1B4B]">
+                        <span className="truncate font-bold text-sm text-ink">
                           {player.name}
                         </span>
                         {wasDrawer && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-[#FFBE0B] border border-[#1E1B4B] text-[9px] font-extrabold uppercase shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-md bg-sun border border-ink text-xs font-extrabold uppercase shrink-0">
                             Dibujó
                           </span>
                         )}
                       </span>
-                      <span className="font-display font-bold text-sm text-[#1E1B4B] shrink-0">
+                      <span className="font-display font-bold text-sm text-ink shrink-0">
                         {player.points} pts
                       </span>
                     </div>
@@ -339,7 +339,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
       {/* Next turn */}
       <div className="arcade-card rounded-3xl p-4 sm:p-5 bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="text-center sm:text-left space-y-1">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
             {needsTiebreak
               ? 'Empate · Muerte súbita'
               : isFinal
@@ -347,23 +347,23 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
                 : 'Próximo turno'}
           </div>
           {needsTiebreak ? (
-            <div className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+            <div className="font-display text-xl sm:text-2xl font-bold text-ink">
               ¡Empate {summaries.A.totalPoints} —{' '}
               {summaries.B.totalPoints}! Se jugará una ronda de desempate
             </div>
           ) : nextTurn && nextTeam ? (
-            <div className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+            <div className="font-display text-xl sm:text-2xl font-bold text-ink">
               {nextTeam.name} · Dibuja{' '}
               <span className={TEAM_UI[nextTurn.teamId].accentText}>
                 {nextTurn.playerName}
               </span>
             </div>
           ) : (
-            <div className="font-display text-xl sm:text-2xl font-bold text-[#1E1B4B]">
+            <div className="font-display text-xl sm:text-2xl font-bold text-ink">
               ¡Último dibujo completado!
             </div>
           )}
-          <div className="text-xs font-bold text-slate-500">
+          <div className="text-xs font-bold text-slate-600">
             {needsTiebreak
               ? 'Ambos equipos tendrán los mismos turnos en la ronda extra; si siguen empatados se jugará otra.'
               : nextTurn
@@ -384,7 +384,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             soundFX.playConfirm();
             onNext();
           }}
-          className="arcade-btn w-full sm:w-auto min-h-[52px] px-6 py-3.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="arcade-btn w-full sm:w-auto min-h-[52px] px-6 py-3.5 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
           {needsTiebreak ? (
             <>

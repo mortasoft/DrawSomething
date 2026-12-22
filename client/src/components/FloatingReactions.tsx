@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ReactionBroadcast } from '@drawsomething/shared';
 import { socket } from '../socket';
 import { soundFX } from '../utils/sound';
+import { readableTextColor } from '../utils/color';
 
 interface FloatingReaction extends ReactionBroadcast {
   leftPct: number;
@@ -69,8 +70,11 @@ export const FloatingReactions: React.FC = () => {
             {item.emoji}
           </span>
           <span
-            className="px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold border-2 border-[#1E1B4B] text-white whitespace-nowrap max-w-[84px] overflow-hidden text-ellipsis"
-            style={{ backgroundColor: item.avatarColor }}
+            className="px-1.5 py-0.5 rounded-full text-xs font-extrabold border-2 border-ink whitespace-nowrap max-w-[84px] overflow-hidden text-ellipsis"
+            style={{
+              backgroundColor: item.avatarColor,
+              color: readableTextColor(item.avatarColor),
+            }}
           >
             {item.nickname}
           </span>

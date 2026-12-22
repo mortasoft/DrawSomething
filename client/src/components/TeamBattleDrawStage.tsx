@@ -300,10 +300,10 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
   const isLowTime = remainingMs <= 10000 && remainingMs > 0;
   const timerBarColor =
     timerPct > 50
-      ? 'bg-[#06D6A0]'
+      ? 'bg-mint'
       : timerPct > 20
-        ? 'bg-[#FFBE0B]'
-        : 'bg-[#FF4D6D]';
+        ? 'bg-sun'
+        : 'bg-coral';
 
   const commitLocalOp = (op: DrawOperation) => {
     setOperations((prev) => [...prev, op]);
@@ -341,7 +341,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               soundFX.playBack();
               onExit();
             }}
-            className="arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs sm:text-sm cursor-pointer"
+            className="arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-ink font-display font-bold text-xs sm:text-sm cursor-pointer"
           >
             Salir
           </button>
@@ -350,7 +350,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             onClick={handlePause}
             aria-label="Pausar turno y ocultar el dibujo"
             title="Pausar turno y ocultar el dibujo"
-            className="arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer"
+            className="arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-ink font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer"
           >
             <Pause className="w-4 h-4" />
             Pausa
@@ -358,11 +358,11 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
         </div>
         <div className="flex flex-wrap items-center gap-2 justify-center">
           {isTiebreak && (
-            <span className="px-3 py-1.5 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] text-xs font-extrabold">
+            <span className="px-3 py-1.5 rounded-full bg-grape text-white border-2 border-ink text-xs font-extrabold">
               ⚡ Desempate
             </span>
           )}
-          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+          <span className="px-3 py-1.5 rounded-full bg-white border-2 border-ink text-xs font-extrabold text-ink">
             {roundLabel} · Dibujo {turnNumber}/{totalTurns}
           </span>
           <div className="flex items-center gap-1.5" aria-label="Marcador en vivo">
@@ -371,10 +371,10 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               return (
                 <span
                   key={teamItem.id}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold ${teamUi.softBg} text-[#1E1B4B]`}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border-2 border-ink text-xs font-extrabold ${teamUi.softBg} text-ink`}
                 >
                   <span
-                    className={`px-1.5 py-0.5 rounded-md border border-[#1E1B4B] font-display text-[10px] ${teamUi.badge}`}
+                    className={`px-1.5 py-0.5 rounded-md border border-ink font-display text-xs ${teamUi.badge}`}
                   >
                     {teamItem.id}
                   </span>
@@ -398,17 +398,17 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border-2 border-[#1E1B4B] font-display font-bold text-xs sm:text-sm uppercase shrink-0 ${ui.badge}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border-2 border-ink font-display font-bold text-xs sm:text-sm uppercase shrink-0 ${ui.badge}`}
             >
               <Swords className="w-3.5 h-3.5" />
               {team.name}
             </span>
             <div className="min-w-0">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 leading-tight">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 leading-tight">
                 Turno de dibujar
               </div>
-              <div className="font-display text-lg sm:text-2xl font-bold text-[#1E1B4B] leading-tight truncate flex items-center gap-1.5">
-                <Pencil className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#FF4D6D]" />
+              <div className="font-display text-lg sm:text-2xl font-bold text-ink leading-tight truncate flex items-center gap-1.5">
+                <Pencil className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-coral" />
                 {turn.playerName}
               </div>
             </div>
@@ -416,12 +416,12 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
 
           {/* Timer */}
           <div
-            className={`flex-1 min-w-[150px] max-w-sm flex flex-col gap-1.5 px-3 py-2 rounded-2xl border-2 border-[#1E1B4B] ${
+            className={`flex-1 min-w-[150px] max-w-sm flex flex-col gap-1.5 px-3 py-2 rounded-2xl border-2 border-ink ${
               isLowTime ? 'bg-rose-50' : 'bg-indigo-50/70'
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
                 Tiempo
               </span>
@@ -429,7 +429,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
                 role="timer"
                 aria-label={`Tiempo restante ${timerLabel}`}
                 className={`font-display font-bold text-xl sm:text-2xl leading-none tabular-nums inline-flex items-center gap-1 ${
-                  isLowTime ? 'text-[#FF4D6D] animate-pulse' : 'text-[#1E1B4B]'
+                  isLowTime ? 'text-coral-dark animate-pulse' : 'text-ink'
                 }`}
               >
                 <Timer className="w-4 h-4" />
@@ -437,7 +437,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               </span>
             </div>
             <div
-              className="h-2.5 rounded-full bg-white border-2 border-[#1E1B4B] overflow-hidden"
+              className="h-2.5 rounded-full bg-white border-2 border-ink overflow-hidden"
               role="progressbar"
               aria-label="Tiempo restante"
               aria-valuemin={0}
@@ -456,7 +456,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             <button
               type="button"
               onClick={() => handleRequestAction('correct')}
-              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-mint text-ink font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
               ¡Acertó!
@@ -464,7 +464,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             <button
               type="button"
               onClick={() => handleRequestAction('gaveUp')}
-              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-amber-300 text-[#1E1B4B] font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-amber-300 text-ink font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Flag className="w-5 h-5" />
               Rendirse
@@ -474,13 +474,13 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t-2 border-indigo-100">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-indigo-950">
+            <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-ink text-xs font-extrabold text-indigo-950">
               Categoría: {word.category}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-white border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+            <span className="px-2.5 py-1 rounded-full bg-white border-2 border-ink text-xs font-extrabold text-ink">
               {word.normalized.length} letras
             </span>
-            <span className="hidden sm:inline text-[11px] font-bold text-slate-500">
+            <span className="hidden sm:inline text-xs font-bold text-slate-600">
               Los compañeros del equipo adivinan en voz alta
             </span>
           </div>
@@ -497,9 +497,9 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             onPointerCancel={() => setPeekWord(false)}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none' }}
-            className={`select-none min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-[#1E1B4B] text-xs font-extrabold cursor-pointer transition-colors ${
+            className={`select-none min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer transition-colors ${
               peekWord
-                ? 'bg-[#FFBE0B] text-[#1E1B4B]'
+                ? 'bg-sun text-ink'
                 : 'bg-indigo-50 text-indigo-950'
             }`}
           >
@@ -517,7 +517,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
 
       {/* Canvas */}
       <div className="play-area play-area--side">
-      <div className="canvas-stage flex-1 min-h-[240px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
+      <div className="canvas-stage flex-1 min-h-[300px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
         <div className="canvas-fit">
           <DrawingCanvas
             roundKey={`team-battle-${turn.index}-${turn.playerName}`}
@@ -564,17 +564,17 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Partida en pausa"
-          className="fixed inset-0 z-50 bg-[#1E1B4B] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ink flex items-center justify-center p-4"
         >
           <div className="arcade-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 animate-pop-in bg-white">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
-              <Pause className="w-8 h-8 text-[#1E1B4B]" />
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center">
+              <Pause className="w-8 h-8 text-ink" />
             </div>
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase tracking-wider text-indigo-950">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border-2 border-ink text-xs font-extrabold uppercase tracking-wider text-indigo-950">
                 Pantalla de privacidad
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#1E1B4B]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 Partida en pausa
               </h2>
               <p className="text-sm font-bold text-slate-600">
@@ -582,16 +582,16 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
                 o tómate un descanso; cuando estén listos, continúa.
               </p>
             </div>
-            <div className="px-3 py-2 rounded-2xl bg-slate-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-slate-600">
+            <div className="px-3 py-2 rounded-2xl bg-slate-100 border-2 border-ink text-xs font-extrabold text-slate-600">
               {team.name} · {turn.playerName} · Tiempo restante {timerLabel}
             </div>
             <button
               type="button"
               autoFocus
               onClick={handleResume}
-              className="arcade-btn w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Play className="w-5 h-5 fill-[#1E1B4B]" />
+              <Play className="w-5 h-5 fill-ink" />
               Reanudar turno
             </button>
           </div>
@@ -604,7 +604,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="team-battle-confirm-title"
-          className="fixed inset-0 z-50 bg-[#1E1B4B]/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={handleCancelConfirm}
         >
           <div
@@ -612,20 +612,20 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`w-14 h-14 mx-auto rounded-2xl border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center ${
-                confirmAction === 'correct' ? 'bg-[#06D6A0]' : 'bg-amber-300'
+              className={`w-14 h-14 mx-auto rounded-2xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center ${
+                confirmAction === 'correct' ? 'bg-mint' : 'bg-amber-300'
               }`}
             >
               {confirmAction === 'correct' ? (
-                <CheckCircle2 className="w-7 h-7 text-[#1E1B4B]" />
+                <CheckCircle2 className="w-7 h-7 text-ink" />
               ) : (
-                <Flag className="w-7 h-7 text-[#1E1B4B]" />
+                <Flag className="w-7 h-7 text-ink" />
               )}
             </div>
             <div className="space-y-1.5">
               <h2
                 id="team-battle-confirm-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B]"
+                className="font-display text-2xl font-bold text-ink"
               >
                 {confirmAction === 'correct'
                   ? '¿Confirmar acierto?'
@@ -636,7 +636,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
                   ? `${team.name} sumará los puntos de "${word.word}" y pasará al marcador.`
                   : `${team.name} ganará 0 puntos en este dibujo y pasará al marcador.`}
               </p>
-              <p className="text-[11px] font-extrabold text-slate-500">
+              <p className="text-xs font-extrabold text-slate-600">
                 El tiempo está en pausa mientras confirmas.
               </p>
             </div>
@@ -645,15 +645,15 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
                 type="button"
                 autoFocus
                 onClick={handleCancelConfirm}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmAction}
-                className={`arcade-btn min-h-[48px] px-4 py-3 rounded-2xl text-[#1E1B4B] font-display font-bold text-sm cursor-pointer ${
-                  confirmAction === 'correct' ? 'bg-[#06D6A0]' : 'bg-amber-300'
+                className={`arcade-btn min-h-[48px] px-4 py-3 rounded-2xl text-ink font-display font-bold text-sm cursor-pointer ${
+                  confirmAction === 'correct' ? 'bg-mint' : 'bg-amber-300'
                 }`}
               >
                 {confirmAction === 'correct'

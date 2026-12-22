@@ -52,7 +52,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     {
       label: 'Partidas',
       value: stats.matchesPlayed,
-      icon: <Users className="w-4 h-4 text-[#3A86FF]" />,
+      icon: <Users className="w-4 h-4 text-brand" />,
     },
     {
       label: 'Victorias',
@@ -62,7 +62,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     {
       label: 'Empates',
       value: stats.draws,
-      icon: <Crosshair className="w-4 h-4 text-slate-500" />,
+      icon: <Crosshair className="w-4 h-4 text-slate-600" />,
     },
     {
       label: 'Derrotas',
@@ -92,7 +92,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
     {
       label: 'Mejor racha',
       value: stats.maxStreak,
-      icon: <Trophy className="w-4 h-4 text-[#FFBE0B]" />,
+      icon: <Trophy className="w-4 h-4 text-sun" />,
     },
   ];
 
@@ -101,7 +101,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-profile-title"
-      className="fixed inset-0 z-[85] bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[85] bg-ink/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -119,11 +119,11 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             <div className="min-w-0">
               <h2
                 id="account-profile-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B] truncate"
+                className="font-display text-2xl font-bold text-ink truncate"
               >
                 {user.name}
               </h2>
-              <p className="text-xs font-bold text-slate-500 truncate">
+              <p className="text-xs font-bold text-slate-600 truncate">
                 {user.email}
               </p>
             </div>
@@ -132,14 +132,14 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
             type="button"
             aria-label="Cerrar"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {hasGooglePicture && (
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50 p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-ink bg-indigo-50 p-3">
             <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-950 mr-auto">
               Avatar
             </span>
@@ -148,7 +148,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               onClick={() => onToggleGooglePhoto(true)}
               className={`arcade-btn px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 useGooglePhoto
-                  ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                  ? 'bg-mint text-ink'
                   : 'bg-white text-slate-700'
               }`}
             >
@@ -159,7 +159,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
               onClick={() => onToggleGooglePhoto(false)}
               className={`arcade-btn px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer ${
                 !useGooglePhoto
-                  ? 'bg-[#06D6A0] text-[#1E1B4B]'
+                  ? 'bg-mint text-ink'
                   : 'bg-white text-slate-700'
               }`}
             >
@@ -172,13 +172,13 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           {statCards.map((card) => (
             <div
               key={card.label}
-              className="rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50/60 p-3 space-y-1"
+              className="rounded-2xl border-2 border-ink bg-indigo-50/60 p-3 space-y-1"
             >
-              <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 {card.icon}
                 <span className="truncate">{card.label}</span>
               </div>
-              <div className="font-display text-2xl font-bold text-[#1E1B4B]">
+              <div className="font-display text-2xl font-bold text-ink">
                 {card.value}
               </div>
             </div>
@@ -200,7 +200,7 @@ export const AccountProfileModal: React.FC<AccountProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+            className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-sun text-ink font-display font-bold text-sm cursor-pointer"
           >
             Volver
           </button>

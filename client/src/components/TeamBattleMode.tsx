@@ -632,8 +632,8 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       aria-label="Compartir batalla con espectadores o TV"
       className={`arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer ${
         broadcastCode
-          ? 'bg-[#06D6A0] text-[#1E1B4B]'
-          : 'bg-sky-100 text-[#1E1B4B]'
+          ? 'bg-mint text-ink'
+          : 'bg-sky-100 text-ink'
       }`}
     >
       <Tv className="w-4 h-4" />
@@ -651,7 +651,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="team-battle-broadcast-title"
-      className="fixed inset-0 z-[75] bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-[75] bg-ink/80 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
       onClick={() => setBroadcastModalOpen(false)}
     >
       <div
@@ -660,17 +660,17 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-12 h-12 shrink-0 rounded-2xl bg-sky-100 border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] flex items-center justify-center">
-              <Tv className="w-6 h-6 text-[#1E1B4B]" />
+            <div className="w-12 h-12 shrink-0 rounded-2xl bg-sky-100 border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
+              <Tv className="w-6 h-6 text-ink" />
             </div>
             <div>
               <h2
                 id="team-battle-broadcast-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B]"
+                className="font-display text-2xl font-bold text-ink"
               >
                 TV / Espectador
               </h2>
-              <p className="text-xs font-bold text-slate-500">
+              <p className="text-xs font-bold text-slate-600">
                 Comparte la batalla en vivo
               </p>
             </div>
@@ -679,14 +679,14 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
             type="button"
             aria-label="Cerrar"
             onClick={() => setBroadcastModalOpen(false)}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-[#1E1B4B] text-slate-700 flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {broadcastLoading && (
-          <div className="p-4 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-center text-sm font-extrabold text-indigo-950">
+          <div className="p-4 rounded-2xl bg-indigo-50 border-2 border-ink text-center text-sm font-extrabold text-indigo-950">
             Creando transmisión en vivo...
           </div>
         )}
@@ -698,7 +698,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
               <button
                 type="button"
                 onClick={() => void createBroadcast()}
-                className="arcade-btn min-h-[44px] px-4 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[44px] px-4 py-2 rounded-xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Reintentar
               </button>
@@ -708,11 +708,11 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
 
         {!broadcastLoading && broadcastCode && (
           <>
-            <div className="rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50 p-4 text-center space-y-1.5">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+            <div className="rounded-2xl border-2 border-ink bg-indigo-50 p-4 text-center space-y-1.5">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 Código de transmisión
               </div>
-              <div className="font-display text-4xl font-bold tracking-[0.3em] text-[#1E1B4B]">
+              <div className="font-display text-4xl font-bold tracking-[0.3em] text-ink">
                 {broadcastCode}
               </div>
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
@@ -732,7 +732,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
               <button
                 type="button"
                 onClick={() => void copyBroadcastLink('watch')}
-                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-sky-100 text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-sky-100 text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {copiedBroadcastLink === 'watch'
                   ? '¡Enlace espectador copiado!'
@@ -741,7 +741,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
               <button
                 type="button"
                 onClick={() => void copyBroadcastLink('tv')}
-                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-amber-100 text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-amber-100 text-ink font-display font-bold text-sm cursor-pointer"
               >
                 {copiedBroadcastLink === 'tv'
                   ? '¡Enlace TV copiado!'
@@ -756,13 +756,13 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
                     'noopener,noreferrer'
                   )
                 }
-                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Abrir TV en otra pestaña
               </button>
             </div>
 
-            <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+            <p className="text-xs font-bold text-slate-600 leading-relaxed">
               Los espectadores ven el dibujo en vivo, el marcador y los
               resultados. La palabra secreta permanece oculta hasta que se
               revela. La batalla se sigue controlando desde este dispositivo.
@@ -779,7 +779,7 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
               <button
                 type="button"
                 onClick={() => setBroadcastModalOpen(false)}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-sun text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Seguir jugando
               </button>
@@ -799,23 +799,23 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="team-battle-exit-title"
-          className="fixed inset-0 z-[70] bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-ink/80 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={handleCancelExit}
         >
           <div
             className="arcade-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4 animate-pop-in bg-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-100 border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-100 border-[3px] border-ink shadow-hard-4 flex items-center justify-center">
               <LogOut className="w-8 h-8 text-rose-700" />
             </div>
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border-2 border-[#1E1B4B] text-[11px] font-extrabold uppercase tracking-wider text-rose-900">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border-2 border-ink text-xs font-extrabold uppercase tracking-wider text-rose-900">
                 Confirmar salida
               </div>
               <h2
                 id="team-battle-exit-title"
-                className="font-display text-2xl font-bold text-[#1E1B4B]"
+                className="font-display text-2xl font-bold text-ink"
               >
                 ¿Salir de la Batalla de 2 Equipos?
               </h2>
@@ -834,14 +834,14 @@ export const TeamBattleMode: React.FC<TeamBattleModeProps> = ({
                 type="button"
                 autoFocus
                 onClick={handleCancelExit}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-[#1E1B4B] font-display font-bold text-sm cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleConfirmExit}
-                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-rose-500 text-white font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-rose-600 text-white font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Salir al inicio
