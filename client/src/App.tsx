@@ -31,6 +31,7 @@ import { LobbyScreen } from './components/LobbyScreen';
 import { GameHeader } from './components/GameHeader';
 import { RoomShareModal } from './components/RoomShareModal';
 import { PublicMatchmakingScreen } from './components/PublicMatchmakingScreen';
+import { PublicMatchAbandonedScreen } from './components/PublicMatchAbandonedScreen';
 import { WordPickerOverlay } from './components/WordPickerOverlay';
 import { DrawingCanvas, createClearOp } from './components/DrawingCanvas';
 import { ToolPalette } from './components/ToolPalette';
@@ -965,6 +966,16 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     );
   }
 
+  if (roomState.isPublicMatch && roomState.publicMatchAbandoned) {
+    return (
+      <PublicMatchAbandonedScreen
+        nickname={roomState.publicMatchAbandoned.nickname}
+        onSearchAnother={() => void handleSearchAnotherPublicMatch()}
+        onLeave={() => void handleLeaveRoom()}
+      />
+    );
+  }
+
   if (roomState.phase === 'lobby') {
     return (
       <LobbyScreen
@@ -1088,7 +1099,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   // Phases with a drawing canvas are sized to the viewport on wide screens
   const fitsViewport = isTelephonePhase
     ? !isSpectator &&
-      roomState.telephoneTask?.kind === 'draw' &&
+      roomState.telephoneTask != null &&
+      roomState.telephoneTask.kind !== 'prompt' &&
       !roomState.telephoneTask.submitted
     : roomState.phase !== 'choosing_word';
 
@@ -1163,7 +1175,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           }}
         />
       ) : roomState.phase === 'choosing_word' ? (
-        <div className="flex-1 flex items-center justify-center py-4">
+        <div className="flex-1 flex items-center justify-center sm:py-4">
           <WordPickerOverlay
             state={roomState}
             onPickWord={(normalized) =>
@@ -1176,11 +1188,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
           {/* Role Info Banner */}
           <div
-            className={`${isDrawer || toast ? 'flex' : 'hidden sm:flex'
+            className={`${toast ? 'flex' : isDrawer ? 'flex short:hidden' : 'hidden sm:flex'
               } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1 shrink-0`}
           >
             {isDrawer ? (
-              <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
+              <div className="inline-flex short:hidden items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
                 <Sparkles className="w-4 h-4 shrink-0" />
                 <span className="text-xs sm:text-sm font-extrabold uppercase">
                   Dibuja:

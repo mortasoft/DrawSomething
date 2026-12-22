@@ -91,13 +91,13 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border-[3px] border-ink p-4 text-center space-y-2 transition-colors ${
+      className={`rounded-2xl border-[3px] border-ink p-2.5 short:p-1.5 sm:p-4 text-center space-y-1 short:space-y-0 sm:space-y-2 transition-colors ${
         settled
           ? 'bg-gradient-to-r from-amber-100 via-fuchsia-50 to-sky-100 animate-pop-in'
           : 'bg-indigo-50'
       }`}
     >
-      <div className="text-xs font-extrabold uppercase tracking-widest text-grape">
+      <div className="short:hidden text-xs font-extrabold uppercase tracking-widest text-grape">
         {settled ? '🎲 Modificador Caótico de la Ronda' : '🎲 Girando ruleta del Caos...'}
       </div>
       <div className="flex items-center justify-center gap-2.5">
@@ -105,21 +105,19 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
         <span className="font-display font-bold text-xl sm:text-2xl text-ink">
           {current.label}
         </span>
+        {settled &&
+          modifierId === 'two_colors' &&
+          chaosColors.map((c) => (
+            <span
+              key={c}
+              className="w-7 h-7 rounded-full border-2 border-ink shadow-hard-2 shrink-0"
+              style={{ backgroundColor: c }}
+            />
+          ))}
       </div>
       <p className="text-xs sm:text-sm font-bold text-slate-700">
         {settled ? current.shortRule : 'Preparando regla sorpresa...'}
       </p>
-      {settled && modifierId === 'two_colors' && chaosColors.length > 0 && (
-        <div className="flex items-center justify-center gap-2 pt-1">
-          {chaosColors.map((c) => (
-            <span
-              key={c}
-              className="w-7 h-7 rounded-full border-2 border-ink shadow-hard-2"
-              style={{ backgroundColor: c }}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 };

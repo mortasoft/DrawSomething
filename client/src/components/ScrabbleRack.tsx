@@ -205,9 +205,9 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
   const canUseBomb = !bombUsed && tiles.length - wordLength > 0;
 
   return (
-    <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 sm:p-5 space-y-2.5 sm:space-y-4">
+    <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-3 short:p-2 sm:p-5 space-y-2.5 short:space-y-1.5 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div className="flex short:hidden items-center gap-1.5 sm:gap-2 flex-wrap">
           <span className="px-2.5 sm:px-3 py-1 rounded-full bg-brand text-ink border-2 border-ink font-display font-bold text-xs uppercase">
             Adivina ({wordLength} letras)
           </span>
@@ -218,7 +218,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto lg:w-full lg:grid lg:grid-cols-2">
+        <div className="flex items-center gap-1 sm:gap-2 w-full sm:w-auto lg:w-full lg:grid lg:grid-cols-2">
           <button
             type="button"
             disabled={!canUseBomb}
@@ -227,7 +227,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
               soundFX.playBomb();
               onUseBomb();
             }}
-            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl bg-sun text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-1.5 sm:px-3 py-2 rounded-xl bg-sun text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Bomb className="w-4 h-4 shrink-0" />
             {bombUsed ? 'Bomba usada' : 'Bomba (-25%)'}
@@ -256,7 +256,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             type="button"
             onClick={() => setConfirmGiveUp(true)}
             aria-label="Rendirse en esta ronda"
-            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            className="flex-1 sm:flex-none justify-center arcade-btn min-h-[44px] px-1.5 sm:px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
             <Flag className="w-4 h-4 shrink-0" />
             Rendirse
@@ -280,7 +280,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
         role="group"
         aria-label={`Palabra de ${wordLength} letras`}
         aria-live="polite"
-        className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2.5 lg:gap-1.5 py-0.5 sm:py-1 ${wrongFlash ? 'animate-shake-x' : ''
+        className={`flex ${wordLength <= 9 ? '' : 'flex-wrap'} items-center justify-center gap-1 sm:gap-2.5 lg:gap-1.5 py-0.5 sm:py-1 ${wrongFlash ? 'animate-shake-x' : ''
           }`}
       >
         {placedTileIds.map((tileId, idx) => {
@@ -296,7 +296,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   ? `Quitar letra ${tile.letter} de la posición ${idx + 1}`
                   : `Posición ${idx + 1} vacía`
               }
-              className={`w-10 h-[clamp(3rem,6.5dvh,3.75rem)] sm:w-12 sm:h-14 lg:w-10 lg:h-12 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl lg:text-2xl font-bold transition-all ${wrongFlash
+              className={`min-w-0 w-10 h-[clamp(3rem,6.5dvh,3.75rem)] sm:w-12 sm:h-14 lg:w-10 lg:h-12 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl lg:text-2xl font-bold transition-all ${wrongFlash
                   ? 'bg-rose-600 text-white border-[3px] border-ink'
                   : tile
                     ? 'scrabble-tile cursor-pointer animate-pop-in'
@@ -312,7 +312,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           onClick={removeLastSlot}
           aria-label="Borrar última letra"
           title="Borrar última letra (Retroceso)"
-          className="ml-1 arcade-btn min-w-[44px] min-h-[44px] p-2 sm:p-2.5 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
+          className="ml-1 shrink-0 arcade-btn min-w-[44px] min-h-[44px] p-2 sm:p-2.5 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
         >
           <Delete className="w-5 h-5" />
         </button>

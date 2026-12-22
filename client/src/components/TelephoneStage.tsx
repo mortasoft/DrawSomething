@@ -294,7 +294,8 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
               className="arcade-btn px-4 py-2 rounded-2xl bg-mint text-ink font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
-              ¡Terminé de Dibujar!
+              <span className="short:hidden">¡Terminé de Dibujar!</span>
+              <span className="hidden short:inline">¡Terminé!</span>
             </button>
           </div>
 
@@ -338,14 +339,16 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 max-w-3xl lg:max-w-[min(48rem,calc((100dvh-20rem)*1.2))] w-full mx-auto">
-          <div className="rounded-3xl border-[3px] border-ink shadow-hard-6 overflow-hidden bg-white aspect-[6/5]">
+        <div className="flex-1 min-h-0 flex flex-col gap-3 max-w-3xl w-full mx-auto">
+          <div className="canvas-stage flex-1 min-h-[200px] sm:flex-none lg:flex-1 w-full">
+          <div className="canvas-fit rounded-3xl border-[3px] border-ink shadow-hard-6 overflow-hidden bg-white aspect-[6/5]">
             <canvas
               ref={guessCanvasRef}
               width={CANVAS_WIDTH}
               height={CANVAS_HEIGHT}
               className="w-full h-full block"
             />
+          </div>
           </div>
 
           <form

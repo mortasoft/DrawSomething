@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Phones with little height, e.g. when the browser bars are showing */
+@custom-variant short {
+  @media (width < 40rem) and (height < 48rem) {
+    @slot;
+  }
+}
+
 @theme {
   --color-ink: #1e1b4b; /* text, borders, hard shadows */
   --color-sun: #ffbe0b; /* primary action, selected option */
@@ -93,6 +100,13 @@
 
   .canvas-fit {
     width: min(100cqw, calc(120cqh - 8px));
+  }
+}
+
+/* Portrait tablets: leave room for the header and the controls (36rem) */
+@media (40rem <= width < 64rem) {
+  .canvas-fit {
+    width: min(100%, max(28rem, calc((100dvh - 36rem) * 1.2)));
   }
 }
 

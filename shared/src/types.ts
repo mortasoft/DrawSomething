@@ -454,6 +454,7 @@ export interface RoomStateView {
   history: RoundRecord[];
   messages: ChatMessage[];
   rematchRequest: { requesterId: string } | null;
+  publicMatchAbandoned: { playerId: string; nickname: string } | null;
 }
 
 export interface StrokeStartPayload {

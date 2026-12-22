@@ -120,17 +120,26 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
     remainingSec > 0 &&
     remainingSec <= 10;
 
+  const amDrawing =
+    state.meRole === 'player' && state.drawerIds.includes(state.meId);
+  const shortLabel =
+    state.phase === 'drawing'
+      ? amDrawing
+        ? state.currentWord?.word
+        : state.wordCategory
+      : null;
+
   useEffect(() => {
     musicEngine.setUrgent(isUrgent);
     return () => musicEngine.setUrgent(false);
   }, [isUrgent]);
 
   return (
-    <header className="w-full shrink-0 mx-auto arcade-card-sm rounded-2xl px-2.5 py-2 sm:px-5 sm:py-3 space-y-1.5 sm:space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+    <header className="w-full shrink-0 mx-auto arcade-card-sm rounded-2xl px-2.5 py-2 short:py-1.5 sm:px-5 sm:py-3 space-y-1.5 short:space-y-1 sm:space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 short:gap-1 sm:gap-2">
         {/* Brand + Round */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 order-1">
-          <span className="font-display text-lg sm:text-2xl font-bold text-ink">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 order-1 short:flex-1 short:min-w-0">
+          <span className={`font-display text-lg sm:text-2xl font-bold text-ink ${shortLabel ? 'short:hidden' : ''}`}>
             Dibuja<span className="text-coral">Ya!</span>
           </span>
           <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-sun border-2 border-ink font-display font-bold text-xs sm:text-sm">
@@ -138,6 +147,15 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               ? `Paso ${state.telephoneTask.stepIndex + 1}/${state.telephoneTask.totalSteps}`
               : `${state.currentRound}/${state.settings.totalRounds}`}
           </span>
+          {/* Short phones: the logo makes room for the word or the hint */}
+          {shortLabel && (
+            <span className="hidden short:block min-w-0 font-display font-bold text-sm leading-tight text-ink">
+              <span className="block font-sans text-xs leading-none text-slate-600">
+                {amDrawing ? 'Dibuja' : 'Pista'}
+              </span>
+              <span>{shortLabel}</span>
+            </span>
+          )}
           {state.isPublicMatch && (
             <span
               title="Partida pública 1v1"
@@ -206,7 +224,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             <div
               role="timer"
               aria-label={`Tiempo restante: ${remainingSec} segundos`}
-              className={`min-w-[48px] sm:min-w-[58px] min-h-[44px] text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-ink font-display font-bold text-base flex items-center justify-center ${
+              className={`min-w-[48px] sm:min-w-[58px] min-h-[44px] short:min-h-10 text-center px-2 sm:px-2.5 py-1 rounded-xl border-2 border-ink font-display font-bold text-base flex items-center justify-center ${
                 isUrgent
                   ? 'bg-coral text-ink animate-pulse'
                   : 'bg-white text-ink'
@@ -237,7 +255,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               }}
               aria-label="Opciones de sonido y TV"
               aria-expanded={menuOpen}
-              className="arcade-btn min-w-[44px] min-h-[44px] p-2 rounded-xl bg-white flex items-center justify-center cursor-pointer"
+              className="arcade-btn min-w-[44px] min-h-[44px] short:min-h-10 p-2 rounded-xl bg-white flex items-center justify-center cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -303,7 +321,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               onLeave();
             }}
             aria-label="Salir de la partida"
-            className="arcade-btn min-w-[44px] min-h-[44px] p-2 rounded-xl bg-rose-100 flex items-center justify-center cursor-pointer"
+            className="arcade-btn min-w-[44px] min-h-[44px] short:min-h-10 p-2 rounded-xl bg-rose-100 flex items-center justify-center cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-rose-700" />
           </button>
@@ -327,7 +345,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             return (
               <div
                 key={p.id}
-                className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded-xl border-2 border-ink min-w-0 ${
+                className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 short:py-px rounded-xl border-2 border-ink min-w-0 ${
                   hasGuessed
                     ? 'bg-emerald-100'
                     : p.id === state.meId
@@ -341,8 +359,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                   avatar={p.avatar}
                   size="sm"
                 />
-                <div className="leading-tight min-w-0 flex-1">
-                  <div className="flex items-center gap-1 text-xs font-extrabold">
+                <div className="leading-tight min-w-0 flex-1 short:flex short:items-center short:justify-between short:gap-1.5">
+                  <div className="flex items-center gap-1 text-xs font-extrabold min-w-0">
                     <span className="truncate">{p.nickname}</span>
                     {isDrawer && (
                       <Palette className="w-3.5 h-3.5 text-coral shrink-0" aria-label="Dibujante" />
@@ -357,7 +375,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                       <Puzzle className="w-3.5 h-3.5 text-brand shrink-0" aria-label="Adivinando" />
                     )}
                   </div>
-                  <div className="font-display font-bold text-xs text-indigo-950">
+                  <div className="font-display font-bold text-xs text-indigo-950 shrink-0">
                     {p.score} pts
                   </div>
                 </div>

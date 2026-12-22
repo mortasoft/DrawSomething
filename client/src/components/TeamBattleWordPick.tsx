@@ -5,11 +5,10 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
-  Star,
   Swords,
 } from 'lucide-react';
 import { WordEntry } from '@drawsomething/shared';
-import { FitWord } from './FitWord';
+import { WordChoiceCard } from './WordChoiceCard';
 import { soundFX } from '../utils/sound';
 import {
   TEAM_UI,
@@ -58,7 +57,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
     : `Ronda ${turn.round}/${config.totalRounds}`;
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 sm:p-6 flex flex-col gap-4">
+    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 short:p-2 sm:p-6 flex flex-col gap-3 short:gap-2 sm:gap-4">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
@@ -86,7 +85,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
       </div>
 
       {/* Compact score strip */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <div className="grid short:hidden grid-cols-2 gap-2 sm:gap-3">
         {([config.teams[0], config.teams[1]] as const).map((teamItem) => {
           const teamUi = TEAM_UI[teamItem.id];
           const summary = summaries[teamItem.id];
@@ -117,12 +116,12 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
       </div>
 
       {!revealed ? (
-        <div className="flex-1 flex items-center justify-center py-4">
-          <div className="arcade-card rounded-3xl p-6 sm:p-10 max-w-lg w-full text-center space-y-5 animate-pop-in">
+        <div className="flex-1 flex items-center justify-center sm:py-4">
+          <div className="arcade-card rounded-3xl p-5 short:p-4 sm:p-10 max-w-lg w-full text-center space-y-5 short:space-y-3 animate-pop-in">
             <div
-              className={`w-20 h-20 mx-auto rounded-3xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow ${ui.solidBg}`}
+              className={`w-20 h-20 short:w-14 short:h-14 short:rounded-2xl mx-auto rounded-3xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow ${ui.solidBg}`}
             >
-              <Hand className="w-10 h-10 text-white" />
+              <Hand className="w-10 h-10 short:w-7 short:h-7 text-white" />
             </div>
 
             <div className="space-y-2">
@@ -139,7 +138,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
                 Pasa el dispositivo a {turn.playerName}
               </h2>
-              <p className="text-sm font-bold text-slate-600">
+              <p className="text-sm short:text-xs font-bold text-slate-600">
                 Es el turno de <strong>{team.name}</strong> ({otherTeam.name}{' '}
                 espera su turno). Solo {turn.playerName} debe mirar las palabras
                 que aparecerán en la siguiente pantalla.
@@ -161,8 +160,8 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center py-2">
-          <div className="arcade-card rounded-3xl p-5 sm:p-8 max-w-2xl w-full space-y-5 animate-pop-in">
+        <div className="flex-1 flex items-center justify-center sm:py-2">
+          <div className="arcade-card rounded-3xl p-4 short:p-2.5 sm:p-8 max-w-2xl w-full space-y-3 short:space-y-2 sm:space-y-5 animate-pop-in">
             <div className="text-center space-y-1.5">
               <div
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-ink text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
@@ -170,58 +169,23 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 <Sparkles className="w-3.5 h-3.5" />
                 Turno de {turn.playerName} · {team.name}
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+              <h2 className="font-display text-xl sm:text-3xl font-bold text-ink">
                 Elige una palabra para dibujar
               </h2>
-              <p className="text-sm font-bold text-slate-600">
+              <p className="hidden sm:block text-sm font-bold text-slate-600">
                 Solo {turn.playerName} debe ver esta pantalla. Al elegir, la
                 palabra quedará oculta para que su equipo adivine en voz alta.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {choices.map((entry) => {
-                const isEasy = entry.difficulty === 'easy';
-                return (
-                  <button
-                    key={entry.normalized}
-                    type="button"
-                    onClick={() => onPick(entry)}
-                    className={`arcade-btn rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer ${
-                      isEasy
-                        ? 'bg-gradient-to-b from-emerald-50 to-white'
-                        : 'bg-gradient-to-b from-amber-50 to-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between w-full">
-                      <span
-                        className={`px-3 py-1 rounded-full border-2 border-ink font-display font-bold text-xs uppercase ${
-                          isEasy
-                            ? 'bg-mint text-ink'
-                            : 'bg-grape text-white'
-                        }`}
-                      >
-                        {isEasy ? 'Fácil' : 'Difícil'}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-display font-bold text-base text-amber-700">
-                        <Star className="w-4 h-4 fill-amber-400 text-ink" />
-                        +{entry.points} pts
-                      </span>
-                    </div>
-
-                    <div className="py-2 text-center">
-                      <FitWord word={entry.word} />
-                      <div className="text-xs font-extrabold text-slate-600 mt-1 uppercase tracking-wider">
-                        {entry.category} · {entry.normalized.length} letras
-                      </div>
-                    </div>
-
-                    <div className="w-full py-2 rounded-xl bg-ink text-white font-display font-bold text-center text-sm">
-                      Dibujar esta palabra
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 sm:gap-4">
+              {choices.map((entry) => (
+                <WordChoiceCard
+                  key={entry.normalized}
+                  entry={entry}
+                  onPick={() => onPick(entry)}
+                />
+              ))}
             </div>
 
             <div className="flex flex-col items-center gap-1.5">
@@ -238,13 +202,13 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                   ? 'Cambio de palabras usado'
                   : 'Cambiar palabras (1 por turno)'}
               </button>
-              <p className="text-center text-xs font-bold text-slate-500">
+              <p className="hidden sm:block text-center text-xs font-bold text-slate-500">
                 Puedes cambiar las 2 palabras una sola vez antes de elegir en
                 este turno.
               </p>
             </div>
 
-            <p className="text-center text-xs font-bold text-slate-500">
+            <p className="hidden sm:block text-center text-xs font-bold text-slate-500">
               Puntuación base: Fácil 100 pts · Difícil 200 pts · Bonus por
               velocidad hasta +100 pts · Bonus por detalle hasta +80 pts
             </p>

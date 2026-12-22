@@ -1,7 +1,7 @@
 import React from 'react';
-import { Brush, RefreshCw, Sparkles, Star } from 'lucide-react';
+import { Brush, RefreshCw, Sparkles } from 'lucide-react';
 import { RoomStateView } from '@drawsomething/shared';
-import { FitWord } from './FitWord';
+import { WordChoiceCard } from './WordChoiceCard';
 import { soundFX } from '../utils/sound';
 import { ChaosRouletteBanner } from './ChaosRouletteBanner';
 
@@ -29,7 +29,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
 
   if (!isPrimaryDrawer) {
     return (
-      <div className="arcade-card rounded-3xl p-8 sm:p-12 max-w-lg w-full mx-auto text-center space-y-5 animate-pop-in">
+      <div className="arcade-card rounded-3xl p-6 short:p-4 sm:p-12 max-w-lg w-full mx-auto text-center space-y-5 short:space-y-3 animate-pop-in">
         {showChaosBanner && state.chaosModifier && (
           <ChaosRouletteBanner
             roundKey={roundKey}
@@ -37,8 +37,8 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
             chaosColors={state.chaosColors}
           />
         )}
-        <div className="w-20 h-20 mx-auto rounded-3xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
-          <Brush className="w-10 h-10 text-ink" />
+        <div className="w-20 h-20 short:w-14 short:h-14 short:rounded-2xl mx-auto rounded-3xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
+          <Brush className="w-10 h-10 short:w-7 short:h-7 text-ink" />
         </div>
         <div className="space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold">
@@ -55,7 +55,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
             está eligiendo entre 2 palabras para dibujar...
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border-2 border-ink text-xs font-extrabold text-indigo-950">
+        <div className="inline-flex short:hidden items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border-2 border-ink text-xs font-extrabold text-indigo-950">
           {isCoDrawer
             ? 'Modo Colaborativo · Dibujarás junto a tu pareja en el mismo lienzo'
             : isSpectator
@@ -73,15 +73,15 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
   const usingExtraReroll = state.rerollUsed && extraRerollsRemaining > 0;
 
   return (
-    <div className="arcade-card rounded-3xl p-6 sm:p-8 max-w-2xl w-full mx-auto space-y-6 animate-pop-in">
+    <div className="arcade-card rounded-3xl p-4 short:p-2.5 sm:p-8 max-w-2xl w-full mx-auto space-y-3 short:space-y-2 sm:space-y-6 animate-pop-in">
       <div className="text-center space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-coral text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
+        <div className="inline-flex short:hidden items-center gap-1.5 px-3 py-1 rounded-full bg-coral text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" /> Tu turno de dibujar
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold">
+        <h2 className="font-display text-xl sm:text-3xl font-bold">
           Elige una palabra para dibujar
         </h2>
-        <p className="text-sm font-bold text-slate-600">
+        <p className="hidden sm:block text-sm font-bold text-slate-600">
           Las palabras difíciles otorgan el doble de puntos base.
         </p>
       </div>
@@ -94,52 +94,17 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {choices.map((entry) => {
-          const isEasy = entry.difficulty === 'easy';
-          return (
-            <button
-              key={entry.normalized}
-              type="button"
-              onClick={() => {
-                soundFX.playConfirm();
-                onPickWord(entry.normalized);
-              }}
-              className={`arcade-btn min-h-[48px] rounded-3xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer ${
-                isEasy
-                  ? 'bg-gradient-to-b from-emerald-50 to-white'
-                  : 'bg-gradient-to-b from-amber-50 to-white'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span
-                  className={`px-3 py-1 rounded-full border-2 border-ink font-display font-bold text-xs uppercase ${
-                    isEasy
-                      ? 'bg-mint text-ink'
-                      : 'bg-grape text-white'
-                  }`}
-                >
-                  {isEasy ? 'Fácil' : 'Difícil'}
-                </span>
-                <span className="inline-flex items-center gap-1 font-display font-bold text-base text-amber-700">
-                  <Star className="w-4 h-4 fill-amber-400 text-ink" />+
-                  {entry.points} pts
-                </span>
-              </div>
-
-              <div className="py-2 text-center">
-                <FitWord word={entry.word} />
-                <div className="text-xs font-extrabold text-slate-600 mt-1 uppercase tracking-wider">
-                  {entry.category} · {entry.normalized.length} letras
-                </div>
-              </div>
-
-              <div className="w-full py-2 rounded-xl bg-ink text-white font-display font-bold text-center text-sm">
-                Dibujar esta palabra
-              </div>
-            </button>
-          );
-        })}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 sm:gap-4">
+        {choices.map((entry) => (
+          <WordChoiceCard
+            key={entry.normalized}
+            entry={entry}
+            onPick={() => {
+              soundFX.playConfirm();
+              onPickWord(entry.normalized);
+            }}
+          />
+        ))}
       </div>
 
       <div className="flex flex-col items-center gap-2">
@@ -151,7 +116,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
             soundFX.playReroll();
             onReroll();
           }}
-          className="arcade-btn min-h-[44px] px-5 py-2.5 rounded-2xl bg-indigo-100 text-ink font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+          className="arcade-btn min-h-[44px] px-5 py-2.5 short:py-1.5 rounded-2xl bg-indigo-100 text-ink font-bold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
         >
           <RefreshCw className="w-4 h-4" />
           {!canReroll
@@ -161,7 +126,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
               : 'Cambiar palabras (1 por turno)'}
         </button>
         {extraRerollsPerPlayer > 0 && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border-2 border-ink text-xs font-extrabold text-emerald-900">
+          <div className="inline-flex short:hidden items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border-2 border-ink text-xs font-extrabold text-emerald-900">
             <RefreshCw className="w-3 h-3" />
             Cambios extra restantes en la partida: {extraRerollsRemaining} /{' '}
             {extraRerollsPerPlayer}

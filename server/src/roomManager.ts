@@ -142,6 +142,7 @@ interface InternalRoom {
   phaseTimer: ReturnType<typeof setTimeout> | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
   rematchRequest: { requesterToken: string; requesterId: string } | null;
+  publicMatchAbandoned: { playerId: string; nickname: string } | null;
   lastActivityAt: number;
 }
 
@@ -513,6 +514,7 @@ export class RoomManager {
       phaseTimer: null,
       cleanupTimer: null,
       rematchRequest: null,
+      publicMatchAbandoned: null,
       lastActivityAt: Date.now(),
     };
 
@@ -544,6 +546,9 @@ export class RoomManager {
     const existingPlayer = this.findPlayer(room, playerToken);
     if (existingPlayer) {
       existingPlayer.connected = true;
+      if (room.publicMatchAbandoned?.playerId === existingPlayer.id) {
+        room.publicMatchAbandoned = null;
+      }
       if (room.phase === 'lobby' && nickname.trim()) {
         existingPlayer.nickname = sanitizeNickname(nickname);
         if (isAvatarColor(avatarColor)) existingPlayer.avatarColor = avatarColor;
@@ -766,6 +771,17 @@ export class RoomManager {
     if (!member) return;
     member.connected = false;
 
+    if (
+      room.isPublicMatch &&
+      !room.publicMatchAbandoned &&
+      this.findPlayer(room, playerToken)
+    ) {
+      room.publicMatchAbandoned = {
+        playerId: member.id,
+        nickname: member.nickname,
+      };
+    }
+
     this.scheduleCleanupIfAbandoned(room);
   }
 
@@ -813,6 +829,18 @@ export class RoomManager {
 
     const idx = room.players.findIndex((p) => p.token === playerToken);
     if (idx === -1) return { deleted: false };
+
+    if (
+      room.isPublicMatch &&
+      room.players.length > 1 &&
+      !room.publicMatchAbandoned
+    ) {
+      const leavingPlayer = room.players[idx];
+      room.publicMatchAbandoned = {
+        playerId: leavingPlayer.id,
+        nickname: leavingPlayer.nickname,
+      };
+    }
 
     room.players.splice(idx, 1);
 
@@ -1343,6 +1371,7 @@ export class RoomManager {
     room.chatCooldowns.clear();
     room.reactionCooldowns.clear();
     room.rematchRequest = null;
+    room.publicMatchAbandoned = null;
   }
 
   private rollNextChaosModifier(room: InternalRoom): void {
@@ -2724,6 +2753,9 @@ export class RoomManager {
       messages: room.messages.slice(-MAX_VISIBLE_MESSAGES),
       rematchRequest: room.rematchRequest
         ? { requesterId: room.rematchRequest.requesterId }
+        : null,
+      publicMatchAbandoned: room.publicMatchAbandoned
+        ? { ...room.publicMatchAbandoned }
         : null,
     };
   }

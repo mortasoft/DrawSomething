@@ -2554,6 +2554,50 @@ test('Public match rematch requires explicit opponent acceptance', () => {
   }
 });
 
+test('Public match notifies abandonment on disconnect or leave and clears on reconnect', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom(
+      'public-a',
+      'Ana',
+      '#FF4D6D',
+      undefined,
+      true
+    );
+    assert.equal(
+      rm.joinRoom(roomCode, 'public-b', 'Luis', '#3A86FF', {
+        allowPublicMatch: true,
+      }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'public-a').ok, true);
+
+    rm.markDisconnected(roomCode, 'public-b');
+    const afterDisconnect = rm.getStateView(roomCode, 'public-a')!;
+    assert.equal(afterDisconnect.publicMatchAbandoned?.playerId, 'public-b');
+    assert.equal(afterDisconnect.publicMatchAbandoned?.nickname, 'Luis');
+
+    const reconnected = rm.joinRoom(roomCode, 'public-b', 'Luis');
+    assert.equal(reconnected.ok, true);
+    assert.equal(
+      rm.getStateView(roomCode, 'public-a')!.publicMatchAbandoned,
+      null
+    );
+
+    rm.leaveRoom(roomCode, 'public-b');
+    const afterLeave = rm.getStateView(roomCode, 'public-a')!;
+    assert.equal(afterLeave.publicMatchAbandoned?.playerId, 'public-b');
+    assert.equal(afterLeave.publicMatchAbandoned?.nickname, 'Luis');
+  } finally {
+    rm.dispose();
+  }
+});
+
 test('AuthStore persists Google users and accumulates match statistics', () => {
   const store = new AuthStore(':memory:');
   try {
