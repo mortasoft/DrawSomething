@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Brush, Eye, LogIn, LogOut, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
+import { Brush, Download, Eye, LogIn, LogOut, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
 import { AVATAR_COLORS, PlayerAvatar } from '@drawsomething/shared';
 import { AuthUser } from '../api/authApi';
 import { AudioControls } from './AudioControls';
@@ -13,8 +13,10 @@ import {
   saveAvatar,
   saveUseGooglePhotoPreference,
 } from '../utils/avatarStorage';
+import { CookieNotice } from './CookieNotice';
 import { Presence } from './Presence';
 import { soundFX } from '../utils/sound';
+import { usePwaInstall } from '../utils/pwa';
 
 interface HomeScreenProps {
   initialRoomCode?: string;
@@ -95,6 +97,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const pwaInstall = usePwaInstall();
   const googlePhotoUrl = authUser?.picture?.trim() || '';
   const effectiveAvatar: PlayerAvatar =
     authUser && googlePhotoUrl && useGooglePhoto
@@ -184,7 +187,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     <div className="min-h-screen flex flex-col items-center justify-center p-4 py-8">
       <div className="w-full max-w-xl space-y-6">
         {/* Audio Bar */}
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          {pwaInstall.canInstall && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playConfirm();
+                void pwaInstall.install();
+              }}
+              className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              Instalar app
+            </button>
+          )}
           <AudioControls
             musicEnabled={musicEnabled}
             musicVolume={musicVolume}
@@ -548,6 +564,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
           </div>
         )}
+
+        <CookieNotice />
       </div>
 
       {/* Mini Modal for Invite Link */}
