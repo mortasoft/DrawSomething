@@ -115,6 +115,21 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     }
   };
 
+  interface MatchmakingEntry {
+    socketId: string;
+    playerToken: string;
+    nickname: string;
+    avatarColor?: string;
+    avatar?: PlayerAvatar;
+  }
+  const matchmakingQueue: MatchmakingEntry[] = [];
+  const removeFromMatchmakingQueue = (socketId: string): boolean => {
+    const idx = matchmakingQueue.findIndex((entry) => entry.socketId === socketId);
+    if (idx === -1) return false;
+    matchmakingQueue.splice(idx, 1);
+    return true;
+  };
+
   const playerKey = (roomCode: string, token: string) => `${roomCode}:${token}`;
 
   let roomManager: RoomManager;
@@ -178,6 +193,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     pendingRoomBroadcasts.clear();
     teamBattleSessions.clear();
     teamBattleHostBySocket.clear();
+    matchmakingQueue.length = 0;
   });
 
   roomManager = new RoomManager({
@@ -336,6 +352,161 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         ack?.({ ok: true });
       }
     );
+
+    socket.on(
+      'matchmaking:join',
+      (
+        payload: {
+          playerToken?: string;
+          nickname?: string;
+          avatarColor?: string;
+          avatar?: PlayerAvatar;
+        },
+        ack?: (
+          res: AckResult<{
+            status: 'waiting' | 'matched';
+            roomCode?: string;
+            waitingCount?: number;
+          }>
+        ) => void
+      ) => {
+        const playerToken = (payload?.playerToken ?? '').trim();
+        if (!playerToken) {
+          ack?.({ ok: false, error: 'Token de jugador requerido.' });
+          return;
+        }
+        if (socketMetaById.has(socket.id)) {
+          ack?.({ ok: false, error: 'Ya estás en una sala.' });
+          return;
+        }
+
+        // Remove stale entries, previous searches from this socket/token, and
+        // never match a player against themselves.
+        for (let i = matchmakingQueue.length - 1; i >= 0; i--) {
+          const entry = matchmakingQueue[i];
+          if (
+            entry.socketId === socket.id ||
+            entry.playerToken === playerToken ||
+            !io.sockets.sockets.has(entry.socketId)
+          ) {
+            matchmakingQueue.splice(i, 1);
+          }
+        }
+
+        let opponent: MatchmakingEntry | undefined;
+        while (matchmakingQueue.length > 0) {
+          const candidate = matchmakingQueue.shift()!;
+          const candidateSocket = io.sockets.sockets.get(candidate.socketId);
+          if (!candidateSocket || candidate.playerToken === playerToken) continue;
+          opponent = candidate;
+          break;
+        }
+
+        if (!opponent) {
+          matchmakingQueue.push({
+            socketId: socket.id,
+            playerToken,
+            nickname: payload?.nickname ?? 'Jugador',
+            avatarColor: payload?.avatarColor,
+            avatar: payload?.avatar,
+          });
+          ack?.({
+            ok: true,
+            data: { status: 'waiting', waitingCount: matchmakingQueue.length },
+          });
+          return;
+        }
+
+        const opponentSocket = io.sockets.sockets.get(opponent.socketId);
+        if (!opponentSocket) {
+          matchmakingQueue.push({
+            socketId: socket.id,
+            playerToken,
+            nickname: payload?.nickname ?? 'Jugador',
+            avatarColor: payload?.avatarColor,
+            avatar: payload?.avatar,
+          });
+          ack?.({
+            ok: true,
+            data: { status: 'waiting', waitingCount: matchmakingQueue.length },
+          });
+          return;
+        }
+
+        const { roomCode } = roomManager.createRoom(
+          opponent.playerToken,
+          opponent.nickname,
+          opponent.avatarColor,
+          opponent.avatar,
+          true
+        );
+        const joinRes = roomManager.joinRoom(
+          roomCode,
+          playerToken,
+          payload?.nickname ?? 'Jugador',
+          payload?.avatarColor,
+          { avatar: payload?.avatar, allowPublicMatch: true }
+        );
+        if (!joinRes.ok) {
+          roomManager.leaveRoom(roomCode, opponent.playerToken);
+          matchmakingQueue.unshift(opponent);
+          ack?.({
+            ok: false,
+            error: joinRes.error ?? 'No se pudo crear la partida pública.',
+          });
+          return;
+        }
+
+        bindSocketToRoom(opponentSocket, roomCode, opponent.playerToken);
+        bindSocketToRoom(socket, roomCode, playerToken);
+
+        const startRes = roomManager.startGame(roomCode, opponent.playerToken);
+        if (!startRes.ok) {
+          roomManager.leaveRoom(roomCode, opponent.playerToken);
+          roomManager.leaveRoom(roomCode, playerToken);
+          ack?.({ ok: false, error: startRes.error });
+          return;
+        }
+
+        opponentSocket.emit('matchmaking:matched', { roomCode });
+        ack?.({ ok: true, data: { status: 'matched', roomCode } });
+        broadcastRoomState(roomCode);
+      }
+    );
+
+    socket.on(
+      'matchmaking:update',
+      (
+        payload?: {
+          nickname?: string;
+          avatarColor?: string;
+          avatar?: PlayerAvatar;
+        },
+        ack?: (res: AckResult) => void
+      ) => {
+        const entry = matchmakingQueue.find((item) => item.socketId === socket.id);
+        if (!entry) {
+          ack?.({ ok: false, error: 'Ya no estás en la cola de emparejamiento.' });
+          return;
+        }
+        if (typeof payload?.nickname === 'string') {
+          const clean = payload.nickname.trim().slice(0, 18);
+          if (clean) entry.nickname = clean;
+        }
+        if (typeof payload?.avatarColor === 'string') {
+          entry.avatarColor = payload.avatarColor;
+        }
+        if (payload?.avatar !== undefined) {
+          entry.avatar = payload.avatar;
+        }
+        ack?.({ ok: true });
+      }
+    );
+
+    socket.on('matchmaking:cancel', (ack?: (res: AckResult) => void) => {
+      removeFromMatchmakingQueue(socket.id);
+      ack?.({ ok: true });
+    });
 
     socket.on(
       'room:create',
@@ -879,6 +1050,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     );
 
     socket.on('disconnect', () => {
+      removeFromMatchmakingQueue(socket.id);
       for (const session of Array.from(teamBattleSessions.values())) {
         if (session.hostSocketId === socket.id) {
           closeTeamBattleSession(session.code);

@@ -126,7 +126,7 @@ El proyecto incluye `Dockerfile`, `Dockerfile.dev`, `docker-compose.yml` y `dock
 
 ### Desarrollo con hot reload
 
-`docker-compose.yml` usa `Dockerfile.dev`, monta el código fuente y ejecuta shared/server/client en modo watch. Abre `http://localhost:5173`:
+`docker-compose.yml` usa `Dockerfile.dev`, monta el código fuente y ejecuta shared/server/client en modo watch. Abre `http://localhost:5173` o `http://localhost:${APP_PORT:-8088}`:
 
 ```bash
 cp .env.example .env

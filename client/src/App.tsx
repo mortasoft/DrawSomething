@@ -22,6 +22,7 @@ import { HomeScreen } from './components/HomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameHeader } from './components/GameHeader';
 import { RoomShareModal } from './components/RoomShareModal';
+import { PublicMatchmakingScreen } from './components/PublicMatchmakingScreen';
 import { WordPickerOverlay } from './components/WordPickerOverlay';
 import { DrawingCanvas, createClearOp } from './components/DrawingCanvas';
 import { ToolPalette } from './components/ToolPalette';
@@ -73,6 +74,17 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   // Toast for wrong guess or disconnect info
   const [toast, setToast] = useState<string | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [matchmaking, setMatchmaking] = useState<{
+    startedAt: number;
+    nickname: string;
+    avatarColor: string;
+    avatar?: PlayerAvatar;
+  } | null>(null);
+  const matchmakingRef = useRef(false);
+  const [publicWins, setPublicWins] = useState(() => {
+    const raw = Number(sessionStorage.getItem('drawsomething_public_wins') ?? '0');
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  });
   const [liveStrokeInk, setLiveStrokeInk] = useState(0);
   const [relaySecLeft, setRelaySecLeft] = useState<number | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
@@ -265,11 +277,38 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   };
 
   useEffect(() => {
+    matchmakingRef.current = matchmaking !== null;
+  }, [matchmaking]);
+
+  useEffect(() => {
     const onState = (next: RoomStateView) => {
       const prevPhase = prevPhaseRef.current;
       const prevMeGuessed = prevMeGuessedRef.current;
       prevPhaseRef.current = next.phase;
       prevMeGuessedRef.current = next.meGuessed;
+
+      if (next.isPublicMatch) {
+        sessionStorage.setItem('drawsomething_room', next.roomCode);
+        setMatchmaking(null);
+        if (next.phase === 'game_over') {
+          const sorted = [...next.players].sort((a, b) => b.score - a.score);
+          const winner = sorted[0];
+          const uniqueWinner =
+            Boolean(winner) &&
+            winner.id === next.meId &&
+            (sorted.length < 2 || winner.score > sorted[1].score);
+          if (uniqueWinner) {
+            const key = `${next.roomCode}:${next.phaseEndsAt ?? 0}`;
+            if (sessionStorage.getItem('drawsomething_public_win_key') !== key) {
+              sessionStorage.setItem('drawsomething_public_win_key', key);
+              const nextWins =
+                Number(sessionStorage.getItem('drawsomething_public_wins') ?? '0') + 1;
+              sessionStorage.setItem('drawsomething_public_wins', String(nextWins));
+              setPublicWins(nextWins);
+            }
+          }
+        }
+      }
 
       const me =
         next.players.find((p) => p.id === next.meId) ??
@@ -349,6 +388,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       });
     };
 
+    const onMatchmakingMatched = (payload: { roomCode?: string }) => {
+      if (payload?.roomCode) {
+        sessionStorage.setItem('drawsomething_room', payload.roomCode);
+      }
+    };
+
     const onConnect = () => {
       setIsDisconnected(false);
       void syncOrRejoinRoom();
@@ -356,6 +401,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
     const onDisconnect = () => {
       setIsDisconnected(true);
+      if (matchmakingRef.current) {
+        matchmakingRef.current = false;
+        setMatchmaking(null);
+        setError('Se perdió la conexión mientras buscabas partida.');
+      }
     };
 
     const onVisibilityChange = () => {
@@ -380,6 +430,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     socket.on('chat:received', onChatReceived);
     socket.on('guess:wrong', onWrongGuess);
     socket.on('draw:op_committed', onRemoteOpCommitted);
+    socket.on('matchmaking:matched', onMatchmakingMatched);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -396,6 +447,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       socket.off('chat:received', onChatReceived);
       socket.off('guess:wrong', onWrongGuess);
       socket.off('draw:op_committed', onRemoteOpCommitted);
+      socket.off('matchmaking:matched', onMatchmakingMatched);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -452,6 +504,77 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       sessionStorage.setItem('drawsomething_room', res.data.roomCode);
       window.history.replaceState(null, '', `/?room=${res.data.roomCode}`);
     }
+  };
+
+  const handleFindPublicMatch = async (
+    nickname: string,
+    avatarColor: string,
+    avatar?: PlayerAvatar
+  ) => {
+    setLoading(true);
+    setError(null);
+    setCanSpectateRoomCode(null);
+    sessionStorage.setItem('drawsomething_nick', nickname);
+    localStorage.setItem('drawsomething_nick', nickname);
+    sessionStorage.setItem('drawsomething_color', avatarColor);
+    localStorage.setItem('drawsomething_color', avatarColor);
+    if (avatar) saveAvatar(avatar);
+    const res = await emitWithAck<{
+      status: 'waiting' | 'matched';
+      roomCode?: string;
+      waitingCount?: number;
+    }>('matchmaking:join', {
+      playerToken: getPlayerToken(),
+      nickname,
+      avatarColor,
+      avatar,
+    });
+    if (!res.ok) {
+      setLoading(false);
+      setError(res.error ?? 'No se pudo iniciar la búsqueda de partida.');
+      return;
+    }
+    if (res.data?.status === 'matched' && res.data.roomCode) {
+      sessionStorage.setItem('drawsomething_room', res.data.roomCode);
+      setLoading(false);
+      return;
+    }
+    setLoading(false);
+    setMatchmaking({ startedAt: Date.now(), nickname, avatarColor, avatar });
+  };
+
+  const handleUpdateMatchmakingProfile = async (update: {
+    nickname?: string;
+    avatarColor?: string;
+    avatar?: PlayerAvatar;
+  }) => {
+    setMatchmaking((prev) => (prev ? { ...prev, ...update } : prev));
+    const nextNickname = update.nickname?.trim();
+    if (nextNickname && nextNickname.length >= 2) {
+      sessionStorage.setItem('drawsomething_nick', nextNickname);
+      localStorage.setItem('drawsomething_nick', nextNickname);
+    }
+    if (update.avatarColor) {
+      sessionStorage.setItem('drawsomething_color', update.avatarColor);
+      localStorage.setItem('drawsomething_color', update.avatarColor);
+    }
+    if (update.avatar) {
+      saveAvatar(update.avatar);
+    }
+    await emitWithAck('matchmaking:update', {
+      ...(nextNickname && nextNickname.length >= 2
+        ? { nickname: nextNickname }
+        : {}),
+      ...(update.avatarColor ? { avatarColor: update.avatarColor } : {}),
+      ...(update.avatar ? { avatar: update.avatar } : {}),
+    });
+  };
+
+  const handleCancelMatchmaking = async () => {
+    await emitWithAck('matchmaking:cancel');
+    setMatchmaking(null);
+    setLoading(false);
+    setError(null);
   };
 
   const handleJoinRoom = async (
@@ -517,6 +640,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     setCanSpectateRoomCode(null);
     setTvMode(false);
     setShareModalOpen(false);
+    setMatchmaking(null);
     sessionStorage.removeItem('drawsomething_room');
     window.history.replaceState(null, '', '/');
     prevPhaseRef.current = null;
@@ -710,6 +834,19 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   }
 
   if (!roomState) {
+    if (matchmaking) {
+      return (
+        <PublicMatchmakingScreen
+          startedAt={matchmaking.startedAt}
+          nickname={matchmaking.nickname}
+          avatarColor={matchmaking.avatarColor}
+          avatar={matchmaking.avatar}
+          publicWins={publicWins}
+          onUpdateProfile={(update) => void handleUpdateMatchmakingProfile(update)}
+          onCancel={() => void handleCancelMatchmaking()}
+        />
+      );
+    }
     return (
       <HomeScreen
         initialRoomCode={inviteRoomCode}
@@ -719,6 +856,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         loading={loading}
         error={error}
         onCreateRoom={handleCreateRoom}
+        onFindPublicMatch={handleFindPublicMatch}
+        publicWins={publicWins}
         onOpenTeamBattle={() => {
           setError(null);
           setCanSpectateRoomCode(null);
@@ -774,6 +913,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     return (
       <GameOverGallery
         state={roomState}
+        publicWins={publicWins}
         onRematch={() => void emitWithAck('game:rematch')}
         onSwitchToPlayer={() => handleSwitchRole('player')}
         onLeave={handleLeaveRoom}
@@ -865,8 +1005,13 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
       <GameHeader
         state={roomState}
         tvMode={tvMode}
+        publicWins={publicWins}
         onToggleTvMode={() => setTvMode((v) => !v)}
-        onOpenShare={() => setShareModalOpen(true)}
+        onOpenShare={
+          roomState.isPublicMatch
+            ? undefined
+            : () => setShareModalOpen(true)
+        }
         onLeave={handleLeaveRoom}
         {...audioProps}
       />

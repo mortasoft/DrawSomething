@@ -7,7 +7,8 @@ services:
     init: true
     ports:
       - "5173:5173"
-      - "${APP_PORT:-8088}:3001"
+      # Keep APP_PORT pointing to Vite so the old URL also gets hot reload
+      - "${APP_PORT:-8088}:5173"
     environment:
       NODE_ENV: development
       PORT: 3001

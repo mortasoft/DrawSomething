@@ -403,6 +403,8 @@ export interface ReactionBroadcast {
 
 export interface RoomStateView {
   roomCode: string;
+  /** True when the room was created by random public matchmaking. */
+  isPublicMatch: boolean;
   phase: RoomPhase;
   settings: RoomSettings;
   players: PlayerInfo[];

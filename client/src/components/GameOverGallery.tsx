@@ -135,6 +135,7 @@ const GalleryCard: React.FC<GalleryCardProps> = ({
 
 interface GameOverGalleryProps {
   state: RoomStateView;
+  publicWins?: number;
   onRematch: () => void;
   onSwitchToPlayer?: () => void;
   onLeave: () => void;
@@ -148,6 +149,7 @@ interface GameOverGalleryProps {
 
 export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   state,
+  publicWins = 0,
   onRematch,
   onSwitchToPlayer,
   onLeave,
@@ -218,6 +220,12 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#1E1B4B]">
             {isTie ? '¡Empate Épico!' : `¡Gana ${winner?.nickname}!`}
           </h1>
+          {state.isPublicMatch && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 border-2 border-[#1E1B4B] text-xs font-extrabold text-[#1E1B4B]">
+              Partida pública 1v1
+              {publicWins > 0 ? ` · 🏆 ${publicWins} victoria${publicWins === 1 ? '' : 's'} de la sesión` : ''}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">

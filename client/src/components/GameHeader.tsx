@@ -13,6 +13,7 @@ import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 interface GameHeaderProps {
   state: RoomStateView;
   tvMode?: boolean;
+  publicWins?: number;
   onToggleTvMode?: () => void;
   onOpenShare?: () => void;
   onLeave: () => void;
@@ -27,6 +28,7 @@ interface GameHeaderProps {
 export const GameHeader: React.FC<GameHeaderProps> = ({
   state,
   tvMode = false,
+  publicWins = 0,
   onToggleTvMode,
   onOpenShare,
   onLeave,
@@ -102,6 +104,17 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               ? `Paso ${state.telephoneTask.stepIndex + 1}/${state.telephoneTask.totalSteps}`
               : `${state.currentRound}/${state.settings.totalRounds}`}
           </span>
+          {state.isPublicMatch && (
+            <span
+              title="Partida pública 1v1"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl bg-sky-100 border-2 border-[#1E1B4B] font-extrabold text-[10px] sm:text-xs text-[#1E1B4B]"
+            >
+              Pública
+              {publicWins > 0 && (
+                <span className="text-amber-700">· 🏆 {publicWins}</span>
+              )}
+            </span>
+          )}
           {state.phase === 'drawing' && state.wordCategory && (
             <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-[#1E1B4B] font-extrabold text-xs text-indigo-950">
               {state.wordCategory}

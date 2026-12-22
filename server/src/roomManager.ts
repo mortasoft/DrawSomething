@@ -92,6 +92,7 @@ interface InternalGuesserRoundState {
 
 interface InternalRoom {
   roomCode: string;
+  isPublicMatch: boolean;
   phase: RoomPhase;
   settings: RoomSettings;
   players: InternalPlayer[];
@@ -317,7 +318,8 @@ export class RoomManager {
     playerToken: string,
     nickname: string,
     avatarColor?: string,
-    avatar?: PlayerAvatar
+    avatar?: PlayerAvatar,
+    isPublicMatch = false
   ): { roomCode: string } {
     const roomCode = this.generateUniqueCode();
     const color =
@@ -338,6 +340,7 @@ export class RoomManager {
 
     const room: InternalRoom = {
       roomCode,
+      isPublicMatch,
       phase: 'lobby',
       settings: {
         totalRounds: 6,
@@ -411,7 +414,11 @@ export class RoomManager {
     playerToken: string,
     nickname: string,
     avatarColor?: string,
-    options?: { asSpectator?: boolean; avatar?: PlayerAvatar }
+    options?: {
+      asSpectator?: boolean;
+      avatar?: PlayerAvatar;
+      allowPublicMatch?: boolean;
+    }
   ):
     | { ok: true; roomCode: string; reconnected: boolean; role: RoomMemberRole }
     | { ok: false; error: string; canSpectate?: boolean } {
@@ -446,6 +453,13 @@ export class RoomManager {
         existingSpectator.avatar = sanitizeAvatar(options.avatar);
       }
       return { ok: true, roomCode, reconnected: true, role: 'spectator' };
+    }
+
+    if (room.isPublicMatch && !options?.allowPublicMatch) {
+      return {
+        ok: false,
+        error: 'Esta partida pública solo admite a los jugadores emparejados.',
+      };
     }
 
     if (options?.asSpectator) {
@@ -2431,6 +2445,7 @@ export class RoomManager {
 
     return {
       roomCode: room.roomCode,
+      isPublicMatch: room.isPublicMatch,
       phase: room.phase,
       settings: {
         ...room.settings,

@@ -2360,6 +2360,125 @@ test('Team Battle relay broadcasts state, live strokes, watcher counts and ends 
   }
 });
 
+test('Public matchmaking pairs two random players into a classic match with no spectators', async () => {
+  const { server, io, roomManager } = createDrawServer({});
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://localhost:${port}`;
+  const p1: Socket = ioClient(url, { transports: ['websocket'] });
+  const p2: Socket = ioClient(url, { transports: ['websocket'] });
+  const p3: Socket = ioClient(url, { transports: ['websocket'] });
+  const connect = (sock: Socket) =>
+    new Promise<void>((resolve) => sock.once('connect', () => resolve()));
+  const emitAck = <T = undefined>(sock: Socket, event: string, payload?: unknown) =>
+    new Promise<AckResult<T>>((resolve) => {
+      if (payload === undefined) {
+        sock.emit(event, (res: AckResult<T>) => resolve(res));
+      } else {
+        sock.emit(event, payload, (res: AckResult<T>) => resolve(res));
+      }
+    });
+  const waitFor = async (predicate: () => boolean) => {
+    const start = Date.now();
+    while (!predicate()) {
+      if (Date.now() - start > 2000) throw new Error('waitFor timeout');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+
+  try {
+    await Promise.all([connect(p1), connect(p2), connect(p3)]);
+
+    let p1MatchedCode = '';
+    let p1State: RoomStateView | null = null;
+    let p2State: RoomStateView | null = null;
+    p1.on('matchmaking:matched', (payload: { roomCode?: string }) => {
+      p1MatchedCode = payload.roomCode ?? '';
+    });
+    p1.on('room:state', (state: RoomStateView) => {
+      p1State = state;
+    });
+    p2.on('room:state', (state: RoomStateView) => {
+      p2State = state;
+    });
+
+    const first = await emitAck<{
+      status: 'waiting' | 'matched';
+      roomCode?: string;
+    }>(p1, 'matchmaking:join', {
+      playerToken: 'public-a',
+      nickname: 'Ana',
+      avatarColor: '#FF4D6D',
+    });
+    assert.equal(first.ok, true);
+    assert.equal(first.data?.status, 'waiting');
+
+    const updated = await emitAck(p1, 'matchmaking:update', {
+      nickname: 'Ana Actualizada',
+    });
+    assert.equal(updated.ok, true);
+
+    const second = await emitAck<{
+      status: 'waiting' | 'matched';
+      roomCode?: string;
+    }>(p2, 'matchmaking:join', {
+      playerToken: 'public-b',
+      nickname: 'Luis',
+      avatarColor: '#3A86FF',
+    });
+    assert.equal(second.ok, true);
+    assert.equal(second.data?.status, 'matched');
+    const roomCode = second.data!.roomCode!;
+    assert.ok(roomCode);
+
+    await waitFor(
+      () =>
+        p1MatchedCode === roomCode &&
+        p1State?.roomCode === roomCode &&
+        p2State?.roomCode === roomCode
+    );
+    assert.equal(p1State!.isPublicMatch, true);
+    assert.equal(p2State!.isPublicMatch, true);
+    assert.equal(p1State!.phase, 'choosing_word');
+    assert.equal(p1State!.players.length, 2);
+    assert.equal(p1State!.settings.gameMode, 'classic');
+    assert.equal(
+      p1State!.players.some((player) => player.nickname === 'Ana Actualizada'),
+      true
+    );
+
+    const spectateAttempt = await emitAck(p3, 'room:join', {
+      roomCode,
+      playerToken: 'public-intruder',
+      nickname: 'Intruso',
+      asSpectator: true,
+    });
+    assert.equal(spectateAttempt.ok, false);
+    const joinAttempt = await emitAck(p3, 'room:join', {
+      roomCode,
+      playerToken: 'public-intruder',
+      nickname: 'Intruso',
+      asSpectator: false,
+    });
+    assert.equal(joinAttempt.ok, false);
+
+    const waiting3 = await emitAck<{ status: 'waiting' | 'matched' }>(
+      p3,
+      'matchmaking:join',
+      { playerToken: 'public-c', nickname: 'Sofi', avatarColor: '#06D6A0' }
+    );
+    assert.equal(waiting3.ok, true);
+    assert.equal(waiting3.data?.status, 'waiting');
+    assert.equal((await emitAck(p3, 'matchmaking:cancel')).ok, true);
+  } finally {
+    p1.disconnect();
+    p2.disconnect();
+    p3.disconnect();
+    roomManager.dispose();
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+  }
+});
+
 test('RoomManager uses host custom words, hides list from non-hosts, and sanitizes input', () => {
   const rm = new RoomManager({
     wordPickDurationMs: 60_000,
