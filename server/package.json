@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "tsx --test src/roomManager.test.ts src/admin.test.ts",
+    "test": "tsx --test src/roomManager.test.ts src/admin.test.ts src/security.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

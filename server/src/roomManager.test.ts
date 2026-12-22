@@ -88,6 +88,7 @@ test('RoomManager bomb logic preserves required duplicate letters and hides secr
   const rm = new RoomManager({
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
+    wrongGuessCooldownMs: 0,
   });
 
   try {
@@ -486,6 +487,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
     rematchDelayMs: 60,
+    wrongGuessCooldownMs: 0,
   });
 
   await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -567,7 +569,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     assert.equal(chatReceivedOn2!.text, '¡Hola! 👋');
     assert.equal(chatReceivedOn2!.nickname, 'Sofi');
     assert.equal(chatReceivedOn2!.context, 'lobby');
-    assert.equal(chatReceivedOn2!.playerId, 'tok-1');
+    assert.equal(chatReceivedOn2!.playerId, latest1!.meId);
 
     // Chat history is still present when a client resynchronizes
     assert.equal(
@@ -581,7 +583,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
       true
     );
     await waitFor(() => (latest2?.messages.length ?? 0) === 1);
-    assert.equal(latest2!.messages[0].playerId, 'tok-1');
+    assert.equal(latest2!.messages[0].playerId, latest1!.meId);
 
     const invalidChat = await emitAck(c2, 'chat:send', {
       messageId: 'not-a-message',
@@ -597,7 +599,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
     assert.equal(reaction.ok, true);
     await waitFor(() => reactionReceivedOn2 !== null);
     assert.equal(reactionReceivedOn2!.emoji, '🔥');
-    assert.equal(reactionReceivedOn2!.playerId, 'tok-1');
+    assert.equal(reactionReceivedOn2!.playerId, latest1!.meId);
     assert.equal(reactionReceivedOn2!.nickname, 'Sofi');
 
     const invalidReaction = await emitAck(c2, 'reaction:send', {
@@ -624,10 +626,10 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
           latest1?.currentRound === round
       );
 
-      const drawerSocket = latest1!.drawerId === 'tok-1' ? c1 : c2;
-      const guesserSocket = latest1!.drawerId === 'tok-1' ? c2 : c1;
-      const drawerState = latest1!.drawerId === 'tok-1' ? latest1! : latest2!;
-      const guesserState = latest1!.drawerId === 'tok-1' ? latest2! : latest1!;
+      const drawerSocket = latest1!.drawerId === latest1!.meId ? c1 : c2;
+      const guesserSocket = latest1!.drawerId === latest1!.meId ? c2 : c1;
+      const drawerState = latest1!.drawerId === latest1!.meId ? latest1! : latest2!;
+      const guesserState = latest1!.drawerId === latest1!.meId ? latest2! : latest1!;
 
       assert.equal(guesserState.wordChoices, null);
       if (round === 1) {
@@ -648,7 +650,7 @@ test('Full 2-player Socket.IO game flow from lobby through game_over gallery and
       );
 
       // Verify guesser never sees secret word during drawing
-      const gView = latest1!.drawerId === 'tok-1' ? latest2! : latest1!;
+      const gView = latest1!.drawerId === latest1!.meId ? latest2! : latest1!;
       assert.equal(gView.currentWord, null);
       assert.equal(gView.wordLength, chosen.normalized.length);
 
@@ -1131,7 +1133,7 @@ test('Socket.IO room:sync resynchronizes strokes after disconnect/reconnect and 
 
     // Simulate guesser network drop
     c2.disconnect();
-    await waitFor(() => latest1?.players.find((p) => p.id === 'sync-p2')?.connected === false);
+    await waitFor(() => latest1?.players.find((p) => p.id === latest2!.meId)?.connected === false);
 
     // Drawer commits a stroke while guesser is offline, and retries the same op.id
     const op1: StrokeOperation = {
@@ -1944,7 +1946,7 @@ test('Collaborative mode with 4 players rotates drawer pairs fairly across even 
   }
 });
 
-test('Scoring ignores guessers who leave mid-round in solve ratio and limits wrong guess spam', () => {
+test('Scoring ignores guessers who leave mid-round in solve ratio and limits wrong guess spam', async () => {
   const rm = new RoomManager({
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
@@ -1961,12 +1963,15 @@ test('Scoring ignores guessers who leave mid-round in solve ratio and limits wro
     const word = rm.getStateView(roomCode, 'p1')!.wordChoices![0];
     assert.equal(rm.pickWord(roomCode, 'p1', word.normalized).ok, true);
 
-    // Wrong guesses are rate-limited, but a correct guess is never blocked
+    // After a wrong guess every guess waits, even a correct one: otherwise the
+    // whole word bank could be tried at once.
     const wrong1 = rm.submitGuess(roomCode, 'p2', 'ZZZZZZ');
     assert.equal(wrong1.ok, true);
     if (wrong1.ok) assert.equal(wrong1.correct, false);
     const wrong2 = rm.submitGuess(roomCode, 'p2', 'QQQQQQ');
     assert.equal(wrong2.ok, false);
+    assert.equal(rm.submitGuess(roomCode, 'p2', word.normalized).ok, false);
+    await new Promise((r) => setTimeout(r, 380));
 
     // p2 solves, p4 leaves without guessing, p3 gives up -> round ends
     const right = rm.submitGuess(roomCode, 'p2', word.normalized);

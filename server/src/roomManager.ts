@@ -72,6 +72,7 @@ import {
 } from './wordSelector.js';
 
 interface InternalPlayer extends PlayerInfo {
+  /** Same value as the public `id`. The secret session token stays in index.ts. */
   token: string;
 }
 
@@ -163,7 +164,10 @@ export interface RoomManagerOptions {
   telephoneTextDurationMs?: number;
   roomCleanupGraceMs?: number;
   wordStore?: WordStore;
+  /** Minimum time between guesses after a wrong one. */
+  wrongGuessCooldownMs?: number;
   onRoomUpdated?: (roomCode: string) => void;
+  onRoomDeleted?: (roomCode: string) => void;
   onGameFinished?: (summary: FinishedMatchSummary) => void;
 }
 
@@ -173,6 +177,10 @@ const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CHAT_COOLDOWN_MS = 500;
 const REACTION_COOLDOWN_MS = 250;
 const WRONG_GUESS_COOLDOWN_MS = 350;
+/** Generous for real drawings; bounds memory and broadcast size per room. */
+export const MAX_DRAWING_OPERATIONS = 2_000;
+export const MAX_DRAWING_POINTS = 100_000;
+export const MAX_TELEPHONE_OPERATIONS = 400;
 const MAX_STORED_MESSAGES = 40;
 const MAX_VISIBLE_MESSAGES = 30;
 
@@ -191,7 +199,11 @@ export function sanitizeNickname(raw: string): string {
 
 const AVATAR_IMAGE_DATA_RE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_AVATAR_IMAGE_DATA_LEN = 60_000;
-const GOOGLE_PHOTO_URL_RE = /^https:\/\/[^\s"'<>]+$/i;
+// Only Google's profile photo hosts. Any other URL would let a player log the
+// IP of everyone who sees the avatar. A `*.googleusercontent.com` wildcard is
+// not safe either: it includes hostnames of customers' cloud machines.
+const GOOGLE_PHOTO_URL_RE =
+  /^https:\/\/lh\d{1,2}\.googleusercontent\.com\/[^\s"'<>\\]+$/;
 const MAX_GOOGLE_PHOTO_URL_LEN = 2048;
 
 export function sanitizeAvatar(raw: unknown): PlayerAvatar {
@@ -240,6 +252,30 @@ export function sanitizeAvatar(raw: unknown): PlayerAvatar {
   return { mode: 'initial', icon: null, imageData: null };
 }
 
+function isAvatarColor(color: unknown): color is string {
+  return AVATAR_COLORS.includes(color as (typeof AVATAR_COLORS)[number]);
+}
+
+function countPoints(operations: DrawOperation[]): number {
+  return operations.reduce(
+    (sum, op) => sum + (op.type === 'stroke' ? op.points.length : 0),
+    0
+  );
+}
+
+/** Keeps the leading operations that fit in the drawing limits. */
+function limitTelephoneDrawing(operations: DrawOperation[]): DrawOperation[] {
+  if (!Array.isArray(operations)) return [];
+  const kept: DrawOperation[] = [];
+  let points = 0;
+  for (const op of operations.slice(0, MAX_TELEPHONE_OPERATIONS)) {
+    points += op.type === 'stroke' ? op.points.length : 0;
+    if (points > MAX_DRAWING_POINTS) break;
+    kept.push({ ...op });
+  }
+  return kept;
+}
+
 const MAX_CUSTOM_WORDS = 100;
 
 export class RoomManager {
@@ -252,7 +288,9 @@ export class RoomManager {
   private readonly telephoneTextDurationMs: number;
   private readonly roomCleanupGraceMs: number;
   private readonly wordStore?: WordStore;
+  private readonly wrongGuessCooldownMs: number;
   private readonly onRoomUpdated?: (roomCode: string) => void;
+  private readonly onRoomDeleted?: (roomCode: string) => void;
   private readonly onGameFinished?: (summary: FinishedMatchSummary) => void;
 
   constructor(options: RoomManagerOptions = {}) {
@@ -268,7 +306,10 @@ export class RoomManager {
       options.telephoneTextDurationMs ?? TELEPHONE_TEXT_DURATION_SEC * 1000;
     this.roomCleanupGraceMs = options.roomCleanupGraceMs ?? 10 * 60 * 1000;
     this.wordStore = options.wordStore;
+    this.wrongGuessCooldownMs =
+      options.wrongGuessCooldownMs ?? WRONG_GUESS_COOLDOWN_MS;
     this.onRoomUpdated = options.onRoomUpdated;
+    this.onRoomDeleted = options.onRoomDeleted;
     this.onGameFinished = options.onGameFinished;
   }
 
@@ -347,6 +388,17 @@ export class RoomManager {
     return getCategorySummariesFromBank(WORD_BANK, room.settings.language);
   }
 
+  public getRoomCount(): number {
+    return this.rooms.size;
+  }
+
+  private deleteRoom(room: InternalRoom): void {
+    this.clearPhaseTimer(room);
+    this.clearCleanupTimer(room);
+    this.rooms.delete(room.roomCode);
+    this.onRoomDeleted?.(room.roomCode);
+  }
+
   private notify(roomCode: string): void {
     this.onRoomUpdated?.(roomCode);
   }
@@ -383,9 +435,7 @@ export class RoomManager {
   ): { roomCode: string } {
     const roomCode = this.generateUniqueCode();
     const color =
-      avatarColor && AVATAR_COLORS.includes(avatarColor as (typeof AVATAR_COLORS)[number])
-        ? avatarColor
-        : AVATAR_COLORS[0];
+      isAvatarColor(avatarColor) ? avatarColor : AVATAR_COLORS[0];
 
     const host: InternalPlayer = {
       id: playerToken,
@@ -490,14 +540,13 @@ export class RoomManager {
     }
 
     room.lastActivityAt = Date.now();
-    this.clearCleanupTimer(room);
 
     const existingPlayer = this.findPlayer(room, playerToken);
     if (existingPlayer) {
       existingPlayer.connected = true;
       if (room.phase === 'lobby' && nickname.trim()) {
         existingPlayer.nickname = sanitizeNickname(nickname);
-        if (avatarColor) existingPlayer.avatarColor = avatarColor;
+        if (isAvatarColor(avatarColor)) existingPlayer.avatarColor = avatarColor;
         if (options?.avatar) existingPlayer.avatar = sanitizeAvatar(options.avatar);
       }
       return { ok: true, roomCode, reconnected: true, role: 'player' };
@@ -509,7 +558,7 @@ export class RoomManager {
       if (nickname.trim()) {
         existingSpectator.nickname = sanitizeNickname(nickname);
       }
-      if (avatarColor) existingSpectator.avatarColor = avatarColor;
+      if (isAvatarColor(avatarColor)) existingSpectator.avatarColor = avatarColor;
       if (options?.avatar) {
         existingSpectator.avatar = sanitizeAvatar(options.avatar);
       }
@@ -568,7 +617,9 @@ export class RoomManager {
       AVATAR_COLORS.find((c) => !usedColors.has(c)) ??
       AVATAR_COLORS[room.players.length % AVATAR_COLORS.length];
     const chosenColor =
-      avatarColor && !usedColors.has(avatarColor) ? avatarColor : fallbackColor;
+      isAvatarColor(avatarColor) && !usedColors.has(avatarColor)
+        ? avatarColor
+        : fallbackColor;
 
     room.players.push({
       id: playerToken,
@@ -715,36 +766,46 @@ export class RoomManager {
     if (!member) return;
     member.connected = false;
 
-    const anyoneConnected =
-      room.players.some((p) => p.connected) ||
-      room.spectators.some((s) => s.connected);
-    if (!anyoneConnected) {
-      this.clearCleanupTimer(room);
-      room.cleanupTimer = setTimeout(() => {
-        const latest = this.rooms.get(roomCode);
-        if (
-          latest &&
-          !latest.players.some((p) => p.connected) &&
-          !latest.spectators.some((s) => s.connected)
-        ) {
-          this.clearPhaseTimer(latest);
-          this.rooms.delete(roomCode);
-        }
-      }, this.roomCleanupGraceMs);
-    }
+    this.scheduleCleanupIfAbandoned(room);
+  }
+
+  /**
+   * Deletes the room after a grace period unless someone is connected by then.
+   * Joining does not cancel the timer: it re-checks who is connected when it
+   * fires, so a rejected join cannot keep an abandoned room alive.
+   */
+  private scheduleCleanupIfAbandoned(room: InternalRoom): void {
+    const isAbandoned = () =>
+      !room.players.some((p) => p.connected) &&
+      !room.spectators.some((s) => s.connected);
+    if (!isAbandoned()) return;
+    this.clearCleanupTimer(room);
+    room.cleanupTimer = setTimeout(() => {
+      room.cleanupTimer = null;
+      if (this.rooms.get(room.roomCode) === room && isAbandoned()) {
+        this.deleteRoom(room);
+      }
+    }, this.roomCleanupGraceMs);
   }
 
   public leaveRoom(roomCode: string, playerToken: string): { deleted: boolean } {
     const room = this.rooms.get(roomCode);
     if (!room) return { deleted: true };
+    const result = this.removeMember(room, playerToken);
+    if (!result.deleted) this.scheduleCleanupIfAbandoned(room);
+    return result;
+  }
+
+  private removeMember(
+    room: InternalRoom,
+    playerToken: string
+  ): { deleted: boolean } {
 
     const specIdx = room.spectators.findIndex((s) => s.token === playerToken);
     if (specIdx !== -1) {
       room.spectators.splice(specIdx, 1);
       if (room.players.length === 0 && room.spectators.length === 0) {
-        this.clearPhaseTimer(room);
-        this.clearCleanupTimer(room);
-        this.rooms.delete(roomCode);
+        this.deleteRoom(room);
         return { deleted: true };
       }
       return { deleted: false };
@@ -790,9 +851,7 @@ export class RoomManager {
         return { deleted: false };
       }
 
-      this.clearPhaseTimer(room);
-      this.clearCleanupTimer(room);
-      this.rooms.delete(roomCode);
+      this.deleteRoom(room);
       return { deleted: true };
     }
 
@@ -1623,6 +1682,13 @@ export class RoomManager {
       };
     }
 
+    if (
+      room.operations.length >= MAX_DRAWING_OPERATIONS ||
+      countPoints(room.operations) + countPoints([op]) > MAX_DRAWING_POINTS
+    ) {
+      return { ok: false, error: 'El dibujo alcanzó el tamaño máximo.' };
+    }
+
     let nextOp: DrawOperation = { ...op, authorId: playerToken };
 
     if (room.settings.gameMode === 'one_line') {
@@ -1950,6 +2016,15 @@ export class RoomManager {
           }
 
           const now = Date.now();
+          // Checked before comparing: otherwise a script could try the whole word
+          // bank at once, since correct guesses would skip the cooldown.
+          const lastWrongAt = room.lastWrongGuessAt.get(playerToken) ?? 0;
+          if (now - lastWrongAt < this.wrongGuessCooldownMs) {
+            return {
+              ok: false,
+              error: 'Espera un momento antes de intentar otra palabra.',
+            };
+          }
           room.lastActivityAt = now;
 
           if (normalizedGuess === room.currentWord.normalized) {
@@ -1996,13 +2071,6 @@ export class RoomManager {
             };
           }
 
-          const lastWrongAt = room.lastWrongGuessAt.get(playerToken) ?? 0;
-          if (now - lastWrongAt < WRONG_GUESS_COOLDOWN_MS) {
-            return {
-              ok: false,
-              error: 'Espera un momento antes de intentar otra palabra.',
-            };
-          }
           room.lastWrongGuessAt.set(playerToken, now);
           room.lastWrongGuess = normalizedGuess;
           return {
@@ -2303,9 +2371,7 @@ export class RoomManager {
     if (!this.findPlayer(room, playerToken)) {
       return { ok: false, error: 'Solo los jugadores pueden dibujar.' };
     }
-    const safeOps = Array.isArray(operations)
-      ? operations.slice(0, 400).map((op) => ({ ...op }))
-      : [];
+    const safeOps = limitTelephoneDrawing(operations);
     room.telephoneDrafts.set(playerToken, safeOps);
     room.lastActivityAt = Date.now();
     return { ok: true };
@@ -2324,9 +2390,7 @@ export class RoomManager {
     if (!this.findPlayer(room, playerToken)) {
       return { ok: false, error: 'Solo los jugadores participan en la cadena.' };
     }
-    const safeOps = Array.isArray(operations)
-      ? operations.slice(0, 400).map((op) => ({ ...op }))
-      : [];
+    const safeOps = limitTelephoneDrawing(operations);
     room.telephoneDrafts.set(playerToken, safeOps);
     room.telephoneSubmissions.set(playerToken, { operations: safeOps });
     room.lastActivityAt = Date.now();

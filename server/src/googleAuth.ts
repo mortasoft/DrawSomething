@@ -101,6 +101,10 @@ function decodeGoogleIdToken(idToken: string, expectedClientId: string): GoogleP
   if (!payload.sub || !payload.email) {
     throw new Error('Perfil de Google incompleto.');
   }
+  // Admin access is granted by email, so an unproven address must never log in.
+  if (payload.email_verified !== true) {
+    throw new Error('El correo de Google no está verificado.');
+  }
   return {
     sub: payload.sub,
     email: payload.email,
