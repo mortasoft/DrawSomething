@@ -244,7 +244,7 @@ test('Runtime /api/config exposes normalized GA4 ID and updates CSP only when va
       );
       assert.match(
         csp,
-        /connect-src 'self' https:\/\/www\.google-analytics\.com https:\/\/\*\.google-analytics\.com/
+        /connect-src 'self' https:\/\/www\.googletagmanager\.com https:\/\/\*\.google-analytics\.com https:\/\/\*\.google\.com/
       );
       const scriptDirective = csp
         .split(';')

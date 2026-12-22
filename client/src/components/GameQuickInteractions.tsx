@@ -10,6 +10,7 @@ import {
 import { socket } from '../socket';
 import { FloatingReactions } from './FloatingReactions';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { Presence } from './Presence';
 
 interface GameQuickInteractionsProps {
   onSendReaction: (emoji: QuickReactionEmoji) => void;
@@ -119,6 +120,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
           <span className="hidden sm:inline compact:hidden">Reaccionar</span>
         </button>
 
+        <Presence>
         {open && (
           <div className="pointer-events-auto arcade-card rounded-2xl p-3 w-72 max-w-[calc(100vw-2.5rem)] space-y-2.5 animate-pop-in select-none">
             <div className="space-y-1.5">
@@ -168,6 +170,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
             </div>
           </div>
         )}
+        </Presence>
       </div>
     </>
   );

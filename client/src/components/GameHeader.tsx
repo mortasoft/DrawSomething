@@ -18,6 +18,7 @@ import {
   TELEPHONE_TEXT_DURATION_SEC,
   WORD_PICK_DURATION_SEC,
 } from '@drawsomething/shared';
+import { Presence } from './Presence';
 import { soundFX } from '../utils/sound';
 import { musicEngine } from '../utils/music';
 import { AudioControls } from './AudioControls';
@@ -259,6 +260,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             >
               <Menu className="w-5 h-5" />
             </button>
+            <Presence>
             {menuOpen && (
               <div className="absolute right-0 top-full mt-2 z-50 w-60 arcade-card-sm rounded-2xl p-3 space-y-2 animate-pop-in">
                 <button
@@ -327,6 +329,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                 )}
               </div>
             )}
+            </Presence>
           </div>
           <button
             type="button"

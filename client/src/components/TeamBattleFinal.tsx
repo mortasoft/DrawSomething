@@ -95,7 +95,7 @@ export const TeamBattleFinal: React.FC<TeamBattleFinalProps> = ({
       </div>
 
       {/* Winner hero */}
-      <div className="arcade-card rounded-3xl p-6 sm:p-8 bg-white text-center space-y-3 animate-pop-in">
+      <div className="result-hero arcade-card rounded-3xl p-6 sm:p-8 bg-white text-center space-y-3 animate-pop-in">
         <div className="w-20 h-20 mx-auto rounded-3xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
           {winnerId ? (
             <Trophy className="w-10 h-10 text-ink" />

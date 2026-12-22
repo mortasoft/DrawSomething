@@ -232,7 +232,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 py-8">
+    <div className="wide-short-page min-h-screen flex items-center justify-center p-4 py-8">
       <div className="w-full max-w-2xl space-y-5">
         {/* Top bar */}
         <div className="flex items-center justify-between gap-2">
@@ -264,21 +264,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
 
+        <div className="lobby-top space-y-5">
         {/* Invite Code Banner */}
-        <div className="arcade-card rounded-3xl p-6 text-center space-y-4 bg-gradient-to-b from-amber-50 to-white">
+        <div className="lobby-code arcade-card rounded-3xl p-6 text-center space-y-4 bg-gradient-to-b from-amber-50 to-white">
           <div className="text-xs font-extrabold uppercase tracking-widest text-indigo-900">
             Código de Sala Privada
           </div>
-          <div className="font-display text-5xl sm:text-6xl font-bold tracking-[0.2em] text-ink">
+          <div className="lobby-code-text font-display text-5xl sm:text-6xl font-bold tracking-[0.2em] text-ink">
             {state.roomCode}
           </div>
-          <div className="flex justify-center">
+          <div className="lobby-qr flex justify-center">
             <ShareQrCode
               value={inviteUrl}
               label="Escanea para entrar a la sala"
             />
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="lobby-share flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => copyText(state.roomCode, 'code')}
@@ -321,7 +322,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
 
                       {/* Players Slots (2 to 4) */}
-                      <div className="space-y-2">
+                      <div className="lobby-players space-y-2">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-xs font-extrabold uppercase tracking-wider text-white">
                             Jugadores ({state.players.length}/4)
@@ -416,6 +417,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 );
             })}
                               </div>
+                            </div>
+
                             </div>
 
                             {/* Spectators & Role Switch */}
@@ -1142,7 +1145,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               </div>
 
                               {/* Start action: always reachable at the bottom of the screen */}
-                                <div className="sticky bottom-3 z-30 arcade-card-sm rounded-3xl p-2">
+                                <div className="lobby-start sticky bottom-3 z-30 arcade-card-sm rounded-3xl p-2">
                                   {isHost ? (
                                     <button
                                       type="button"

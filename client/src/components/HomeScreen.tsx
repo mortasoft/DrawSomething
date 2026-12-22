@@ -13,6 +13,7 @@ import {
   saveAvatar,
   saveUseGooglePhotoPreference,
 } from '../utils/avatarStorage';
+import { Presence } from './Presence';
 import { soundFX } from '../utils/sound';
 
 interface HomeScreenProps {
@@ -680,6 +681,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         />
       )}
 
+      <Presence>
       {showAccountModal && authUser && (
         <AccountProfileModal
           user={authUser}
@@ -695,6 +697,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onClose={() => setShowAccountModal(false)}
         />
       )}
+      </Presence>
     </div>
   );
 };

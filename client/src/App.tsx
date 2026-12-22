@@ -466,7 +466,17 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
       const isPlayingPhase = (phase: string | null) =>
         phase !== null && phase !== 'lobby' && phase !== 'game_over';
-      if (isPlayingPhase(next.phase) && !isPlayingPhase(prevPhase)) {
+      // Remembered per tab so that reloading mid-game does not count twice
+      const trackedGame = sessionStorage.getItem('drawsomething_tracked_game');
+      if (next.phase === 'lobby') {
+        sessionStorage.removeItem('drawsomething_tracked_game');
+      }
+      if (
+        isPlayingPhase(next.phase) &&
+        !isPlayingPhase(prevPhase) &&
+        trackedGame !== next.roomCode
+      ) {
+        sessionStorage.setItem('drawsomething_tracked_game', next.roomCode);
         trackEvent('game_start', {
           game_mode: next.settings.gameMode,
           is_public_match: next.isPublicMatch,
@@ -476,7 +486,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           total_rounds: next.settings.totalRounds,
         });
       }
-      if (next.phase === 'game_over' && prevPhase !== 'game_over') {
+      if (next.phase === 'game_over' && trackedGame === next.roomCode) {
+        sessionStorage.removeItem('drawsomething_tracked_game');
         trackEvent('game_complete', {
           game_mode: next.settings.gameMode,
           is_public_match: next.isPublicMatch,
@@ -996,11 +1007,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   };
 
   const handleToggleTvMode = (context: 'lobby' | 'game') => {
-    setTvMode((prev) => {
-      const next = !prev;
-      trackEvent('tv_mode_toggle', { enabled: next, context });
-      return next;
-    });
+    trackEvent('tv_mode_toggle', { enabled: !tvMode, context });
+    setTvMode(!tvMode);
   };
 
   const handleRematch = () => {

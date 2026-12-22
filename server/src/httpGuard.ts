@@ -12,6 +12,7 @@ export function normalizeGaMeasurementId(raw?: string): string | null {
 }
 
 /** The built client only loads its own files, Google Fonts, Google avatars, and optional GA4. */
+// GA4 hosts: https://developers.google.com/tag-platform/security/guides/csp
 export function buildContentSecurityPolicy(options?: {
   analyticsEnabled?: boolean;
 }): string {
@@ -25,14 +26,13 @@ export function buildContentSecurityPolicy(options?: {
     ...[3, 4, 5, 6].map((n) => `https://lh${n}.googleusercontent.com`),
     ...(analyticsEnabled
       ? [
-          'https://www.google-analytics.com',
           'https://*.google-analytics.com',
           'https://www.googletagmanager.com',
         ]
       : []),
   ].join(' ');
   const connectSrc = analyticsEnabled
-    ? "connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com"
+    ? "connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com"
     : "connect-src 'self'";
 
   return [

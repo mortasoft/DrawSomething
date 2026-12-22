@@ -225,7 +225,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
 
   return (
-    <div className="fade-enter min-h-screen p-4 py-8 max-w-5xl mx-auto space-y-6">
+    <div className="wide-short-page fade-enter min-h-screen p-4 py-8 max-w-5xl mx-auto space-y-6">
       <CelebrationConfetti count={56} />
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
@@ -244,7 +244,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
       </div>
 
       {/* Winner Podium Card */}
-      <div className="arcade-card rounded-3xl p-6 sm:p-8 text-center space-y-5 animate-pop-in bg-gradient-to-b from-amber-50 to-white">
+      <div className="result-hero arcade-card rounded-3xl p-6 sm:p-8 text-center space-y-5 animate-pop-in bg-gradient-to-b from-amber-50 to-white">
         <div className="w-20 h-20 mx-auto rounded-3xl bg-sun border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow">
           <Trophy className="w-10 h-10 text-ink" />
         </div>
@@ -264,7 +264,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">
+        <div className="result-hero-scores grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto">
           {sorted.map((p, idx) => (
             <div
               key={p.id}
@@ -292,7 +292,7 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="result-hero-actions flex flex-wrap items-center justify-center gap-3 pt-2">
           {isSpectator ? (
             <>
               {onSwitchToPlayer && state.players.length < MAX_PLAYERS && (

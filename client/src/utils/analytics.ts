@@ -49,6 +49,28 @@ function flushPendingQueue(): void {
   }
 }
 
+// Campaign tags are the only part of the real URL worth keeping: the rest of the
+// query carries room codes. Read on load, before the app rewrites the URL.
+const campaignQuery = (() => {
+  const kept = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(window.location.search)) {
+    if (/^utm_[a-z_]+$/.test(key)) kept.set(key, value);
+  }
+  const query = kept.toString();
+  return query ? `?${query}` : '';
+})();
+
+function publicLocation(path: string): string {
+  return `${window.location.origin}${path}${campaignQuery}`;
+}
+
+/** The referrer without its path when it is this same site (it may have a room code). */
+function publicReferrer(): string {
+  return document.referrer.startsWith(`${window.location.origin}/`)
+    ? `${window.location.origin}/`
+    : document.referrer;
+}
+
 function normalizeVirtualPath(virtualPath: string): string {
   const clean = virtualPath.split(/[?#]/)[0]?.trim() || '/';
   return clean.startsWith('/') ? clean : `/${clean}`;
@@ -87,10 +109,15 @@ export async function initAnalytics(): Promise<void> {
         // eslint-disable-next-line prefer-rest-params
         window.dataLayer!.push(arguments);
       };
+      // Without this, every event other than page_view reports the real URL,
+      // which includes the room code.
+      window.gtag('set', {
+        page_location: publicLocation('/'),
+        page_referrer: publicReferrer(),
+      });
       window.gtag('js', new Date());
       window.gtag('config', measurementId, {
         send_page_view: false,
-        anonymize_ip: true,
       });
 
       if (!document.querySelector('script[data-ga-loader="true"]')) {
@@ -122,11 +149,13 @@ export function trackPageView(virtualPath: string, title?: string): void {
 
   const pageTitle = title ?? document.title;
   enqueueOrRun(() => {
-    window.gtag?.('event', 'page_view', {
-      page_path: normalizedPath,
-      page_location: `${window.location.origin}${normalizedPath}`,
+    const page = {
+      page_location: publicLocation(normalizedPath),
       page_title: pageTitle,
-    });
+    };
+    // Also applies to the events that follow on this screen
+    window.gtag?.('set', page);
+    window.gtag?.('event', 'page_view', { page_path: normalizedPath, ...page });
   });
 }
 
