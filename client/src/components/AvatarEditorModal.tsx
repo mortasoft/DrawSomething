@@ -229,11 +229,11 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4 short:p-2"
       onClick={onClose}
     >
       <div
-        className="arcade-card rounded-3xl p-5 sm:p-6 max-w-md w-full space-y-4 animate-pop-in bg-white relative"
+        className="arcade-card rounded-3xl p-5 sm:p-6 short:p-3 max-w-md flat:max-w-2xl w-full max-h-[calc(100dvh-1rem)] overflow-y-auto space-y-4 short:space-y-2.5 flat:space-y-0 flat:grid flat:grid-cols-2 flat:content-center flat:gap-x-4 flat:gap-y-2.5 animate-pop-in bg-white relative"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -243,12 +243,12 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             soundFX.playBack();
             onClose();
           }}
-          className="absolute top-4 right-4 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 cursor-pointer"
+          className="absolute z-10 top-4 right-4 short:top-2 short:right-2 p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border-2 border-ink text-slate-700 cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-3 pr-8">
+        <div className="flex items-center gap-3 pr-8 flat:pr-0">
           <PlayerAvatarBadge
             nickname={nickname}
             avatarColor={avatarColor}
@@ -259,7 +259,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             <h2 className="font-display text-xl font-bold text-ink">
               Personaliza tu Avatar
             </h2>
-            <p className="text-xs font-bold text-slate-600">
+            <p className="text-xs font-bold text-slate-600 short:hidden">
               Elige inicial, ícono o dibuja tu propio avatar (128×128)
             </p>
           </div>
@@ -325,7 +325,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
         {/* Mode Content */}
         {mode === 'initial' && (
-          <div className="py-5 rounded-2xl bg-indigo-50/70 border-2 border-ink flex flex-col items-center gap-2">
+          <div className="flat:col-start-2 flat:row-start-1 flat:row-span-4 flat:self-center py-5 rounded-2xl bg-indigo-50/70 border-2 border-ink flex flex-col items-center gap-2">
             <PlayerAvatarBadge
               nickname={nickname}
               avatarColor={avatarColor}
@@ -339,7 +339,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         )}
 
         {mode === 'icon' && (
-          <div className="p-3 rounded-2xl bg-indigo-50/70 border-2 border-ink grid grid-cols-5 gap-2">
+          <div className="flat:col-start-2 flat:row-start-1 flat:row-span-4 flat:self-center flat:mt-8 p-3 flat:p-2 rounded-2xl bg-indigo-50/70 border-2 border-ink grid grid-cols-5 gap-2">
             {AVATAR_ICONS.map((icon) => {
               const active = selectedIcon === icon;
               return (
@@ -364,7 +364,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         )}
 
         {mode === 'drawing' && (
-          <div className="space-y-3">
+          <div className="flat:col-start-2 flat:row-start-1 flat:row-span-4 flat:self-center space-y-3 short:space-y-2">
             <div className="flex justify-center">
               <canvas
                 ref={canvasRef}
@@ -374,7 +374,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
-                className="w-52 h-52 rounded-2xl border-[3px] border-ink shadow-hard-4 bg-white touch-none cursor-crosshair"
+                className="w-52 h-52 short:w-40 short:h-40 short:max-[22rem]:w-32 short:max-[22rem]:h-32 flat:w-32 flat:h-32 rounded-2xl border-[3px] border-ink shadow-hard-4 bg-white touch-none cursor-crosshair"
               />
             </div>
 
@@ -478,7 +478,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         <button
           type="button"
           onClick={handleSave}
-          className="arcade-btn w-full py-3 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+          className="flat:col-start-1 arcade-btn w-full py-3 short:py-2 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
         >
           <Check className="w-5 h-5" />
           Guardar Avatar

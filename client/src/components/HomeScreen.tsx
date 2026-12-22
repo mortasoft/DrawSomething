@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Brush, Download, Eye, LogIn, LogOut, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Brush, Download, Eye, LogIn, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
 import { AVATAR_COLORS, PlayerAvatar } from '@drawsomething/shared';
 import { AuthUser } from '../api/authApi';
 import { AudioControls } from './AudioControls';
@@ -96,7 +96,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<{
+    field: 'nickname' | 'code';
+    message: string;
+  } | null>(null);
+  const nicknameRef = useRef<HTMLInputElement>(null);
+  const inviteNicknameRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const serverErrorRef = useRef<HTMLDivElement>(null);
   const pwaInstall = usePwaInstall();
   const googlePhotoUrl = authUser?.picture?.trim() || '';
   const effectiveAvatar: PlayerAvatar =
@@ -118,6 +125,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   }, [authUser, nickname]);
 
+  useEffect(() => {
+    if (error) serverErrorRef.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
+
+  /** Shows the message next to its field and leaves the field ready to type in. */
+  const showFieldError = (
+    field: 'nickname' | 'code',
+    message: string,
+    input: HTMLInputElement | null
+  ) => {
+    soundFX.playError();
+    setLocalError({ field, message });
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: 'center' });
+  };
+
   const handleToggleGooglePhoto = (enabled: boolean) => {
     soundFX.playToggle(enabled);
     setUseGooglePhoto(enabled);
@@ -127,8 +150,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const validateNickname = (): string | null => {
     const clean = nickname.trim();
     if (clean.length < 2) {
-      soundFX.playError();
-      setLocalError('Escribe un apodo de al menos 2 letras.');
+      showFieldError(
+        'nickname',
+        'Escribe un apodo de al menos 2 letras.',
+        inviteRoomCode ? inviteNicknameRef.current : nicknameRef.current
+      );
       return null;
     }
     setLocalError(null);
@@ -158,8 +184,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (!clean) return;
     const code = roomCode.trim().toUpperCase();
     if (code.length < 4) {
-      soundFX.playError();
-      setLocalError('Ingresa el código de sala válido.');
+      showFieldError('code', 'Escribe un código de sala válido.', codeRef.current);
       return;
     }
     soundFX.playConfirm();
@@ -181,13 +206,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onJoinRoom(canSpectateRoomCode, clean, avatarColor, true, effectiveAvatar);
   };
 
-  const shownError = localError || error;
+  const nicknameError =
+    localError?.field === 'nickname' ? localError.message : null;
+  const codeError = localError?.field === 'code' ? localError.message : null;
+
+  const changeNickname = (value: string) => {
+    setNickname(value);
+    if (nicknameError) setLocalError(null);
+  };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-8">
-      <div className="w-full max-w-xl space-y-6">
-        {/* Audio Bar */}
-        <div className="flex items-center justify-end gap-2">
+    <div className="wide-short-page min-h-screen flex flex-col items-center justify-center p-4 py-6">
+      <div className="w-full max-w-xl wide:max-w-5xl space-y-5 flat:space-y-2">
+        {/* Account and audio */}
+        <div className="flex flex-wrap items-center gap-2">
+          {authUser ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playButtonClick();
+                setShowAccountModal(true);
+              }}
+              aria-label={`Mi perfil: ${authUser.name}`}
+              className="arcade-btn min-h-[44px] pl-1.5 pr-3 py-1 rounded-xl bg-white text-ink font-display font-bold text-xs flex items-center gap-2 cursor-pointer"
+            >
+              <PlayerAvatarBadge
+                nickname={authUser.name}
+                avatarColor={avatarColor}
+                avatar={effectiveAvatar}
+                size="sm"
+              />
+              <span className="max-w-20 truncate">{authUser.name.split(' ')[0]}</span>
+            </button>
+          ) : (
+            authGoogleConfigured &&
+            onGoogleLogin && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playConfirm();
+                  onGoogleLogin();
+                }}
+                aria-label="Entrar con Google"
+                title="Entra con Google para guardar tus estadísticas"
+                className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                Entrar
+                <span className="hidden roomy:inline">con Google</span>
+              </button>
+            )
+          )}
+          {/* On phones lying on their side the title goes in this row */}
+          <h1 className="hidden flat:block flex-1 text-center text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)] tracking-tight">
+            Dibuja<span className="text-sun">Ya!</span>
+          </h1>
+          <div className="ml-auto flat:ml-0 flex items-center gap-2">
           {pwaInstall.canInstall && (
             <button
               type="button"
@@ -198,7 +272,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="arcade-btn min-h-[44px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              Instalar app
+              Instalar
+              <span className="hidden roomy:inline">app</span>
             </button>
           )}
           <AudioControls
@@ -209,11 +284,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onChangeMusicVolume={onChangeMusicVolume}
             onToggleSfx={onToggleSfx}
           />
+          </div>
         </div>
 
         {/* Hero Title */}
-        <div className="text-center space-y-2 animate-pop-in">
-
+        <div className="text-center space-y-2 animate-pop-in flat:hidden">
           <h1 className="text-5xl sm:text-6xl font-bold text-white drop-shadow-[0_5px_0_var(--color-ink)] tracking-tight">
             Dibuja<span className="text-sun">Ya!</span>
           </h1>
@@ -223,140 +298,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </p>
         </div>
 
-        {/* Main Arcade Card: player profile */}
-        <div className="arcade-card rounded-3xl p-6 sm:p-8 space-y-6">
-          {/* Nickname & Avatar */}
-          <div className="space-y-3">
-            <label className="block text-sm font-extrabold uppercase tracking-wide text-indigo-950">
-              Tu apodo y color
-            </label>
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-              <div className="flex items-center gap-3 flex-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFX.playButtonClick();
-                    setShowAvatarEditor(true);
-                  }}
-                  title="Personalizar avatar"
-                  className="relative group cursor-pointer shrink-0"
-                >
-                  <PlayerAvatarBadge
-                    nickname={nickname}
-                    avatarColor={avatarColor}
-                    avatar={effectiveAvatar}
-                    size="lg"
-                  />
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
-                    <Pencil className="w-2.5 h-2.5 text-ink" />
-                  </span>
-                </button>
-                <input
-                  type="text"
-                  maxLength={18}
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="Ej. Picasso99"
-                  className="w-full px-4 py-3 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-lg focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
-                />
-              </div>
-              <div className="flex items-center gap-1.5 justify-center">
-                {AVATAR_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={`Color ${c}`}
-                    onClick={() => {
-                      soundFX.playOptionSelect();
-                      setAvatarColor(c);
-                    }}
-                    className={`w-8 h-8 rounded-full border-[3px] border-ink transition-transform ${avatarColor === c
-                      ? 'scale-115 ring-3 ring-sun'
-                      : 'opacity-80 hover:scale-105'
-                      }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-            </div>
+        {/* One column on phones; two where there is width for them. The columns
+            dissolve on phones so that the cards can be put in their own order. */}
+        <div className="flex flex-col gap-5 wide:grid wide:grid-cols-2 wide:items-start flat:gap-2">
+        <div className="contents wide:flex wide:flex-col wide:gap-5 wide:min-w-0 flat:gap-2">
+        {/* Player profile */}
+        <div className="arcade-card rounded-3xl p-4 space-y-2 flat:p-2.5">
+          <label
+            htmlFor="home-nickname"
+            className="block text-xs font-extrabold uppercase tracking-wide text-indigo-950 flat:sr-only"
+          >
+            Tu apodo y avatar
+          </label>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playButtonClick();
+                setShowAvatarEditor(true);
+              }}
+              aria-label="Cambiar avatar y color"
+              title="Cambiar avatar y color"
+              className="relative cursor-pointer shrink-0"
+            >
+              <PlayerAvatarBadge
+                nickname={nickname}
+                avatarColor={avatarColor}
+                avatar={effectiveAvatar}
+                size="lg"
+              />
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-sun border-2 border-ink flex items-center justify-center">
+                <Pencil className="w-2.5 h-2.5 text-ink" />
+              </span>
+            </button>
+            <input
+              id="home-nickname"
+              ref={nicknameRef}
+              type="text"
+              maxLength={18}
+              value={nickname}
+              onChange={(e) => changeNickname(e.target.value)}
+              placeholder="Ej. Picasso99"
+              aria-invalid={Boolean(nicknameError)}
+              aria-describedby={nicknameError ? 'home-nickname-error' : undefined}
+              className={`w-full min-w-0 px-4 py-2.5 rounded-2xl border-[3px] font-bold text-lg focus:outline-none focus:ring-4 ${
+                nicknameError
+                  ? 'border-rose-600 bg-rose-50 focus:ring-rose-300'
+                  : 'border-ink bg-indigo-50/70 focus:bg-white focus:ring-sun/60'
+              }`}
+            />
           </div>
-
-          {(authUser || (authGoogleConfigured && onGoogleLogin)) && (
-            <div className="rounded-2xl border-2 border-ink bg-indigo-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
-              {authUser ? (
-                <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <PlayerAvatarBadge
-                      nickname={authUser.name}
-                      avatarColor={avatarColor}
-                      avatar={effectiveAvatar}
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-display font-bold text-sm text-ink truncate">
-                        {authUser.name}
-                      </div>
-                      <div className="text-xs font-bold text-slate-600 truncate">
-                        {authUser.email}
-                      </div>
-                      <div className="text-xs font-extrabold text-indigo-950">
-                        {authUser.stats.wins} victorias · {authUser.stats.matchesPlayed} partidas · {authUser.stats.totalPoints} pts
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playButtonClick();
-                        setShowAccountModal(true);
-                      }}
-                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-white text-ink font-display font-bold text-xs cursor-pointer"
-                    >
-                      Mi perfil
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playBack();
-                        onLogout?.();
-                      }}
-                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-rose-100 text-rose-800 font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Cerrar sesión
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <div className="font-display font-bold text-sm text-ink">
-                      Guardar tu progreso
-                    </div>
-                    <div className="text-xs font-bold text-slate-600">
-                      Entra con Google para guardar tus estadísticas y usar tu foto de perfil.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playConfirm();
-                      onGoogleLogin?.();
-                    }}
-                    className="arcade-btn min-h-[44px] px-4 py-2.5 rounded-xl bg-white text-ink font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
-                  >
-                    <LogIn className="w-4 h-4" />
-                    Iniciar sesión con Google
-                  </button>
-                </>
-              )}
-            </div>
+          {nicknameError && (
+            <p
+              id="home-nickname-error"
+              role="alert"
+              className="text-sm font-extrabold text-rose-800"
+            >
+              {nicknameError}
+            </p>
           )}
-
-          {shownError && (
-            <div className="p-3 rounded-2xl bg-rose-100 border-[2.5px] border-rose-600 text-rose-800 font-extrabold text-sm text-center space-y-2">
-              <div>{shownError}</div>
+          {error && (
+            <div
+              ref={serverErrorRef}
+              role="alert"
+              className="p-3 rounded-2xl bg-rose-100 border-[2.5px] border-rose-600 text-rose-800 font-extrabold text-sm text-center space-y-2"
+            >
+              <div>{error}</div>
               {canSpectateRoomCode && (
                 <button
                   type="button"
@@ -374,21 +381,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* Public random matchmaking */}
         {onFindPublicMatch && (
-          <div className="arcade-card rounded-3xl p-5 bg-gradient-to-br from-sky-50 via-white to-emerald-50 space-y-4 animate-pop-in">
+          <div className="arcade-card rounded-3xl p-5 ring-4 ring-sun bg-gradient-to-br from-sun-soft via-white to-sky-50 space-y-4 animate-pop-in flat:p-3 flat:space-y-2">
             <div className="flex items-start gap-3">
               <div className="w-12 h-12 shrink-0 rounded-2xl bg-brand border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
                 <Search className="w-6 h-6 text-white" />
               </div>
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mint text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
-                  Partidas Online 1v1
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-mint text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider flat:hidden">
+                  Juega ya · Online 1v1
                 </div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                   Partida Pública
                 </h2>
                 <p className="text-xs sm:text-sm font-bold text-slate-600">
-                  Pulsa buscar partida y te emparejaremos al azar con otro jugador
-                  para una partida clásica 1v1. Sin códigos ni invitaciones.
+                  Te emparejamos al azar con otro jugador. Sin códigos ni
+                  invitaciones.
                 </p>
               </div>
             </div>
@@ -402,17 +409,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               type="button"
               disabled={loading}
               onClick={handleFindPublicMatch}
-              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-brand text-white font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[60px] flat:min-h-[48px] py-3 flat:py-2 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Search className="w-5 h-5" />
+              <Search className="w-6 h-6" />
               {loading ? 'Conectando...' : 'Buscar partida'}
             </button>
           </div>
         )}
 
+        {/* How to play pills */}
+        <div className="order-1 wide:order-none grid grid-cols-1 sm:grid-cols-3 gap-3 flat:gap-2 text-center">
+          <div className="arcade-card-sm rounded-2xl px-3 py-3 bg-white/95">
+            <div className="font-display font-bold text-coral-dark text-sm">
+              1. Elige 1 de 2
+            </div>
+            <p className="text-xs font-bold text-slate-600 mt-0.5">
+              Fácil (+100 pts) o Difícil (+200 pts)
+            </p>
+          </div>
+          <div className="arcade-card-sm rounded-2xl px-3 py-3 bg-white/95">
+            <div className="font-display font-bold text-brand-dark text-sm">
+              2. Dibuja en vivo
+            </div>
+            <p className="text-xs font-bold text-slate-600 mt-0.5">
+              5 lápices, relleno, borrador y colores
+            </p>
+          </div>
+          <div className="arcade-card-sm rounded-2xl px-3 py-3 bg-white/95">
+            <div className="font-display font-bold text-mint-dark text-sm flex items-center justify-center gap-1">
+              <Zap className="w-3.5 h-3.5 wide:hidden" />
+              3. Adivina Scrabble
+            </div>
+            <p className="text-xs font-bold text-slate-600 mt-0.5">
+              12 fichas revueltas + bomba de ayuda
+            </p>
+          </div>
+        </div>
+        </div>
+
+        <div className="contents wide:flex wide:flex-col wide:gap-5 wide:min-w-0 flat:gap-2">
         {/* Custom / private rooms */}
-        <div className="arcade-card rounded-3xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-start gap-3">
+        <div className="arcade-card rounded-3xl p-5 space-y-4 flat:p-2.5 flat:space-y-0">
+          <div className="flex items-start gap-3 flat:hidden">
             <div className="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 border-[3px] border-ink shadow-hard-3 flex items-center justify-center">
               <Brush className="w-6 h-6 text-coral" />
             </div>
@@ -428,46 +466,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {/* Create or Join */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <form onSubmit={handleCreate} className="flex flex-col justify-between p-4 rounded-2xl bg-amber-50 border-[3px] border-ink space-y-3">
-              <div>
-                <h3 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Brush className="w-5 h-5 text-coral" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 flat:grid-cols-1 gap-4 flat:gap-2">
+            <form onSubmit={handleCreate} className="flex flex-col flat:flex-row flat:items-center justify-between flat:gap-3 flat:space-y-0 p-4 flat:p-2.5 rounded-2xl bg-amber-50 border-[3px] border-ink space-y-3">
+              <div className="flat:flex-1 flat:min-w-0">
+                <h3 className="font-display text-xl flat:text-sm font-bold flex items-center gap-2">
+                  <Brush className="w-5 h-5 text-coral flat:hidden" />
                   Nueva Sala
                 </h3>
-                <p className="text-xs font-bold text-slate-600 mt-1">
+                <p className="text-xs font-bold text-slate-600 mt-1 flat:hidden">
                   Crea una partida privada y comparte el código o enlace.
                 </p>
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-lg cursor-pointer"
+                className="arcade-btn w-full flat:flex-1 flat:min-w-0 min-h-[44px] py-3 flat:py-1.5 px-4 flat:px-2 rounded-2xl bg-amber-100 text-ink font-display font-bold text-lg flat:text-sm cursor-pointer"
               >
                 {loading ? 'Conectando...' : 'Crear Sala'}
               </button>
             </form>
 
-            <form onSubmit={handleJoin} className="flex flex-col justify-between p-4 rounded-2xl bg-sky-50 border-[3px] border-ink space-y-3">
-              <div>
-                <h3 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Users className="w-5 h-5 text-brand" />
+            <form onSubmit={handleJoin} className="flex flex-col flat:flex-row flat:items-center justify-between flat:gap-3 flat:space-y-0 p-4 flat:p-2.5 rounded-2xl bg-sky-50 border-[3px] border-ink space-y-3">
+              <div className="flat:flex-1 flat:min-w-0">
+                <h3 className="font-display text-xl flat:text-sm font-bold flex items-center gap-2">
+                  <Users className="w-5 h-5 text-brand flat:hidden" />
                   Unirse a Sala
                 </h3>
                 <input
                   type="text"
                   maxLength={8}
                   value={roomCode}
-                  onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                  placeholder="CÓDIGO (ej. K7M2PX)"
-                  className="mt-2 w-full px-3 py-2 rounded-xl border-[2.5px] border-ink bg-white font-display font-bold text-center tracking-widest uppercase focus:outline-none focus:ring-3 focus:ring-brand/40"
+                  ref={codeRef}
+                  onChange={(e) => {
+                    setRoomCode(e.target.value.toUpperCase());
+                    if (codeError) setLocalError(null);
+                  }}
+                  placeholder="Ej. K7M2PX"
+                  aria-label="Código de sala"
+                  aria-invalid={Boolean(codeError)}
+                  aria-describedby={codeError ? 'home-code-error' : undefined}
+                  className="mt-2 w-full px-3 flat:px-1 py-2 rounded-xl border-[2.5px] border-ink bg-white font-display font-bold text-center tracking-widest flat:tracking-normal uppercase focus:outline-none focus:ring-3 focus:ring-brand/40"
                 />
+                {codeError && (
+                  <p
+                    id="home-code-error"
+                    role="alert"
+                    className="mt-1.5 text-xs font-extrabold text-rose-800"
+                  >
+                    {codeError}
+                  </p>
+                )}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2 flat:flex-1 flat:min-w-0">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="arcade-btn w-full py-3 px-4 rounded-2xl bg-mint text-ink font-display font-bold text-lg cursor-pointer"
+                  className="arcade-btn w-full min-h-[44px] py-3 flat:py-1.5 px-4 flat:px-2 rounded-2xl bg-sky-100 text-ink font-display font-bold text-lg flat:text-sm cursor-pointer"
                 >
                   {loading ? 'Entrando...' : 'Entrar a Jugar'}
                 </button>
@@ -475,10 +529,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   type="button"
                   disabled={loading}
                   onClick={(e) => handleJoin(e, true)}
-                  className="arcade-btn w-full py-2 px-3 rounded-xl bg-white text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="arcade-btn w-full min-h-[40px] py-2 px-3 wide:px-1 rounded-xl bg-white text-indigo-950 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Tv className="w-3.5 h-3.5 text-brand" />
-                  Ver como Espectador / TV
+                  <Tv className="w-3.5 h-3.5 text-brand flat:hidden" />
+                  <span className="flat:hidden">Ver como Espectador / TV</span>
+                  <span className="hidden flat:inline">Ver partida / TV</span>
                 </button>
               </div>
             </form>
@@ -512,7 +567,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 soundFX.playConfirm();
                 onOpenTeamBattle();
               }}
-              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn w-full min-h-[52px] py-3 px-4 rounded-2xl bg-rose-100 text-ink font-display font-bold text-lg flat:text-base flex items-center justify-center gap-2 cursor-pointer"
             >
               <Swords className="w-5 h-5" />
               Jugar Batalla de 2 Equipos
@@ -520,33 +575,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         )}
 
-        {/* How to play pills */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-          <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-coral-dark text-sm">
-              1. Elige 1 de 2
-            </div>
-            <p className="text-xs font-bold text-slate-600 mt-0.5">
-              Fácil (+100 pts) o Difícil (+200 pts)
-            </p>
-          </div>
-          <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-brand-dark text-sm">
-              2. Dibuja en vivo
-            </div>
-            <p className="text-xs font-bold text-slate-600 mt-0.5">
-              5 lápices, relleno, borrador y colores
-            </p>
-          </div>
-          <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-white/95">
-            <div className="font-display font-bold text-mint-dark text-sm flex items-center justify-center gap-1">
-              <Zap className="w-3.5 h-3.5" />
-              3. Adivina Scrabble
-            </div>
-            <p className="text-xs font-bold text-slate-600 mt-0.5">
-              12 fichas revueltas + bomba de ayuda
-            </p>
-          </div>
+        </div>
         </div>
 
         {onOpenAdmin && (
@@ -622,10 +651,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
                 <input
                   type="text"
+                  ref={inviteNicknameRef}
                   autoFocus
+                  aria-label="Tu apodo"
+                  aria-invalid={Boolean(nicknameError)}
                   maxLength={18}
                   value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
+                  onChange={(e) => changeNickname(e.target.value)}
                   placeholder="Tu apodo (ej. Sofi)"
                   className="w-full px-3.5 py-2.5 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-base focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
                 />
@@ -651,9 +683,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {shownError && (
-              <div className="p-2.5 rounded-xl bg-rose-100 border-2 border-rose-600 text-rose-800 font-extrabold text-xs text-center">
-                {shownError}
+            {(nicknameError || error) && (
+              <div role="alert" className="p-2.5 rounded-xl bg-rose-100 border-2 border-rose-600 text-rose-800 font-extrabold text-xs text-center">
+                {nicknameError || error}
               </div>
             )}
 
@@ -692,6 +724,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             setAvatarColor(nextColor);
             setCustomAvatar(nextAvatar);
             saveAvatar(nextAvatar);
+            // Changing only the color keeps the Google photo
+            const onlyColor =
+              nextColor !== avatarColor &&
+              JSON.stringify(nextAvatar) === JSON.stringify(editorInitialAvatar);
+            if (onlyColor) return;
             setUseGooglePhoto(false);
             saveUseGooglePhotoPreference(false);
           }}

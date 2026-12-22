@@ -20,6 +20,18 @@
     @slot;
   }
 }
+/* A phone lying on its side */
+@custom-variant flat {
+  @media (height < 30rem) and (width >= 34rem) {
+    @slot;
+  }
+}
+/* Room for two columns: a desktop or a phone lying on its side */
+@custom-variant wide {
+  @media (width >= 60rem), (height < 30rem) and (width >= 34rem) {
+    @slot;
+  }
+}
 
 @theme {
   --color-ink: #1e1b4b; /* text, borders, hard shadows */

@@ -66,7 +66,7 @@ export const AudioControls: React.FC<AudioControlsProps> = ({
 
       {/* Inline volume slider when expanded, or compact popover button */}
       {musicEnabled && !compact && (
-        <div className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 border-[2.5px] border-ink shadow-hard-3">
+        <div className="hidden sm:inline-flex short:hidden items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/95 border-[2.5px] border-ink shadow-hard-3">
           <input
             type="range"
             min={0}
