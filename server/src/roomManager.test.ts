@@ -2481,6 +2481,74 @@ test('Public matchmaking pairs two random players into a classic match with no s
   }
 });
 
+test('Public match rematch requires explicit opponent acceptance', () => {
+  const rm = new RoomManager({
+    wordPickDurationMs: 60_000,
+    roundAutoAdvanceMs: 60_000,
+    rematchDelayMs: 0,
+  });
+
+  try {
+    const { roomCode } = rm.createRoom(
+      'public-a',
+      'Ana',
+      '#FF4D6D',
+      undefined,
+      true
+    );
+    assert.equal(
+      rm.joinRoom(roomCode, 'public-b', 'Luis', '#3A86FF', {
+        allowPublicMatch: true,
+      }).ok,
+      true
+    );
+    assert.equal(
+      rm.updateSettings(roomCode, 'public-a', { totalRounds: 4 }).ok,
+      true
+    );
+    assert.equal(rm.startGame(roomCode, 'public-a').ok, true);
+
+    for (let round = 1; round <= 4; round++) {
+      const view = rm.getStateView(roomCode, 'public-a')!;
+      const drawerId = view.drawerId!;
+      const guesserId = view.guesserId!;
+      const drawerView = rm.getStateView(roomCode, drawerId)!;
+      const chosen = drawerView.wordChoices![0];
+      assert.equal(rm.pickWord(roomCode, drawerId, chosen.normalized).ok, true);
+      assert.equal(rm.giveUp(roomCode, guesserId).ok, true);
+      assert.equal(rm.advanceRound(roomCode, drawerId).ok, true);
+    }
+
+    assert.equal(rm.getStateView(roomCode, 'public-a')!.phase, 'game_over');
+    // Public rooms cannot start a rematch instantly
+    assert.equal(rm.rematch(roomCode, 'public-a').ok, false);
+
+    assert.equal(rm.requestRematch(roomCode, 'public-a').ok, true);
+    assert.equal(
+      rm.getStateView(roomCode, 'public-b')!.rematchRequest?.requesterId,
+      'public-a'
+    );
+    assert.equal(rm.rematch(roomCode, 'public-b').ok, false);
+    assert.equal(rm.respondRematch(roomCode, 'public-a', true).ok, false);
+
+    const rejected = rm.respondRematch(roomCode, 'public-b', false);
+    assert.equal(rejected.ok, true);
+    if (rejected.ok) assert.equal(rejected.accepted, false);
+    assert.equal(rm.getStateView(roomCode, 'public-a')!.phase, 'game_over');
+    assert.equal(rm.getStateView(roomCode, 'public-a')!.rematchRequest, null);
+
+    assert.equal(rm.requestRematch(roomCode, 'public-b').ok, true);
+    const accepted = rm.respondRematch(roomCode, 'public-a', true);
+    assert.equal(accepted.ok, true);
+    if (accepted.ok) assert.equal(accepted.accepted, true);
+    const restarted = rm.getStateView(roomCode, 'public-a')!;
+    assert.equal(restarted.phase, 'choosing_word');
+    assert.equal(restarted.rematchRequest, null);
+  } finally {
+    rm.dispose();
+  }
+});
+
 test('AuthStore persists Google users and accumulates match statistics', () => {
   const store = new AuthStore(':memory:');
   try {

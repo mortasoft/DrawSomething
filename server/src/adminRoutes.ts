@@ -1,6 +1,6 @@
 import express from 'express';
 import type { Language, WordDifficulty, WordInput } from '@drawsomething/shared';
-import { AdminAuth } from './adminAuth.js';
+import { AdminAuth, AdminRequest } from './adminAuth.js';
 import { WordStore } from './wordStore.js';
 
 function parseLanguage(raw: unknown): Language | undefined {
@@ -20,45 +20,21 @@ export function createAdminRouter(
 ): express.Router {
   const router = express.Router();
 
-  router.post('/login', (req, res) => {
-    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    if (adminAuth.isRateLimited(clientIp)) {
-      res.status(429).json({
-        ok: false,
-        error:
-          'Demasiados intentos fallidos. Espera unos minutos antes de volver a intentarlo.',
-      });
-      return;
-    }
-
-    const password =
-      typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!adminAuth.verifyPassword(password)) {
-      adminAuth.recordFailedAttempt(clientIp);
-      res.status(401).json({
-        ok: false,
-        error: 'Contraseña de administrador incorrecta.',
-      });
-      return;
-    }
-
-    adminAuth.clearFailedAttempts(clientIp);
-    const { token, expiresAt } = adminAuth.issueToken();
-    res.json({
-      ok: true,
-      token,
-      expiresAt,
-      usingDefaultPassword: adminAuth.isDefaultPassword,
-    });
-  });
-
   router.use(adminAuth.requireAdmin);
 
-  router.get('/session', (_req, res) => {
+  router.get('/session', (req, res) => {
+    const adminUser = (req as AdminRequest).adminUser;
     res.json({
       ok: true,
       authenticated: true,
-      usingDefaultPassword: adminAuth.isDefaultPassword,
+      user: adminUser
+        ? {
+            id: adminUser.id,
+            email: adminUser.email,
+            name: adminUser.name,
+            picture: adminUser.pictureUrl,
+          }
+        : null,
     });
   });
 

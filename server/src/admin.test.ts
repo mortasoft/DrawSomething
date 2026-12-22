@@ -227,10 +227,40 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
     'utf8'
   );
 
-  const { server, io, roomManager } = createDrawServer({
+  const googleClientId = 'test-google-client-id';
+  let currentGoogleEmail = 'admin@example.com';
+  const makeIdToken = (email: string) => {
+    const encode = (value: object) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    return [
+      encode({ alg: 'none', typ: 'JWT' }),
+      encode({
+        iss: 'accounts.google.com',
+        aud: googleClientId,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        sub: `sub-${email}`,
+        email,
+        email_verified: true,
+        name: 'Admin User',
+        picture: 'https://example.com/avatar.png',
+      }),
+      'signature',
+    ].join('.');
+  };
+
+  const { server, io, roomManager, authStore } = createDrawServer({
     wordsFilePath: filePath,
-    adminPassword: 'super-secret-password',
-    disableLoginRateLimit: true,
+    databasePath: ':memory:',
+    adminEmail: 'admin@example.com',
+    googleClientId,
+    googleClientSecret: 'test-google-secret',
+    googleRedirectUri: 'http://localhost:8088/api/auth/google/callback',
+    authSessionSecret: 'test-auth-session-secret',
+    googleFetchImpl: async () =>
+      new Response(JSON.stringify({ id_token: makeIdToken(currentGoogleEmail) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
     wordPickDurationMs: 60_000,
     roundAutoAdvanceMs: 60_000,
   });
@@ -238,6 +268,40 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const port = (server.address() as AddressInfo).port;
   const baseUrl = `http://localhost:${port}`;
+
+  const loginWithGoogle = async (email: string, redirect = '/') => {
+    currentGoogleEmail = email;
+    const startRes = await fetch(
+      `${baseUrl}/api/auth/google?redirect=${encodeURIComponent(redirect)}`,
+      { redirect: 'manual' }
+    );
+    assert.equal(startRes.status, 302);
+    const location = startRes.headers.get('location') ?? '';
+    const state = new URL(location).searchParams.get('state') ?? '';
+    assert.ok(state);
+    const startCookies = startRes.headers.getSetCookie();
+    const stateCookieHeader = startCookies
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ');
+    const callbackRes = await fetch(
+      `${baseUrl}/api/auth/google/callback?code=fake-code&state=${encodeURIComponent(state)}`,
+      {
+        redirect: 'manual',
+        headers: { Cookie: stateCookieHeader },
+      }
+    );
+    assert.equal(callbackRes.status, 302);
+    const callbackCookies = callbackRes.headers.getSetCookie();
+    const authCookie =
+      callbackCookies
+        .map((cookie) => cookie.split(';')[0])
+        .find((cookie) => cookie.startsWith('drawsomething_auth=')) ?? '';
+    assert.ok(authCookie);
+    return {
+      Cookie: authCookie,
+      location: callbackRes.headers.get('location'),
+    };
+  };
 
   try {
     // 1. Unauthenticated requests rejected with 401
@@ -253,38 +317,48 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
     const notFoundJson = (await notFound.json()) as { ok: boolean };
     assert.equal(notFoundJson.ok, false);
 
-    // 3. Wrong password rejected with 401
-    const badLogin = await fetch(`${baseUrl}/api/admin/login`, {
+    const oldPasswordLogin = await fetch(`${baseUrl}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'wrong' }),
+      body: JSON.stringify({ password: 'admin123' }),
     });
-    assert.equal(badLogin.status, 401);
+    assert.equal(oldPasswordLogin.status, 401);
 
-    // 4. Correct password returns token
-    const goodLogin = await fetch(`${baseUrl}/api/admin/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'super-secret-password' }),
+    // 3. Logged-in non-admin Google user is rejected with 403
+    const nonAdmin = await loginWithGoogle('player@example.com');
+    const nonAdminRes = await fetch(`${baseUrl}/api/admin/session`, {
+      headers: { Cookie: nonAdmin.Cookie },
     });
-    assert.equal(goodLogin.status, 200);
-    const loginData = (await goodLogin.json()) as {
-      ok: boolean;
-      token: string;
-      usingDefaultPassword: boolean;
+    assert.equal(nonAdminRes.status, 403);
+    const nonAdminMe = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: nonAdmin.Cookie },
+    });
+    const nonAdminMeData = (await nonAdminMe.json()) as {
+      user?: { isAdmin?: boolean };
     };
-    assert.equal(loginData.ok, true);
-    assert.ok(loginData.token);
-    assert.equal(loginData.usingDefaultPassword, false);
+    assert.equal(nonAdminMeData.user?.isAdmin, false);
+
+    // 4. Admin Google user logs in and gets redirected back to /admin
+    const adminLogin = await loginWithGoogle('admin@example.com', '/admin');
+    assert.equal(adminLogin.location, '/admin');
+    assert.ok(authStore);
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: adminLogin.Cookie },
+    });
+    const meData = (await meRes.json()) as {
+      user?: { email?: string; isAdmin?: boolean };
+    };
+    assert.equal(meData.user?.email, 'admin@example.com');
+    assert.equal(meData.user?.isAdmin, true);
 
     const authHeaders = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${loginData.token}`,
+      Cookie: adminLogin.Cookie,
     };
 
-    // 5. Session check succeeds
+    // 5. Session check succeeds for the admin Google account
     const sessionRes = await fetch(`${baseUrl}/api/admin/session`, {
-      headers: authHeaders,
+      headers: { Cookie: adminLogin.Cookie },
     });
     assert.equal(sessionRes.status, 200);
 

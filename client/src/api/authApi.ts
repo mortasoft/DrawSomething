@@ -15,6 +15,7 @@ export interface AuthUser {
   email: string;
   name: string;
   picture: string | null;
+  isAdmin: boolean;
   stats: AccountStats;
 }
 
@@ -37,9 +38,15 @@ export async function fetchAuthSession(): Promise<AuthSessionResponse> {
       googleConfigured?: boolean;
       user?: AuthUser | null;
     };
+    const user = data.user
+      ? {
+          ...data.user,
+          isAdmin: Boolean((data.user as { isAdmin?: boolean }).isAdmin),
+        }
+      : null;
     return {
       googleConfigured: Boolean(data.googleConfigured),
-      user: data.user ?? null,
+      user,
     };
   } catch {
     return { googleConfigured: false, user: null };

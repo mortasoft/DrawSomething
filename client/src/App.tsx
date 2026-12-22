@@ -572,7 +572,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     }
   };
 
-  const handleFindPublicMatch = async (
+  const startPublicMatchmaking = async (
     nickname: string,
     avatarColor: string,
     avatar?: PlayerAvatar
@@ -607,6 +607,14 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     }
     setLoading(false);
     setMatchmaking({ startedAt: Date.now(), nickname, avatarColor, avatar });
+  };
+
+  const handleFindPublicMatch = async (
+    nickname: string,
+    avatarColor: string,
+    avatar?: PlayerAvatar
+  ) => {
+    await startPublicMatchmaking(nickname, avatarColor, avatar);
   };
 
   const handleUpdateMatchmakingProfile = async (update: {
@@ -715,6 +723,15 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     prevPhaseRef.current = null;
     prevMeGuessedRef.current = false;
     setRoomState(null);
+  };
+
+  const handleSearchAnotherPublicMatch = async () => {
+    const me = roomState?.players.find((p) => p.id === roomState.meId);
+    const nickname = me?.nickname ?? getSavedNickname() ?? 'Jugador';
+    const avatarColor = me?.avatarColor ?? getSavedAvatarColor();
+    const avatar = me?.avatar ?? getActiveAvatar();
+    await handleLeaveRoom();
+    await startPublicMatchmaking(nickname, avatarColor, avatar);
   };
 
   const handleUpdateAvatar = (payload: {
@@ -937,7 +954,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         }}
         onJoinRoom={handleJoinRoom}
         onDismissInvite={handleDismissInvite}
-        onOpenAdmin={onOpenAdmin}
+        onOpenAdmin={authUser?.isAdmin ? onOpenAdmin : undefined}
         authUser={authUser}
         authGoogleConfigured={authGoogleConfigured}
         onGoogleLogin={handleGoogleLogin}
@@ -991,6 +1008,11 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         state={roomState}
         publicWins={publicWins}
         onRematch={() => void emitWithAck('game:rematch')}
+        onRequestRematch={() => void emitWithAck('rematch:request')}
+        onRespondRematch={(accept) =>
+          void emitWithAck('rematch:respond', { accept })
+        }
+        onSearchAnotherPublicMatch={() => void handleSearchAnotherPublicMatch()}
         onSwitchToPlayer={() => handleSwitchRole('player')}
         onLeave={handleLeaveRoom}
         {...audioProps}

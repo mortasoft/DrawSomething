@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -6,6 +6,7 @@ import {
   Film,
   Home,
   RotateCcw,
+  Search,
   Trophy,
   UserPlus,
   XCircle,
@@ -137,6 +138,9 @@ interface GameOverGalleryProps {
   state: RoomStateView;
   publicWins?: number;
   onRematch: () => void;
+  onRequestRematch?: () => void;
+  onRespondRematch?: (accept: boolean) => void;
+  onSearchAnotherPublicMatch?: () => void;
   onSwitchToPlayer?: () => void;
   onLeave: () => void;
   musicEnabled: boolean;
@@ -151,6 +155,9 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   state,
   publicWins = 0,
   onRematch,
+  onRequestRematch,
+  onRespondRematch,
+  onSearchAnotherPublicMatch,
   onSwitchToPlayer,
   onLeave,
   musicEnabled,
@@ -164,8 +171,32 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   const isTie = sorted.length >= 2 && sorted[0].score === sorted[1].score;
   const winner = sorted[0];
   const isSpectator = state.meRole === 'spectator';
+  const isPublicMatch = state.isPublicMatch;
+  const incomingRematchRequest =
+    isPublicMatch &&
+    state.rematchRequest &&
+    state.rematchRequest.requesterId !== state.meId;
+  const myRematchRequest =
+    isPublicMatch && state.rematchRequest?.requesterId === state.meId;
   const [countdown, setCountdown] = useState(REMATCH_DELAY_SEC);
   const [timelapseRecord, setTimelapseRecord] = useState<RoundRecord | null>(null);
+  const [rematchRejected, setRematchRejected] = useState(false);
+  const previousMyRematchRequestRef = useRef(false);
+
+  useEffect(() => {
+    const isMine = state.rematchRequest?.requesterId === state.meId;
+    if (
+      previousMyRematchRequestRef.current &&
+      !isMine &&
+      state.phase === 'game_over'
+    ) {
+      setRematchRejected(true);
+    }
+    if (isMine) {
+      setRematchRejected(false);
+    }
+    previousMyRematchRequestRef.current = isMine;
+  }, [state.rematchRequest, state.meId, state.phase]);
 
   useEffect(() => {
     const update = () => {
@@ -183,7 +214,10 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
   }, [state.phaseEndsAt]);
 
   const rematchLocked = countdown > 0;
-  const rematchDisabled = state.players.length < 2 || rematchLocked;
+  const rematchDisabled =
+    state.players.length < 2 ||
+    rematchLocked ||
+    (isPublicMatch && Boolean(state.rematchRequest));
 
   const getPlayerName = (id: string) =>
     state.players.find((p) => p.id === id)?.nickname ?? 'Jugador';
@@ -276,6 +310,43 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
                 Esperando a que los jugadores inicien la revancha...
               </div>
             </>
+          ) : isPublicMatch ? (
+            <button
+              type="button"
+              disabled={rematchDisabled}
+              onClick={() => {
+                if (rematchDisabled) return;
+                soundFX.playConfirm();
+                onRequestRematch?.();
+              }}
+              className={`arcade-btn px-6 py-3.5 rounded-2xl font-display font-bold text-lg flex items-center gap-2 ${
+                rematchLocked || state.rematchRequest
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                  : 'bg-[#06D6A0] text-[#1E1B4B] cursor-pointer'
+              }`}
+            >
+              {rematchLocked ? (
+                <>
+                  <Clock className="w-5 h-5" />
+                  Revancha en {countdown}s
+                </>
+              ) : myRematchRequest ? (
+                <>
+                  <Clock className="w-5 h-5" />
+                  Esperando respuesta...
+                </>
+              ) : incomingRematchRequest ? (
+                <>
+                  <RotateCcw className="w-5 h-5" />
+                  Revancha solicitada
+                </>
+              ) : (
+                <>
+                  <RotateCcw className="w-5 h-5" />
+                  Pedir revancha
+                </>
+              )}
+            </button>
           ) : (
             <button
               type="button"
@@ -304,6 +375,19 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
               )}
             </button>
           )}
+          {isPublicMatch && onSearchAnotherPublicMatch && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playConfirm();
+                onSearchAnotherPublicMatch();
+              }}
+              className="arcade-btn px-5 py-3.5 rounded-2xl bg-[#3A86FF] text-white font-display font-bold text-lg flex items-center gap-2 cursor-pointer"
+            >
+              <Search className="w-5 h-5" />
+              Buscar otra partida pública
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -316,6 +400,19 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
             Volver al inicio
           </button>
         </div>
+
+        {myRematchRequest && (
+          <p className="text-xs font-extrabold text-indigo-700">
+            Esperando a que{' '}
+            {state.players.find((p) => p.id !== state.meId)?.nickname ?? 'tu rival'}{' '}
+            acepte la revancha...
+          </p>
+        )}
+        {rematchRejected && !state.rematchRequest && (
+          <p className="text-xs font-extrabold text-rose-700">
+            El otro jugador rechazó la revancha.
+          </p>
+        )}
 
         {rematchLocked && (
           <p className="text-xs font-extrabold text-slate-500">
@@ -356,6 +453,57 @@ export const GameOverGallery: React.FC<GameOverGalleryProps> = ({
           drawerName={getPlayerName(timelapseRecord.drawerId)}
           onClose={() => setTimelapseRecord(null)}
         />
+      )}
+
+      {incomingRematchRequest && state.rematchRequest && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="public-rematch-request-title"
+          className="fixed inset-0 z-[90] bg-[#1E1B4B]/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="arcade-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4 bg-white animate-pop-in">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_4px_0_#1E1B4B] flex items-center justify-center">
+              <RotateCcw className="w-8 h-8 text-[#1E1B4B]" />
+            </div>
+            <div className="space-y-1">
+              <h2
+                id="public-rematch-request-title"
+                className="font-display text-2xl font-bold text-[#1E1B4B]"
+              >
+                ¿Revancha?
+              </h2>
+              <p className="text-sm font-bold text-slate-600">
+                {getPlayerName(state.rematchRequest.requesterId)} quiere jugar
+                otra partida contigo.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playBack();
+                  onRespondRematch?.(false);
+                }}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-rose-100 text-rose-800 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <XCircle className="w-4 h-4" />
+                Rechazar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.playConfirm();
+                  onRespondRematch?.(true);
+                }}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Aceptar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

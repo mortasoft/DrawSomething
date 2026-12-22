@@ -4,11 +4,9 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  Eye,
-  EyeOff,
   FileUp,
   Layers,
-  Lock,
+  LogIn,
   LogOut,
   Pencil,
   Plus,
@@ -18,6 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+
 import {
   Language,
   MAX_WORD_LENGTH,
@@ -29,6 +28,7 @@ import {
   normalizeWord,
   validateWordInput,
 } from '@drawsomething/shared';
+import { logoutAccount } from '../api/authApi';
 import {
   AdminUnauthorizedError,
   BulkCreateResult,
@@ -37,11 +37,8 @@ import {
   adminCreateWord,
   adminDeleteWord,
   adminListWords,
-  adminLogin,
   adminResetWords,
   adminUpdateWord,
-  clearStoredAdminToken,
-  getStoredAdminToken,
 } from '../api/adminApi';
 
 interface AdminPageProps {
@@ -62,14 +59,9 @@ const EMPTY_STATS: WordBankStats = {
 
 export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
   // Auth state
-  const [checkingSession, setCheckingSession] = useState(() =>
-    Boolean(getStoredAdminToken())
-  );
+  const [checkingSession, setCheckingSession] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
-  const [usingDefaultPassword, setUsingDefaultPassword] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginLoading, setLoginLoading] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Word bank state
@@ -134,32 +126,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
     };
   }, []);
 
-  const handleUnauthorized = useCallback(() => {
-    clearStoredAdminToken();
+  const handleUnauthorized = useCallback((message?: string) => {
     setAuthenticated(false);
     setWords([]);
     setStats(EMPTY_STATS);
-    setLoginError('Tu sesión expiró. Vuelve a iniciar sesión.');
+    setLoginError(
+      message ?? 'Tu sesión expiró o no tienes permisos de administrador.'
+    );
   }, []);
 
-  // Verify existing session token on mount
+  // Verify Google session + ADMIN_EMAIL on mount
   useEffect(() => {
-    const token = getStoredAdminToken();
-    if (!token) {
-      setCheckingSession(false);
-      return;
-    }
     let cancelled = false;
     void adminCheckSession()
       .then((res) => {
         if (cancelled) return;
         setAuthenticated(true);
-        setUsingDefaultPassword(res.usingDefaultPassword);
+        setAdminEmail(res.user?.email ?? '');
+        setLoginError(null);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        clearStoredAdminToken();
         setAuthenticated(false);
+        setLoginError(
+          err instanceof Error
+            ? err.message
+            : 'Inicia sesión con Google con la cuenta de administrador.'
+        );
       })
       .finally(() => {
         if (!cancelled) setCheckingSession(false);
@@ -234,35 +227,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
     }
   }, [availableCategories, filterCategory]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!passwordInput) {
-      setLoginError('Ingresa la contraseña de administrador.');
-      return;
-    }
-    setLoginLoading(true);
-    setLoginError(null);
-    try {
-      const res = await adminLogin(passwordInput);
-      setAuthenticated(true);
-      setUsingDefaultPassword(res.usingDefaultPassword);
-      setPasswordInput('');
-    } catch (err) {
-      setLoginError(
-        err instanceof Error ? err.message : 'No se pudo iniciar sesión.'
-      );
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    clearStoredAdminToken();
+  const handleLogout = async () => {
+    await logoutAccount();
     setAuthenticated(false);
     setWords([]);
     setStats(EMPTY_STATS);
-    setPasswordInput('');
     setLoginError(null);
+    onBackToGame();
   };
 
   const openCreateModal = () => {
@@ -483,13 +454,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             </h1>
           </div>
 
-          <form
-            onSubmit={handleLogin}
-            className="arcade-card rounded-3xl p-6 sm:p-8 space-y-5"
-          >
+          <div className="arcade-card rounded-3xl p-6 sm:p-8 space-y-5">
             <div className="space-y-1">
               <h2 className="font-display text-2xl font-bold flex items-center gap-2">
-                <Lock className="w-6 h-6 text-[#FF4D6D]" />
+                <ShieldCheck className="w-6 h-6 text-[#FF4D6D]" />
                 Administración de Palabras
               </h2>
               <p className="text-sm font-bold text-slate-600">
@@ -498,38 +466,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <label
-                htmlFor="admin-password"
-                className="block text-sm font-extrabold uppercase tracking-wide text-indigo-950"
-              >
-                Contraseña de administrador
-              </label>
-              <div className="relative">
-                <input
-                  id="admin-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder="Ingresa tu contraseña"
-                  autoFocus
-                  className="w-full pl-4 pr-12 py-3 rounded-2xl border-[3px] border-[#1E1B4B] bg-indigo-50/70 font-bold text-base focus:outline-none focus:bg-white focus:ring-4 focus:ring-[#FFBE0B]/60"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-600 hover:bg-indigo-100 cursor-pointer"
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-5 h-5" />
-                  ) : (
-                    <Eye className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
+            <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-bold text-indigo-950 text-center">
+              Solo la cuenta de Google configurada como administradora puede
+              entrar a este panel.
             </div>
 
             {loginError && (
@@ -539,13 +478,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             )}
 
             <div className="space-y-2.5 pt-1">
-              <button
-                type="submit"
-                disabled={loginLoading}
-                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg cursor-pointer"
+              <a
+                href="/api/auth/google?redirect=/admin"
+                className="arcade-btn w-full py-3 px-4 rounded-2xl bg-[#FFBE0B] text-[#1E1B4B] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
               >
-                {loginLoading ? 'Verificando...' : 'Entrar al panel'}
-              </button>
+                <LogIn className="w-5 h-5" />
+                Iniciar sesión con Google
+              </a>
               <button
                 type="button"
                 onClick={onBackToGame}
@@ -555,7 +494,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                 Volver al juego
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     );
@@ -575,6 +514,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             </h1>
             <p className="text-xs sm:text-sm font-bold text-slate-600">
               DibujaYa! · Gestión en vivo del banco de palabras
+              {adminEmail ? ` · ${adminEmail}` : ''}
             </p>
           </div>
         </div>
@@ -598,18 +538,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
           </button>
         </div>
       </header>
-
-      {/* Default password warning */}
-      {usingDefaultPassword && (
-        <div className="arcade-card-sm rounded-2xl px-4 py-3 bg-amber-100 flex items-center gap-3 text-amber-950">
-          <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-          <p className="text-xs sm:text-sm font-extrabold">
-            Estás usando la contraseña predeterminada. Configura la variable de
-            entorno <code className="px-1.5 py-0.5 rounded bg-white/80">ADMIN_PASSWORD</code>{' '}
-            en producción para proteger el acceso.
-          </p>
-        </div>
-      )}
 
       {/* Toast */}
       {toast && (

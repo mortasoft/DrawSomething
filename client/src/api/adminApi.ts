@@ -6,25 +6,11 @@ import type {
   WordInput,
 } from '@drawsomething/shared';
 
-const ADMIN_TOKEN_STORAGE_KEY = 'drawsomething_admin_token';
-
 export class AdminUnauthorizedError extends Error {
-  constructor(message = 'Sesión de administrador expirada o inválida.') {
+  constructor(message = 'Inicia sesión con Google con la cuenta de administrador.') {
     super(message);
     this.name = 'AdminUnauthorizedError';
   }
-}
-
-export function getStoredAdminToken(): string | null {
-  return sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
-}
-
-export function clearStoredAdminToken(): void {
-  sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
-}
-
-function storeAdminToken(token: string): void {
-  sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
 }
 
 async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
@@ -37,31 +23,22 @@ async function parseJsonSafe(res: Response): Promise<Record<string, unknown>> {
 
 async function adminFetch<T>(
   path: string,
-  init: RequestInit = {},
-  requireAuth = true
+  init: RequestInit = {}
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (requireAuth) {
-    const token = getStoredAdminToken();
-    if (!token) {
-      throw new AdminUnauthorizedError();
-    }
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-
   const res = await fetch(`/api/admin${path}`, {
     ...init,
     headers,
+    credentials: 'same-origin',
   });
 
   const data = await parseJsonSafe(res);
 
-  if (res.status === 401 && requireAuth) {
-    clearStoredAdminToken();
+  if (res.status === 401 || res.status === 403) {
     throw new AdminUnauthorizedError(
       typeof data.error === 'string' ? data.error : undefined
     );
@@ -78,33 +55,18 @@ async function adminFetch<T>(
   return data as T;
 }
 
-export interface AdminLoginResponse {
-  ok: true;
-  token: string;
-  expiresAt: number;
-  usingDefaultPassword: boolean;
-}
-
-export async function adminLogin(
-  password: string
-): Promise<AdminLoginResponse> {
-  const data = await adminFetch<AdminLoginResponse>(
-    '/login',
-    {
-      method: 'POST',
-      body: JSON.stringify({ password }),
-    },
-    false
-  );
-  storeAdminToken(data.token);
-  return data;
-}
-
-export async function adminCheckSession(): Promise<{
+export interface AdminSessionResponse {
   ok: true;
   authenticated: true;
-  usingDefaultPassword: boolean;
-}> {
+  user: {
+    id: number;
+    email: string;
+    name: string;
+    picture: string | null;
+  } | null;
+}
+
+export async function adminCheckSession(): Promise<AdminSessionResponse> {
   return adminFetch('/session', { method: 'GET' });
 }
 

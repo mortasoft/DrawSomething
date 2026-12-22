@@ -3,7 +3,7 @@ export const CANVAS_HEIGHT = 640;
 export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
-export const REMATCH_DELAY_SEC = 10;
+export const REMATCH_DELAY_SEC = 15;
 export const COLLABORATIVE_RELAY_TURN_SEC = 5;
 export const TELEPHONE_TEXT_DURATION_SEC = 35;
 export const CHAOS_GIANT_BRUSH_SIZE = 32;
@@ -451,6 +451,7 @@ export interface RoomStateView {
   lastRoundResult: RoundRecord | null;
   history: RoundRecord[];
   messages: ChatMessage[];
+  rematchRequest: { requesterId: string } | null;
 }
 
 export interface StrokeStartPayload {

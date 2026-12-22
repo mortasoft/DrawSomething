@@ -4,6 +4,7 @@ import { AuthStore, AuthUserRecord, GoogleProfileInput } from './authStore.js';
 
 export const AUTH_COOKIE_NAME = 'drawsomething_auth';
 const OAUTH_STATE_COOKIE = 'drawsomething_oauth_state';
+const OAUTH_REDIRECT_COOKIE = 'drawsomething_oauth_redirect';
 const DEFAULT_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const OAUTH_STATE_TTL_SEC = 10 * 60;
 
@@ -13,6 +14,7 @@ export interface GoogleAuthOptions {
   redirectUri?: string;
   sessionSecret?: string;
   sessionTtlMs?: number;
+  adminEmail?: string;
   fetchImpl?: typeof fetch;
 }
 
@@ -123,6 +125,7 @@ export class GoogleAuthService {
   private readonly configuredRedirectUri: string;
   private readonly sessionSecret: string;
   private readonly sessionTtlMs: number;
+  private readonly adminEmail: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: GoogleAuthOptions = {}) {
@@ -140,14 +143,25 @@ export class GoogleAuthService {
     this.sessionSecret =
       options.sessionSecret?.trim() ||
       process.env.AUTH_SESSION_SECRET?.trim() ||
-      process.env.ADMIN_SESSION_SECRET?.trim() ||
       crypto.randomBytes(32).toString('hex');
     this.sessionTtlMs = options.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
+    this.adminEmail = (
+      options.adminEmail ??
+      process.env.ADMIN_EMAIL ??
+      ''
+    )
+      .trim()
+      .toLowerCase();
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
   public isConfigured(): boolean {
     return Boolean(this.clientId && this.clientSecret);
+  }
+
+  public isAdminEmail(email?: string | null): boolean {
+    if (!this.adminEmail || !email) return false;
+    return email.trim().toLowerCase() === this.adminEmail;
   }
 
   private redirectUriFor(req: Request): string {
@@ -218,7 +232,12 @@ export class GoogleAuthService {
       res.json({
         ok: true,
         googleConfigured: this.isConfigured(),
-        user: user ? toPublicAuthUser(user) : null,
+        user: user
+          ? {
+              ...toPublicAuthUser(user),
+              isAdmin: this.isAdminEmail(user.email),
+            }
+          : null,
       });
     });
 
@@ -233,13 +252,23 @@ export class GoogleAuthService {
       }
       const state = crypto.randomBytes(24).toString('hex');
       const redirectUri = this.redirectUriFor(req);
-      res.setHeader(
-        'Set-Cookie',
+      const requestedRedirect =
+        typeof req.query.redirect === 'string' &&
+        req.query.redirect.startsWith('/') &&
+        !req.query.redirect.startsWith('//')
+          ? req.query.redirect.slice(0, 300)
+          : '/';
+      const cookies = [
         `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; ${cookieAttributes(
           req,
           OAUTH_STATE_TTL_SEC
-        )}`
-      );
+        )}`,
+        `${OAUTH_REDIRECT_COOKIE}=${encodeURIComponent(requestedRedirect)}; ${cookieAttributes(
+          req,
+          OAUTH_STATE_TTL_SEC
+        )}`,
+      ];
+      res.setHeader('Set-Cookie', cookies);
       const params = new URLSearchParams({
         client_id: this.clientId,
         redirect_uri: redirectUri,
@@ -252,9 +281,18 @@ export class GoogleAuthService {
     });
 
     router.get('/google/callback', async (req: Request, res: Response) => {
-      const clearStateCookie = `${OAUTH_STATE_COOKIE}=; ${cookieAttributes(req, 0)}`;
+      const cookiesBefore = parseCookieHeader(req.headers.cookie);
+      const requestedRedirect =
+        cookiesBefore[OAUTH_REDIRECT_COOKIE]?.startsWith('/') &&
+        !cookiesBefore[OAUTH_REDIRECT_COOKIE].startsWith('//')
+          ? cookiesBefore[OAUTH_REDIRECT_COOKIE]
+          : '/';
+      const clearOAuthCookies = [
+        `${OAUTH_STATE_COOKIE}=; ${cookieAttributes(req, 0)}`,
+        `${OAUTH_REDIRECT_COOKIE}=; ${cookieAttributes(req, 0)}`,
+      ];
       if (!authStore || !this.isConfigured()) {
-        res.setHeader('Set-Cookie', clearStateCookie);
+        res.setHeader('Set-Cookie', clearOAuthCookies);
         res.redirect('/?auth_error=config');
         return;
       }
@@ -262,11 +300,10 @@ export class GoogleAuthService {
       const code = typeof req.query.code === 'string' ? req.query.code : '';
       const state = typeof req.query.state === 'string' ? req.query.state : '';
       const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
-      const cookies = parseCookieHeader(req.headers.cookie);
-      const savedState = cookies[OAUTH_STATE_COOKIE];
+      const savedState = cookiesBefore[OAUTH_STATE_COOKIE];
 
       if (oauthError || !code || !state || !savedState || state !== savedState) {
-        res.setHeader('Set-Cookie', clearStateCookie);
+        res.setHeader('Set-Cookie', clearOAuthCookies);
         res.redirect('/?auth_error=state');
         return;
       }
@@ -299,16 +336,16 @@ export class GoogleAuthService {
         const sessionToken = this.issueSessionToken(user.id);
         const maxAgeSec = Math.floor(this.sessionTtlMs / 1000);
         res.setHeader('Set-Cookie', [
-          clearStateCookie,
+          ...clearOAuthCookies,
           `${AUTH_COOKIE_NAME}=${encodeURIComponent(sessionToken)}; ${cookieAttributes(
             req,
             maxAgeSec
           )}`,
         ]);
-        res.redirect('/');
+        res.redirect(requestedRedirect);
       } catch (error) {
         console.warn('[Auth] Error al iniciar sesión con Google:', error);
-        res.setHeader('Set-Cookie', clearStateCookie);
+        res.setHeader('Set-Cookie', clearOAuthCookies);
         res.redirect('/?auth_error=callback');
       }
     });

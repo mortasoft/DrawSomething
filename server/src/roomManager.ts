@@ -140,6 +140,7 @@ interface InternalRoom {
   reactionCooldowns: Map<string, number>;
   phaseTimer: ReturnType<typeof setTimeout> | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
+  rematchRequest: { requesterToken: string; requesterId: string } | null;
   lastActivityAt: number;
 }
 
@@ -461,6 +462,7 @@ export class RoomManager {
       reactionCooldowns: new Map(),
       phaseTimer: null,
       cleanupTimer: null,
+      rematchRequest: null,
       lastActivityAt: Date.now(),
     };
 
@@ -651,6 +653,9 @@ export class RoomManager {
       };
     }
 
+    if (room.rematchRequest?.requesterToken === playerToken) {
+      room.rematchRequest = null;
+    }
     const [player] = room.players.splice(pIdx, 1);
     if (!room.players.some((p) => p.isHost) && room.players.length > 0) {
       room.players[0].isHost = true;
@@ -832,6 +837,7 @@ export class RoomManager {
         room.messages = [];
         room.chatCooldowns.clear();
         room.reactionCooldowns.clear();
+        room.rematchRequest = null;
         for (const p of room.players) p.score = 0;
       } else if (
         room.phase === 'telephone_prompt' ||
@@ -1034,15 +1040,18 @@ export class RoomManager {
     return { ok: true };
   }
 
-  public rematch(
-    roomCode: string,
-    playerToken: string
-  ): { ok: true } | { ok: false; error: string } {
-    const room = this.rooms.get(roomCode);
-    if (!room) return { ok: false, error: 'Sala no encontrada.' };
-    if (!this.findPlayer(room, playerToken)) {
-      return { ok: false, error: 'No perteneces a esta sala.' };
+  private startRematchNow(room: InternalRoom): void {
+    this.resetMatchState(room);
+    if (room.settings.gameMode === 'telephone') {
+      this.beginTelephoneGame(room);
+    } else {
+      this.beginChoosingWord(room);
     }
+  }
+
+  private validateRematchReady(
+    room: InternalRoom
+  ): { ok: true } | { ok: false; error: string } {
     const minRequired =
       room.settings.gameMode === 'collaborative'
         ? MIN_PLAYERS_COLLABORATIVE
@@ -1059,7 +1068,6 @@ export class RoomManager {
     if (room.phase !== 'game_over') {
       return { ok: false, error: 'La partida aún no ha terminado.' };
     }
-
     const now = Date.now();
     if (room.phaseEndsAt && now < room.phaseEndsAt) {
       const remainingSec = Math.max(
@@ -1071,14 +1079,91 @@ export class RoomManager {
         error: `Espera ${remainingSec}s para iniciar la revancha y poder ver todos los dibujos.`,
       };
     }
-
-    this.resetMatchState(room);
-    if (room.settings.gameMode === 'telephone') {
-      this.beginTelephoneGame(room);
-    } else {
-      this.beginChoosingWord(room);
-    }
     return { ok: true };
+  }
+
+  public rematch(
+    roomCode: string,
+    playerToken: string
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    if (!this.findPlayer(room, playerToken)) {
+      return { ok: false, error: 'No perteneces a esta sala.' };
+    }
+    if (room.isPublicMatch) {
+      return {
+        ok: false,
+        error:
+          'En las partidas públicas la revancha requiere la aceptación del otro jugador.',
+      };
+    }
+    const ready = this.validateRematchReady(room);
+    if (!ready.ok) return ready;
+    this.startRematchNow(room);
+    return { ok: true };
+  }
+
+  public requestRematch(
+    roomCode: string,
+    playerToken: string
+  ): { ok: true } | { ok: false; error: string } {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    const player = this.findPlayer(room, playerToken);
+    if (!player) return { ok: false, error: 'No perteneces a esta sala.' };
+    const ready = this.validateRematchReady(room);
+    if (!ready.ok) return ready;
+    if (room.rematchRequest) {
+      if (room.rematchRequest.requesterToken === playerToken) {
+        return { ok: true };
+      }
+      return {
+        ok: false,
+        error: 'Ya hay una solicitud de revancha pendiente.',
+      };
+    }
+    room.rematchRequest = {
+      requesterToken: playerToken,
+      requesterId: player.id,
+    };
+    room.lastActivityAt = Date.now();
+    return { ok: true };
+  }
+
+  public respondRematch(
+    roomCode: string,
+    playerToken: string,
+    accept: boolean
+  ):
+    | { ok: true; accepted: boolean }
+    | { ok: false; error: string } {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+    const player = this.findPlayer(room, playerToken);
+    if (!player) return { ok: false, error: 'No perteneces a esta sala.' };
+    if (room.phase !== 'game_over') {
+      return { ok: false, error: 'La partida aún no ha terminado.' };
+    }
+    const request = room.rematchRequest;
+    if (!request) {
+      return { ok: false, error: 'No hay una solicitud de revancha pendiente.' };
+    }
+    if (request.requesterToken === playerToken) {
+      return {
+        ok: false,
+        error: 'No puedes responder tu propia solicitud de revancha.',
+      };
+    }
+    room.rematchRequest = null;
+    room.lastActivityAt = Date.now();
+    if (!accept) {
+      return { ok: true, accepted: false };
+    }
+    const ready = this.validateRematchReady(room);
+    if (!ready.ok) return ready;
+    this.startRematchNow(room);
+    return { ok: true, accepted: true };
   }
 
   /**
@@ -1198,6 +1283,7 @@ export class RoomManager {
     room.messages = [];
     room.chatCooldowns.clear();
     room.reactionCooldowns.clear();
+    room.rematchRequest = null;
   }
 
   private rollNextChaosModifier(room: InternalRoom): void {
@@ -2572,6 +2658,9 @@ export class RoomManager {
       lastRoundResult: room.lastRoundResult,
       history: room.phase === 'game_over' ? room.history : [],
       messages: room.messages.slice(-MAX_VISIBLE_MESSAGES),
+      rematchRequest: room.rematchRequest
+        ? { requesterId: room.rematchRequest.requesterId }
+        : null,
     };
   }
 }

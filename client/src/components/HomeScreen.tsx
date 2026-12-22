@@ -196,10 +196,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* Hero Title */}
         <div className="text-center space-y-2 animate-pop-in">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFBE0B] border-[3px] border-[#1E1B4B] shadow-[0_3px_0_#1E1B4B] text-sm font-extrabold uppercase tracking-wider">
-            <Sparkles className="w-4 h-4" />
-            Partidas de 2 a 4 jugadores en tiempo real
-          </div>
+
           <h1 className="text-5xl sm:text-6xl font-bold text-white drop-shadow-[0_5px_0_#1E1B4B] tracking-tight">
             Dibuja<span className="text-[#FFBE0B]">Ya!</span>
           </h1>

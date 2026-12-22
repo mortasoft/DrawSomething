@@ -34,14 +34,14 @@ interface SocketMeta {
 
 export interface CreateDrawServerOptions extends RoomManagerOptions {
   wordsFilePath?: string | null;
-  adminPassword?: string;
-  disableLoginRateLimit?: boolean;
+  adminEmail?: string;
   databasePath?: string | null;
   authStore?: AuthStore | null;
   googleClientId?: string;
   googleClientSecret?: string;
   googleRedirectUri?: string;
   authSessionSecret?: string;
+  googleFetchImpl?: typeof fetch;
 }
 
 export function createDrawServer(options: CreateDrawServerOptions = {}) {
@@ -54,21 +54,25 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   const wordStore =
     options.wordStore ?? new WordStore({ filePath: options.wordsFilePath });
-  const adminAuth = new AdminAuth({
-    password: options.adminPassword,
-    disableRateLimit: options.disableLoginRateLimit,
-  });
   const ownedAuthStore =
     options.authStore === undefined && options.databasePath
       ? new AuthStore(options.databasePath)
       : null;
   const authStore =
     options.authStore !== undefined ? options.authStore : ownedAuthStore;
+  const adminEmail = options.adminEmail ?? process.env.ADMIN_EMAIL;
   const googleAuth = new GoogleAuthService({
     clientId: options.googleClientId,
     clientSecret: options.googleClientSecret,
     redirectUri: options.googleRedirectUri,
     sessionSecret: options.authSessionSecret,
+    adminEmail,
+    fetchImpl: options.googleFetchImpl,
+  });
+  const adminAuth = new AdminAuth({
+    adminEmail,
+    authStore,
+    googleAuth,
   });
 
   app.get('/api/health', (_req, res) => {
@@ -1033,6 +1037,34 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       ack?.({ ok: true });
     });
 
+    socket.on('rematch:request', (ack?: (res: AckResult) => void) => {
+      const meta = socketMetaById.get(socket.id);
+      if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+      const res = roomManager.requestRematch(meta.roomCode, meta.playerToken);
+      if (!res.ok) return ack?.({ ok: false, error: res.error });
+      broadcastRoomState(meta.roomCode);
+      ack?.({ ok: true });
+    });
+
+    socket.on(
+      'rematch:respond',
+      (
+        payload: { accept?: boolean },
+        ack?: (res: AckResult<{ accepted: boolean }>) => void
+      ) => {
+        const meta = socketMetaById.get(socket.id);
+        if (!meta) return ack?.({ ok: false, error: 'No estás en una sala.' });
+        const res = roomManager.respondRematch(
+          meta.roomCode,
+          meta.playerToken,
+          Boolean(payload?.accept)
+        );
+        if (!res.ok) return ack?.({ ok: false, error: res.error });
+        broadcastRoomState(meta.roomCode);
+        ack?.({ ok: true, data: { accepted: res.accepted } });
+      }
+    );
+
     socket.on(
       'telephone:random_prompt',
       (ack?: (res: AckResult<{ prompt: string }>) => void) => {
@@ -1187,14 +1219,14 @@ if (isDirectExecution) {
   const { server, adminAuth, googleAuth } = createDrawServer({
     databasePath,
   });
-  if (adminAuth.isDefaultPassword) {
-    console.warn(
-      '[Admin] Usando contraseña de administrador por defecto ("admin123"). Configura ADMIN_PASSWORD en producción.'
-    );
-  }
   if (!googleAuth.isConfigured()) {
     console.warn(
       '[Auth] Google OAuth no configurado. Agrega GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en .env.'
+    );
+  }
+  if (!adminAuth.isConfigured()) {
+    console.warn(
+      '[Admin] Panel no configurado. Define ADMIN_EMAIL en .env y configura Google OAuth.'
     );
   }
   server.listen(port, () => {

@@ -130,7 +130,7 @@ El proyecto incluye `Dockerfile`, `Dockerfile.dev`, `docker-compose.yml` y `dock
 
 ```bash
 cp .env.example .env
-# Edita ADMIN_PASSWORD y ADMIN_SESSION_SECRET en .env
+# Configura GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI y ADMIN_EMAIL en .env
 docker compose up --build
 ```
 
@@ -148,11 +148,10 @@ docker compose -f docker-compose.prod.yml up -d --build
 | :--- | :--- | :--- |
 | `PORT` | `3001` | Puerto interno de Express / Socket.IO |
 | `APP_PORT` | `8088` | Puerto expuesto en el host al usar Docker Compose |
-| `ADMIN_PASSWORD` | `admin123` | Contraseña para iniciar sesión en `/admin` (**cambiar en producción**) |
-| `ADMIN_SESSION_SECRET` | *(aleatorio)* | Secreto HMAC para firmar los tokens de sesión de `/admin` |
+| `ADMIN_EMAIL` | *(vacío)* | Correo de Google autorizado para acceder al panel `/admin` |
 | `WORDS_DATA_PATH` | `./data/words.json` | Ruta del archivo JSON donde se persiste el banco de palabras |
 | `GOOGLE_CLIENT_ID` | *(vacío)* | Client ID de Google OAuth para inicio de sesión opcional |
 | `GOOGLE_CLIENT_SECRET` | *(vacío)* | Client Secret de Google OAuth (solo servidor) |
 | `GOOGLE_REDIRECT_URI` | `http://localhost:8088/api/auth/google/callback` | URI de callback autorizada en Google Cloud Console |
-| `AUTH_SESSION_SECRET` | *(usa `ADMIN_SESSION_SECRET`)* | Secreto HMAC para firmar sesiones de usuario |
+| `AUTH_SESSION_SECRET` | *(aleatorio)* | Secreto HMAC para firmar sesiones de usuario |
 | `AUTH_DB_PATH` | `./data/drawsomething.db` | Ruta de la base SQLite de usuarios y estadísticas |
