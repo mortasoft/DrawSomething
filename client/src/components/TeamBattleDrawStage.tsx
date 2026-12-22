@@ -331,10 +331,10 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
   const isInteracting = isPaused || confirmAction !== null || externalPaused;
 
   return (
-    <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] lg:h-[100dvh] w-full max-w-7xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
+    <div className="team-draw h-[100dvh] sm:h-auto sm:min-h-[100dvh] lg:h-[100dvh] w-full max-w-7xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
       {/* Top bar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
-        <div className="flex items-center gap-2">
+      <div className="team-draw-top flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 max-sm:mr-auto">
           <button
             type="button"
             onClick={() => {
@@ -353,10 +353,12 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             className="arcade-btn min-h-[44px] px-3 py-1.5 rounded-xl bg-white text-ink font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer"
           >
             <Pause className="w-4 h-4" />
-            Pausa
+            <span className="max-sm:hidden">Pausa</span>
           </button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 justify-center">
+        <div className="flex max-sm:contents flex-wrap items-center gap-2 justify-center">
+          {/* Second row on tall phones; short ones give the height to the canvas */}
+          <div className="flex short:hidden max-sm:order-last max-sm:w-full flex-wrap items-center gap-2 justify-center">
           {isTiebreak && (
             <span className="px-3 py-1.5 rounded-full bg-grape text-white border-2 border-ink text-xs font-extrabold">
               ⚡ Desempate
@@ -388,47 +390,60 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               );
             })}
           </div>
+          </div>
           {broadcastButton}
           {audioControls}
         </div>
       </div>
 
       {/* Turn header */}
-      <div className="arcade-card rounded-3xl p-3 sm:p-4 bg-white space-y-2.5 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
+      <div className="team-draw-turn arcade-card rounded-2xl roomy:rounded-3xl p-2 roomy:p-4 bg-white compact:flex compact:flex-wrap compact:items-center compact:gap-2 roomy:space-y-2.5 shrink-0">
+        <div className="flex compact:contents flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0 compact:basis-[calc(100%-6.25rem)]">
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border-2 border-ink font-display font-bold text-xs sm:text-sm uppercase shrink-0 ${ui.badge}`}
+              className={`inline-flex items-center gap-1.5 px-2 roomy:px-3 py-1.5 rounded-2xl border-2 border-ink font-display font-bold text-xs roomy:text-sm uppercase shrink-0 ${ui.badge}`}
             >
-              <Swords className="w-3.5 h-3.5" />
-              {team.name}
+              <Swords className="w-3.5 h-3.5 compact:hidden" />
+              <span className="roomy:hidden" aria-label={team.name}>
+                {team.id}
+              </span>
+              <span className="compact:hidden">{team.name}</span>
             </span>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 leading-tight">
+            {/* Phones: the finger covers the button, so the word shows up here */}
+            {peekWord && (
+              <div className="roomy:hidden min-w-0 flex-1 font-display text-lg font-bold text-ink leading-tight break-words">
+                {word.word}
+              </div>
+            )}
+            <div className={`min-w-0 ${peekWord ? 'compact:hidden' : ''}`}>
+              <div className="compact:hidden text-xs font-extrabold uppercase tracking-wider text-slate-600 leading-tight">
                 Turno de dibujar
               </div>
-              <div className="font-display text-lg sm:text-2xl font-bold text-ink leading-tight truncate flex items-center gap-1.5">
-                <Pencil className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-coral" />
-                {turn.playerName}
+              <div className="font-display text-base roomy:text-2xl font-bold text-ink leading-tight flex items-center gap-1.5">
+                <Pencil className="w-4 h-4 roomy:w-5 roomy:h-5 shrink-0 text-coral" />
+                <span className="truncate">{turn.playerName}</span>
+              </div>
+              <div className="roomy:hidden text-xs font-extrabold text-slate-600 leading-tight">
+                {word.category} · {word.normalized.length} letras
               </div>
             </div>
           </div>
 
           {/* Timer */}
           <div
-            className={`flex-1 min-w-[150px] max-w-sm flex flex-col gap-1.5 px-3 py-2 rounded-2xl border-2 border-ink ${
+            className={`compact:w-[5.75rem] compact:shrink-0 roomy:flex-1 roomy:min-w-[150px] max-w-sm flex flex-col gap-1 roomy:gap-1.5 px-2 roomy:px-3 py-1 roomy:py-2 rounded-xl roomy:rounded-2xl border-2 border-ink ${
               isLowTime ? 'bg-rose-50' : 'bg-indigo-50/70'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1">
+            <div className="flex items-center justify-center roomy:justify-between gap-2">
+              <span className="compact:hidden text-xs font-extrabold uppercase tracking-wider text-slate-600 inline-flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
                 Tiempo
               </span>
               <span
                 role="timer"
                 aria-label={`Tiempo restante ${timerLabel}`}
-                className={`font-display font-bold text-xl sm:text-2xl leading-none tabular-nums inline-flex items-center gap-1 ${
+                className={`font-display font-bold text-xl roomy:text-2xl leading-none tabular-nums inline-flex items-center gap-1 ${
                   isLowTime ? 'text-coral-dark animate-pulse' : 'text-ink'
                 }`}
               >
@@ -437,7 +452,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               </span>
             </div>
             <div
-              className="h-2.5 rounded-full bg-white border-2 border-ink overflow-hidden"
+              className="h-2 roomy:h-2.5 rounded-full bg-white border-2 border-ink overflow-hidden"
               role="progressbar"
               aria-label="Tiempo restante"
               aria-valuemin={0}
@@ -452,35 +467,35 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex compact:contents items-center gap-2">
             <button
               type="button"
               onClick={() => handleRequestAction('correct')}
-              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-mint text-ink font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+              className="arcade-btn compact:order-1 flex-1 roomy:flex-none min-h-11 roomy:min-h-[48px] px-2 roomy:px-4 py-1.5 roomy:py-2.5 rounded-xl roomy:rounded-2xl whitespace-nowrap bg-mint text-ink font-display font-bold text-sm roomy:text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <CheckCircle2 className="w-5 h-5" />
+              <CheckCircle2 className="w-4 h-4 roomy:w-5 roomy:h-5" />
               ¡Acertó!
             </button>
             <button
               type="button"
               onClick={() => handleRequestAction('gaveUp')}
-              className="arcade-btn flex-1 sm:flex-none min-h-[48px] px-4 py-2.5 rounded-2xl bg-amber-300 text-ink font-display font-bold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+              className="arcade-btn compact:order-1 flex-1 roomy:flex-none min-h-11 roomy:min-h-[48px] px-2 roomy:px-4 py-1.5 roomy:py-2.5 rounded-xl roomy:rounded-2xl whitespace-nowrap bg-amber-300 text-ink font-display font-bold text-sm roomy:text-base flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Flag className="w-5 h-5" />
+              <Flag className="w-4 h-4 roomy:w-5 roomy:h-5" />
               Rendirse
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t-2 border-indigo-100">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex compact:contents flex-wrap items-center justify-between gap-2 pt-1 border-t-2 border-indigo-100">
+          <div className="flex compact:hidden flex-wrap items-center gap-2">
             <span className="px-2.5 py-1 rounded-full bg-indigo-100 border-2 border-ink text-xs font-extrabold text-indigo-950">
               Categoría: {word.category}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-white border-2 border-ink text-xs font-extrabold text-ink">
               {word.normalized.length} letras
             </span>
-            <span className="hidden sm:inline text-xs font-bold text-slate-600">
+            <span className="hidden roomy:inline text-xs font-bold text-slate-600">
               Los compañeros del equipo adivinan en voz alta
             </span>
           </div>
@@ -497,7 +512,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
             onPointerCancel={() => setPeekWord(false)}
             onContextMenu={(e) => e.preventDefault()}
             style={{ touchAction: 'none' }}
-            className={`select-none min-h-[44px] px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer transition-colors ${
+            className={`compact:order-1 compact:flex-1 whitespace-nowrap select-none min-h-[44px] px-2 roomy:px-3 py-1.5 rounded-xl border-2 border-ink text-xs font-extrabold cursor-pointer transition-colors ${
               peekWord
                 ? 'bg-sun text-ink'
                 : 'bg-indigo-50 text-indigo-950'
@@ -509,7 +524,10 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
               ) : (
                 <Eye className="w-3.5 h-3.5" />
               )}
-              {peekWord ? word.word : 'Mantén para ver la palabra'}
+              <span className="roomy:hidden">Ver palabra</span>
+              <span className="compact:hidden">
+                {peekWord ? word.word : 'Mantén para ver la palabra'}
+              </span>
             </span>
           </button>
         </div>
@@ -517,7 +535,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
 
       {/* Canvas */}
       <div className="play-area play-area--side">
-      <div className="canvas-stage flex-1 min-h-[300px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
+      <div className="canvas-stage flex-1 min-h-[150px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
         <div className="canvas-fit">
           <DrawingCanvas
             roundKey={`team-battle-${turn.index}-${turn.playerName}`}
@@ -538,7 +556,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
       </div>
 
       {/* Tool palette */}
-      <div className="w-full max-w-[880px] mx-auto shrink-0">
+      <div className="side-controls w-full max-w-[880px] mx-auto shrink-0">
         <ToolPalette
           tool={tool}
           color={color}

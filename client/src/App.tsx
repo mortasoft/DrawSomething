@@ -1107,7 +1107,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   return (
     <div
       className={`h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto max-w-7xl ${
-        fitsViewport ? 'lg:h-[100dvh]' : ''
+        fitsViewport ? 'game-screen lg:h-[100dvh]' : ''
       }`}
     >
       {confettiKey > 0 && (
@@ -1185,10 +1185,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           />
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
+        <div className="side-layout flex-1 min-h-0 flex flex-col gap-2 sm:gap-3">
           {/* Role Info Banner */}
           <div
-            className={`${toast ? 'flex' : isDrawer ? 'flex short:hidden' : 'hidden sm:flex'
+            className={`${toast ? 'flex' : isDrawer ? 'flex short:hidden' : 'hidden roomy:flex'
               } flex-wrap items-center justify-between gap-2 px-0.5 sm:px-1 shrink-0`}
           >
             {isDrawer ? (
@@ -1202,7 +1202,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 </span>
               </div>
             ) : (
-              <div className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-ink shadow-hard-3">
+              <div className="hidden roomy:inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white border-[3px] border-ink shadow-hard-3">
                 <Eye className="w-4 h-4 text-brand" />
                 <span className="font-display font-bold text-sm sm:text-base">
                   Observando dibujo en tiempo real...
@@ -1352,7 +1352,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
           {/* Bottom Controls: ToolPalette (Drawer), Spectator/TV Bar, or ScrabbleRack (Guesser) */}
           <div
-            className={`w-full mx-auto shrink-0 ${
+            className={`side-controls w-full mx-auto shrink-0 ${
               isSpectator && tvMode ? 'max-w-[1160px]' : 'max-w-[880px]'
             }`}
           >

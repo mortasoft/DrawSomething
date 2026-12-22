@@ -1,8 +1,22 @@
 @import "tailwindcss";
 
-/* Phones with little height, e.g. when the browser bars are showing */
+/* Phones with little height: browser bars showing, or on their side */
 @custom-variant short {
-  @media (width < 40rem) and (height < 48rem) {
+  @media (width < 40rem) and (height < 48rem), (height < 30rem) {
+    @slot;
+  }
+}
+
+/* Any phone, upright or on its side */
+@custom-variant compact {
+  @media (width < 40rem), (height < 30rem) {
+    @slot;
+  }
+}
+
+/* The opposite of compact */
+@custom-variant roomy {
+  @media (width >= 40rem) and (height >= 30rem) {
     @slot;
   }
 }
@@ -103,10 +117,218 @@
   }
 }
 
+/* Round result: the card never outgrows the screen; the drawing gives up height first */
+.round-result {
+  max-height: calc(100dvh - 1.5rem);
+}
+.round-result-drawing {
+  container-type: size;
+  flex: 0 1 calc((min(100vw, 28rem) - 3rem) / 1.2);
+  min-height: 6.5rem;
+}
+@media (max-height: 36rem) {
+  .round-result-drawing {
+    min-height: 4rem;
+  }
+}
+.round-result-drawing-fit {
+  width: min(100cqw, 120cqh);
+  margin-inline: auto;
+}
+
+@container (max-height: 10rem) {
+  .round-result-drawing-fit .replay-label {
+    display: none;
+  }
+}
+
+/* Laptops and phones on their side: drawing and word on the left, points on the right */
+@media (width >= 40rem) and (height < 50rem) {
+  .round-result {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 50rem;
+    max-height: calc(100dvh - 2.75rem);
+  }
+  .round-result-wide {
+    grid-column: 1 / -1;
+  }
+  .round-result-drawing {
+    grid-column: 1;
+    align-self: center;
+    width: 100%;
+    height: clamp(5rem, calc(100dvh - 18.5rem), 17rem);
+    min-height: 0;
+  }
+  .round-result-points {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: center;
+  }
+}
+@media (width >= 40rem) and (height >= 50rem) {
+  .round-result {
+    max-height: calc(100dvh - 2.75rem);
+  }
+}
+@media (width >= 40rem) and (height < 30rem) {
+  .round-result {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .round-result > .round-result-wide:last-child {
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+  }
+}
+
+/* Team battle result: drawing and word on the left, points on the right */
+.team-result-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.25rem;
+}
+.team-result-head,
+.team-result-points {
+  grid-column: 2;
+}
+.team-result-head {
+  grid-row: 1;
+  align-self: end;
+}
+.team-result-points {
+  grid-row: 2 / span 2;
+  align-self: start;
+}
+.team-result-drawing {
+  container-type: size;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 100%;
+  height: clamp(10rem, calc(100dvh - 42rem), 20rem);
+}
+.team-result-word {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
+}
+@media (height < 50rem) {
+  .team-result-title {
+    display: none;
+  }
+  .team-result-drawing {
+    height: clamp(10rem, calc(100dvh - 37.5rem), 20rem);
+  }
+}
+
+@media (height < 37rem) {
+  .team-result-formula,
+  .team-result-word-label {
+    display: none;
+  }
+  .team-result-panel > .space-y-1 > * {
+    margin-block: 0 0.125rem;
+    padding-block: 0;
+  }
+  .team-result-word .scrabble-tile {
+    max-width: 2.125rem;
+  }
+}
+
+/* Phones: everything on one screen, with one panel at a time */
+@media (width < 40rem), (height < 30rem) {
+  .team-result {
+    height: 100dvh;
+    min-height: 0;
+    padding: 0.5rem 0.5rem 0.75rem;
+    gap: 0.5rem;
+  }
+  .team-result > * {
+    flex-shrink: 0;
+  }
+  .team-result-title {
+    display: none;
+  }
+  .team-result-drawing,
+  .team-result-panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .team-result-drawing {
+    align-self: stretch;
+    height: auto;
+    overflow: hidden;
+  }
+}
+@media (width < 40rem) {
+  .team-result > .team-result-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 1;
+    min-height: 0;
+    margin-top: auto;
+    padding: 0.625rem;
+    gap: 0.5rem;
+  }
+  .team-result-teams {
+    margin-bottom: auto;
+  }
+  .team-result-card > * {
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+  .team-result-card > .team-result-drawing,
+  .team-result-card > .team-result-panel {
+    flex: 0 1 calc((100vw - 2.75rem) / 1.2);
+  }
+}
+@media (width >= 40rem) and (height < 30rem) {
+  .team-result > .team-result-card {
+    flex: 1 1 0%;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0.5rem 0.75rem;
+    gap: 0.375rem 0.75rem;
+  }
+  .team-result {
+    padding-block: 0.375rem 0.625rem;
+    gap: 0.375rem;
+  }
+  .team-result-next {
+    padding-block: 0.25rem;
+  }
+  .team-result-teams > * {
+    padding-block: 0;
+  }
+  .team-result-head {
+    grid-column: 1;
+  }
+  .team-result-word {
+    grid-row: 2;
+    align-self: center;
+  }
+  .team-result-tabs {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .team-result-drawing,
+  .team-result-panel {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: stretch;
+  }
+}
+
 /* Portrait tablets: leave room for the header and the controls (36rem) */
 @media (40rem <= width < 64rem) {
   .canvas-fit {
     width: min(100%, max(28rem, calc((100dvh - 36rem) * 1.2)));
+  }
+  /* Team battle has a taller header */
+  .team-draw .canvas-fit {
+    width: min(100%, max(28rem, calc((100dvh - 38rem) * 1.2)));
   }
 }
 
@@ -164,6 +386,194 @@
 
   .canvas-fit {
     width: min(100cqw, calc(120cqh - 8px));
+  }
+}
+
+/* Phones on their side: canvas on the left at full height, everything else on the right */
+@media (height < 30rem) and (width >= 34rem) {
+  .game-screen,
+  .team-draw {
+    height: 100dvh;
+    min-height: 0;
+    padding: 0.375rem;
+    gap: 0.375rem;
+  }
+
+  .side-layout {
+    display: grid;
+    grid-template-columns: minmax(0, calc((100dvh - 4.75rem) * 1.2)) minmax(15rem, 1fr);
+    /* Up to four notices above the controls; unused rows take no space */
+    grid-template-rows: repeat(4, auto) minmax(0, 1fr);
+    gap: 0 0.5rem;
+    max-width: none;
+  }
+  .side-layout > *,
+  .side-layout > .play-area > * {
+    grid-column: 2;
+    max-width: none;
+  }
+  .side-layout > :not(.play-area, .canvas-stage, .side-controls) {
+    margin-bottom: 0.375rem;
+  }
+  .side-layout > .play-area {
+    display: contents;
+  }
+  .side-layout .side-controls {
+    grid-row: 5;
+    align-self: start;
+    min-width: 0;
+  }
+  .side-layout .canvas-stage {
+    container-type: size;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-items: center;
+    height: 100%;
+    min-height: 0;
+  }
+  .canvas-fit,
+  .team-draw .canvas-fit {
+    width: min(100cqw, calc(120cqh - 8px));
+  }
+
+  .landscape-tile {
+    height: 2.625rem;
+    font-size: 1.25rem;
+  }
+  .rack-actions > button {
+    min-width: 0;
+    padding-inline: 0.375rem;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .rack-actions > button:is(:nth-child(2), :nth-child(3)) {
+    flex: 0 0 2.5rem;
+  }
+  .rack-slots {
+    flex-wrap: wrap;
+  }
+  .rack-slots > .landscape-tile {
+    width: 2rem;
+    height: 2.25rem;
+  }
+  .rack-slots > :last-child {
+    min-height: 2.25rem;
+    padding-block: 0.125rem;
+  }
+  .telephone-task {
+    flex-wrap: nowrap;
+    padding-inline: 0;
+  }
+  .telephone-task > * {
+    padding: 0.25rem 0.5rem;
+    min-height: 2.75rem;
+  }
+  .telephone-task > :last-child {
+    flex-shrink: 0;
+  }
+  .telephone-task .font-display {
+    font-size: 0.875rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .team-draw-top .arcade-btn {
+    min-height: 2.375rem;
+    padding-block: 0.25rem;
+  }
+  .team-draw-turn {
+    padding: 0.375rem 0.5rem;
+    gap: 0.375rem;
+  }
+  .team-draw-turn button {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 2.375rem;
+    padding: 0.125rem 0.25rem;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+  }
+  .team-draw .side-controls .arcade-btn {
+    min-height: 2.125rem;
+    padding-block: 0.125rem;
+  }
+  .side-controls .palette-colors {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem 0.3125rem;
+  }
+  .side-controls .palette-colors > button {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  /* Header on a single line, with the time bar along its bottom edge */
+  .game-header {
+    position: relative;
+    padding: 0.125rem 0.5rem 0.375rem;
+  }
+  .game-header-row {
+    flex-wrap: nowrap;
+  }
+  .game-header-brand {
+    flex: 0 0 auto;
+    max-width: 40%;
+    white-space: nowrap;
+  }
+  .game-header-brand > .short\:block {
+    max-width: 9rem;
+    white-space: normal;
+  }
+  .game-header-players {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    order: 2;
+    width: auto;
+    min-width: 0;
+  }
+  .game-header-actions {
+    order: 3;
+    flex-shrink: 0;
+  }
+  .game-header-bar {
+    position: absolute;
+    inset: auto 0.75rem 0;
+    width: auto;
+    height: 0.375rem;
+    border-width: 1px;
+  }
+
+  /* Team battle: top bar across, turn card above the tools */
+  .team-draw {
+    display: grid;
+    grid-template-columns: minmax(0, calc((100dvh - 4.5rem) * 1.2)) minmax(17rem, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0.375rem 0.5rem;
+  }
+  .team-draw > .team-draw-top {
+    grid-column: 1 / -1;
+  }
+  .team-draw > .team-draw-turn {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .team-draw > .play-area {
+    display: contents;
+  }
+  .team-draw .side-controls {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    max-width: none;
+  }
+  .team-draw .canvas-stage {
+    container-type: size;
+    grid-column: 1;
+    grid-row: 2 / -1;
+    align-items: center;
+    height: 100%;
+    min-height: 0;
   }
 }
 

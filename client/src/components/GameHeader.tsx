@@ -135,10 +135,10 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
   }, [isUrgent]);
 
   return (
-    <header className="w-full shrink-0 mx-auto arcade-card-sm rounded-2xl px-2.5 py-2 short:py-1.5 sm:px-5 sm:py-3 space-y-1.5 short:space-y-1 sm:space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 short:gap-1 sm:gap-2">
+    <header className="game-header w-full shrink-0 mx-auto arcade-card-sm rounded-2xl px-2.5 py-2 short:py-1.5 sm:px-5 sm:py-3 space-y-1.5 short:space-y-1 sm:space-y-2">
+      <div className="game-header-row flex flex-wrap items-center justify-between gap-1.5 short:gap-1 sm:gap-2">
         {/* Brand + Round */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 order-1 short:flex-1 short:min-w-0">
+        <div className="game-header-brand flex items-center gap-1.5 sm:gap-2.5 order-1 short:flex-1 short:min-w-0">
           <span className={`font-display text-lg sm:text-2xl font-bold text-ink ${shortLabel ? 'short:hidden' : ''}`}>
             Dibuja<span className="text-coral">Ya!</span>
           </span>
@@ -168,7 +168,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             </span>
           )}
           {state.phase === 'drawing' && state.wordCategory && (
-            <span className="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-ink font-extrabold text-xs text-indigo-950">
+            <span className="hidden md:inline-flex short:hidden px-2.5 py-1 rounded-xl bg-indigo-100 border-2 border-ink font-extrabold text-xs text-indigo-950">
               {state.wordCategory}
             </span>
           )}
@@ -184,7 +184,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
         </div>
 
         {/* Timer + Controls (top-right on mobile so header stays compact) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
+        <div className="game-header-actions flex items-center gap-1.5 sm:gap-2 order-2 lg:order-3">
           {onOpenShare && (
             <button
               type="button"
@@ -194,7 +194,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               }}
               title="Ver como Espectador / TV"
               aria-label="Ver como Espectador o TV"
-              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl bg-sky-100 text-ink font-display font-bold text-xs hidden sm:flex items-center justify-center gap-1 cursor-pointer"
+              className="arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl bg-sky-100 text-ink font-display font-bold text-xs hidden lg:flex items-center justify-center gap-1 cursor-pointer"
             >
               <Tv className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">TV / Espectador</span>
@@ -210,7 +210,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               }}
               title="Alternar Modo TV"
               aria-pressed={tvMode}
-              className={`arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl font-display font-bold text-xs hidden sm:flex items-center justify-center gap-1 cursor-pointer ${
+              className={`arcade-btn min-h-[44px] px-2.5 sm:px-3 py-1 rounded-xl font-display font-bold text-xs hidden lg:flex items-center justify-center gap-1 cursor-pointer ${
                 tvMode
                   ? 'bg-sun text-ink'
                   : 'bg-slate-100 text-slate-700'
@@ -233,7 +233,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
               {remainingSec}s
             </div>
           )}
-          <div className="hidden sm:block">
+          <div className="hidden lg:block">
             <AudioControls
               compact
               musicEnabled={musicEnabled}
@@ -245,8 +245,8 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
             />
           </div>
 
-          {/* Mobile: secondary actions grouped in one menu */}
-          <div ref={menuRef} className="relative sm:hidden">
+          {/* Mobile and tablet: secondary actions grouped in one menu */}
+          <div ref={menuRef} className="relative lg:hidden">
             <button
               type="button"
               onClick={() => {
@@ -297,6 +297,20 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                   )}
                   {sfxMuted ? 'Activar todo el audio' : 'Silenciar todo'}
                 </button>
+                {state.meRole === 'spectator' && onToggleTvMode && (
+                  <button
+                    type="button"
+                    aria-pressed={tvMode}
+                    onClick={() => {
+                      soundFX.playToggle(!tvMode);
+                      onToggleTvMode();
+                    }}
+                    className={`${menuItem} ${tvMode ? 'bg-sun' : 'bg-slate-50'}`}
+                  >
+                    <Monitor className="w-4 h-4" />
+                    TV: {tvMode ? 'activada' : 'apagada'}
+                  </button>
+                )}
                 {onOpenShare && (
                   <button
                     type="button"
@@ -328,7 +342,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
         </div>
 
         {/* Players Score Pills */}
-        <div className="w-full lg:w-auto grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 sm:flex-wrap sm:justify-center order-3 lg:order-2">
+        <div className="game-header-players w-full lg:w-auto grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2 sm:flex-wrap sm:justify-center order-3 lg:order-2">
           {state.players.map((p) => {
             const isTelephone = state.settings.gameMode === 'telephone';
             const isDrawer =
@@ -393,7 +407,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(pct)}
-          className="w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-ink overflow-hidden"
+          className="game-header-bar w-full h-2 sm:h-2.5 rounded-full bg-slate-200 border-2 border-ink overflow-hidden"
         >
           <div
             className={`h-full transition-all duration-150 ${barColor}`}

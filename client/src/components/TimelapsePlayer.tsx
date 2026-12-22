@@ -312,10 +312,11 @@ export const TimelapsePlayer: React.FC<TimelapsePlayerProps> = ({
             type="button"
             onClick={handleRestart}
             title="Repetir timelapse"
+            aria-label="Repetir timelapse"
             className="absolute bottom-2 right-2 px-2.5 py-1 rounded-xl bg-sun border-2 border-ink text-ink font-display font-bold text-xs flex items-center gap-1 shadow-hard-2 cursor-pointer hover:brightness-105"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Replay
+            <span className="replay-label">Replay</span>
           </button>
         )}
       </div>

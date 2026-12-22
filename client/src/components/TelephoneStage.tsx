@@ -168,8 +168,10 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
         className={`arcade-card-sm rounded-2xl p-3 sm:p-4 flex-wrap items-center justify-between gap-2 bg-white/95 ${
           // On mobile the header already shows the step; leave the room to the canvas
           !isSpectator && !task.submitted && task.kind === 'draw'
-            ? 'hidden sm:flex'
-            : 'flex'
+            ? 'hidden roomy:flex'
+            : !isSpectator && !task.submitted && task.kind !== 'prompt'
+              ? 'flex [@media(height<30rem)]:hidden'
+              : 'flex'
         }`}
       >
         <div className="flex items-center gap-2 flex-wrap">
@@ -277,8 +279,8 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
           </div>
         </form>
       ) : task.kind === 'draw' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="side-layout flex-1 min-h-0 flex flex-col gap-2.5">
+          <div className="telephone-task flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
               <Pencil className="w-4 h-4 shrink-0" />
               <span className="text-xs font-extrabold uppercase">Dibuja:</span>
@@ -318,7 +320,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
             </div>
           </div>
 
-          <div className="w-full max-w-[880px] mx-auto shrink-0">
+          <div className="side-controls w-full max-w-[880px] mx-auto shrink-0">
             <ToolPalette
               tool={tool}
               color={color}
@@ -339,7 +341,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 max-w-3xl w-full mx-auto">
+        <div className="side-layout flex-1 min-h-0 flex flex-col gap-3 max-w-3xl w-full mx-auto">
           <div className="canvas-stage flex-1 min-h-[200px] sm:flex-none lg:flex-1 w-full">
           <div className="canvas-fit rounded-3xl border-[3px] border-ink shadow-hard-6 overflow-hidden bg-white aspect-[6/5]">
             <canvas
@@ -353,7 +355,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
 
           <form
             onSubmit={handleTextSubmit}
-            className="arcade-card-sm rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row gap-2.5 bg-white"
+            className="side-controls arcade-card-sm rounded-2xl p-3 sm:p-4 flex flex-col roomy:flex-row gap-2.5 bg-white"
           >
             <div className="flex items-center gap-2 flex-1">
               <MessageSquare className="w-5 h-5 text-brand shrink-0" />

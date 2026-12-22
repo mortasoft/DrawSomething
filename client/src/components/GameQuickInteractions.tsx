@@ -116,7 +116,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
           className="pointer-events-auto arcade-btn min-h-[44px] px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-white text-ink font-extrabold text-xs flex items-center gap-1.5 cursor-pointer select-none touch-manipulation"
         >
           <SmilePlus className="w-4 h-4 text-coral" />
-          <span className="hidden sm:inline">Reaccionar</span>
+          <span className="hidden sm:inline compact:hidden">Reaccionar</span>
         </button>
 
         {open && (

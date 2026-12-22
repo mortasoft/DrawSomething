@@ -1,8 +1,6 @@
 import React, { useEffect } from 'react';
 import {
-  Brush,
   Eraser,
-  Feather,
   Hand,
   Highlighter,
   PaintBucket,
@@ -50,7 +48,6 @@ const TOOLS: {
   { id: 'pen', label: 'Pluma', icon: PenTool },
   { id: 'marker', label: 'Plumón', icon: Highlighter },
   { id: 'spray', label: 'Spray', icon: SprayCan },
-  { id: 'calligraphy', label: 'Caligráfico', icon: Feather },
   { id: 'eraser', label: 'Borrador', icon: Eraser },
   { id: 'fill', label: 'Relleno', icon: PaintBucket },
 ];
@@ -102,9 +99,9 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
 
   return (
     <div className="arcade-card-sm rounded-2xl sm:rounded-3xl p-2.5 short:p-2 sm:p-4 space-y-2.5 short:space-y-0 sm:space-y-3 short:flex short:flex-wrap short:items-center short:justify-between short:gap-x-2 short:gap-y-1.5">
-      {/* Row 1: 7 Tools + History Actions */}
-      <div className="flex short:contents flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:flex-col lg:flex-nowrap lg:items-stretch gap-2">
-        <div className="grid grid-cols-7 short:w-full sm:flex sm:flex-wrap lg:grid lg:grid-cols-4 items-center gap-1 sm:gap-1.5">
+      {/* Row 1: 6 Tools + History Actions */}
+      <div className="flex short:contents flex-col items-stretch gap-2">
+        <div className="grid grid-cols-6 short:w-full sm:grid-cols-6 lg:grid-cols-4 items-center gap-1 sm:gap-1.5">
           {TOOLS.map((t) => {
             const Icon = t.icon;
             const active = tool === t.id;
@@ -124,7 +121,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 title={isDisabled ? `${t.label} (desactivado en este modo)` : t.label}
                 aria-label={t.label}
                 aria-pressed={active}
-                className={`arcade-btn min-h-[44px] short:min-h-10 min-w-[40px] px-1.5 sm:px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 ${
+                className={`arcade-btn min-h-[44px] short:min-h-10 w-full min-w-0 px-1.5 sm:px-2 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 ${
                   isDisabled
                     ? 'bg-slate-100 text-slate-400 opacity-50 cursor-not-allowed'
                     : active
@@ -133,13 +130,13 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 }`}
               >
                 <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
-                <span className="hidden sm:inline lg:hidden">{t.label}</span>
+                <span className="hidden sm:inline lg:hidden short:hidden">{t.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end lg:justify-between gap-1.5 short:order-3">
+        <div className="flex items-center justify-between gap-1.5 short:order-3">
           <button
             type="button"
             onClick={() => {
@@ -175,7 +172,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               className="arcade-btn min-h-[44px] min-w-[44px] short:min-h-9 short:min-w-9 short:px-1.5 short:py-1 px-2.5 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Undo2 className="w-4 h-4" />
-              <span className="hidden md:inline lg:hidden">Deshacer</span>
+              <span className="hidden md:inline lg:hidden short:hidden">Deshacer</span>
             </button>
             <button
               type="button"
@@ -189,7 +186,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               className="arcade-btn min-h-[44px] min-w-[44px] short:min-h-9 short:min-w-9 short:px-1.5 short:py-1 px-2.5 py-2 rounded-xl bg-sky-100 text-ink font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Redo2 className="w-4 h-4" />
-              <span className="hidden md:inline lg:hidden">Rehacer</span>
+              <span className="hidden md:inline lg:hidden short:hidden">Rehacer</span>
             </button>
             <button
               type="button"
@@ -204,7 +201,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               className="arcade-btn ml-2 min-h-[44px] min-w-[44px] short:min-h-9 short:min-w-9 short:px-1.5 short:py-1 px-2.5 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              <span className="hidden md:inline lg:hidden">Limpiar</span>
+              <span className="hidden md:inline lg:hidden short:hidden">Limpiar</span>
             </button>
           </div>
         </div>
@@ -250,7 +247,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             })}
           </div>
         ) : (
-        <div className="grid grid-cols-8 short:w-full short:py-0 sm:flex sm:flex-wrap lg:grid lg:grid-cols-7 items-center justify-items-center gap-1 sm:gap-1.5 py-0.5">
+        <div className="palette-colors grid grid-cols-8 short:w-full short:py-0 sm:flex sm:flex-wrap lg:grid lg:grid-cols-7 items-center justify-items-center gap-1 sm:gap-1.5 py-0.5">
           {PRESET_PALETTE.map((c) => {
             const active = color.toUpperCase() === c.toUpperCase() && tool !== 'eraser';
             return (
@@ -272,21 +269,6 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             );
           })}
 
-          <label
-            title="Color personalizado"
-            className="hidden sm:inline-flex ml-1 lg:ml-0 lg:col-span-2 items-center gap-1.5 px-2.5 py-1 rounded-xl border-[2.5px] border-ink bg-slate-50 shrink-0 cursor-pointer text-xs font-extrabold"
-          >
-            <Brush className="w-3.5 h-3.5 short:hidden" />
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => {
-                onSelectColor(e.target.value);
-                if (tool === 'eraser') onSelectTool('pen');
-              }}
-              className="w-5 h-5 border-0 bg-transparent p-0 cursor-pointer"
-            />
-          </label>
         </div>
         )}
 
@@ -333,21 +315,6 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
           <span className="short:hidden font-display font-bold text-xs w-8 text-right shrink-0">
             {size}px
           </span>
-          <label
-            title="Color personalizado"
-            className="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-xl border-2 border-ink bg-slate-50 shrink-0 cursor-pointer"
-          >
-            <Brush className="w-3.5 h-3.5 short:hidden" />
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => {
-                onSelectColor(e.target.value);
-                if (tool === 'eraser') onSelectTool('pen');
-              }}
-              className="w-5 h-5 border-0 bg-transparent p-0 cursor-pointer"
-            />
-          </label>
         </div>
         )}
       </div>
