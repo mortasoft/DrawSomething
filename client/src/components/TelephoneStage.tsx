@@ -171,7 +171,9 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
             ? 'hidden roomy:flex'
             : !isSpectator && !task.submitted && task.kind !== 'prompt'
               ? 'flex [@media(height<30rem)]:hidden'
-              : 'flex'
+              : !isSpectator && !task.submitted
+                ? 'flex short:hidden'
+                : 'flex'
         }`}
       >
         <div className="flex items-center gap-2 flex-wrap">
@@ -235,13 +237,13 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
       ) : task.kind === 'prompt' ? (
         <form
           onSubmit={handleTextSubmit}
-          className="arcade-card rounded-3xl p-6 sm:p-8 max-w-xl w-full mx-auto my-auto space-y-5 animate-pop-in bg-white"
+          className="arcade-card rounded-3xl p-6 sm:p-8 short:p-4 max-w-xl w-full mx-auto my-auto short:my-0 space-y-5 short:space-y-3 animate-pop-in bg-white"
         >
           <div className="text-center space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sun border-2 border-ink text-xs font-extrabold uppercase">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sun border-2 border-ink text-xs font-extrabold uppercase short:hidden">
               <Sparkles className="w-3.5 h-3.5" /> Inicio de tu cadena
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold">
+            <h2 className="font-display text-2xl sm:text-3xl short:text-xl font-bold">
               Inventa una frase divertida
             </h2>
             <p className="text-xs sm:text-sm font-bold text-slate-600">
@@ -256,7 +258,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
             placeholder="Escribe una palabra o frase..."
-            className="w-full px-4 py-3.5 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-lg focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
+            className="w-full px-4 py-3.5 short:py-2 rounded-2xl border-[3px] border-ink bg-indigo-50/70 font-bold text-lg focus:outline-none focus:bg-white focus:ring-4 focus:ring-sun/60"
           />
 
           <div className="flex flex-wrap gap-2.5">
@@ -271,7 +273,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
             <button
               type="submit"
               disabled={submitting || !textInput.trim()}
-              className="arcade-btn flex-1 py-3 px-5 rounded-2xl bg-mint text-ink font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="arcade-btn flex-1 py-3 px-5 short:px-3 rounded-2xl bg-mint text-ink font-display font-bold text-lg short:text-base short:whitespace-nowrap flex items-center justify-center gap-2 cursor-pointer"
             >
               <Send className="w-5 h-5" />
               Enviar Frase
@@ -280,11 +282,11 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
         </form>
       ) : task.kind === 'draw' ? (
         <div className="side-layout flex-1 min-h-0 flex flex-col gap-2.5">
-          <div className="telephone-task flex flex-wrap items-center justify-between gap-2 px-1">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
+          <div className="telephone-task flex flex-wrap compact:flex-nowrap items-center justify-between gap-2 px-1">
+            <div className="inline-flex items-center gap-2 px-4 compact:px-3 py-2 short:py-1 compact:min-w-0 compact:min-h-11 rounded-2xl bg-sun border-[3px] border-ink shadow-hard-3">
               <Pencil className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-extrabold uppercase">Dibuja:</span>
-              <span className="font-display text-lg sm:text-xl font-bold">
+              <span className="text-xs font-extrabold uppercase compact:sr-only">Dibuja:</span>
+              <span className="font-display text-lg compact:text-sm compact:leading-tight compact:min-w-0 compact:break-words sm:text-xl font-bold">
                 {task.promptToDraw}
               </span>
             </div>
@@ -293,11 +295,11 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
               type="button"
               disabled={submitting}
               onClick={handleDrawingSubmit}
-              className="arcade-btn px-4 py-2 rounded-2xl bg-mint text-ink font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+              className="arcade-btn compact:shrink-0 min-h-11 px-4 compact:px-3 py-2 short:py-1 rounded-2xl bg-mint text-ink font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
-              <span className="short:hidden">¡Terminé de Dibujar!</span>
-              <span className="hidden short:inline">¡Terminé!</span>
+              <span className="compact:hidden">¡Terminé de Dibujar!</span>
+              <span className="hidden compact:inline">¡Terminé!</span>
             </button>
           </div>
 

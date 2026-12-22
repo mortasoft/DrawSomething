@@ -15,6 +15,7 @@ import {
 } from '../utils/avatarStorage';
 import { CookieNotice } from './CookieNotice';
 import { Presence } from './Presence';
+import { colorName } from '../utils/colorNames';
 import { soundFX } from '../utils/sound';
 import { usePwaInstall } from '../utils/pwa';
 
@@ -432,7 +433,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               2. Dibuja en vivo
             </div>
             <p className="text-xs font-bold text-slate-600 mt-0.5">
-              5 lápices, relleno, borrador y colores
+              4 lápices, relleno, borrador y colores
             </p>
           </div>
           <div className="arcade-card-sm rounded-2xl px-3 py-3 bg-white/95">
@@ -668,7 +669,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Color ${c}`}
+                    aria-label={`Color ${colorName(c)}`}
+                    aria-pressed={avatarColor === c}
                     onClick={() => {
                       soundFX.playOptionSelect();
                       setAvatarColor(c);
@@ -715,6 +717,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       )}
 
+      <Presence>
       {showAvatarEditor && (
         <AvatarEditorModal
           nickname={nickname}
@@ -735,6 +738,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onClose={() => setShowAvatarEditor(false)}
         />
       )}
+      </Presence>
 
       <Presence>
       {showAccountModal && authUser && (

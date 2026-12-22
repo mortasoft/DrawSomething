@@ -17,6 +17,7 @@ import {
   AvatarMode,
   PlayerAvatar,
 } from '@drawsomething/shared';
+import { colorName } from '../utils/colorNames';
 import { soundFX } from '../utils/sound';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 
@@ -229,6 +230,9 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="avatar-editor-title"
       className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4 short:p-2"
       onClick={onClose}
     >
@@ -256,7 +260,10 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             size="lg"
           />
           <div>
-            <h2 className="font-display text-xl font-bold text-ink">
+            <h2
+              id="avatar-editor-title"
+              className="font-display text-xl font-bold text-ink"
+            >
               Personaliza tu Avatar
             </h2>
             <p className="text-xs font-bold text-slate-600 short:hidden">
@@ -307,7 +314,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
               <button
                 key={c}
                 type="button"
-                aria-label={`Color ${c}`}
+                aria-label={`Color ${colorName(c)}`}
+                aria-pressed={avatarColor === c}
                 onClick={() => {
                   soundFX.playOptionSelect();
                   setAvatarColor(c);
@@ -458,7 +466,8 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Tinta ${c}`}
+                    aria-label={`Tinta ${colorName(c)}`}
+                    aria-pressed={active}
                     onClick={() => {
                       soundFX.playOptionSelect();
                       setInkColor(c);

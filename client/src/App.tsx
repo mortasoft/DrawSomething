@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Eye, Flag, Maximize2, Minimize2, Monitor, Sparkles, WifiOff } from 'lucide-react';
 import {
   CHAOS_GIANT_BRUSH_SIZE,
@@ -42,10 +42,8 @@ import { GameQuickInteractions } from './components/GameQuickInteractions';
 import { ChaosRouletteBanner } from './components/ChaosRouletteBanner';
 import { TelephoneStage } from './components/TelephoneStage';
 import { TelephoneAlbumView } from './components/TelephoneAlbumView';
-import { TeamBattleMode } from './components/TeamBattleMode';
-import { TeamBattleWatchPage } from './components/TeamBattleWatchPage';
+import { LazyPage } from './components/LazyPage';
 import { loadTeamBattleMatch } from './utils/teamBattle';
-import { AdminPage } from './components/AdminPage';
 import { CelebrationConfetti } from './components/CelebrationConfetti';
 import { vibrate } from './utils/haptics';
 import {
@@ -58,6 +56,20 @@ import {
 import { Presence } from './components/Presence';
 import { TurnSplash, type TurnSplashContent } from './components/TurnSplash';
 import { WordRevealTiles } from './components/WordRevealTiles';
+
+// Downloaded only when needed: most visits never open them
+const loadTeamBattleMode = () => import('./components/TeamBattleMode');
+const TeamBattleMode = lazy(() =>
+  loadTeamBattleMode().then((m) => ({ default: m.TeamBattleMode }))
+);
+const TeamBattleWatchPage = lazy(() =>
+  import('./components/TeamBattleWatchPage').then((m) => ({
+    default: m.TeamBattleWatchPage,
+  }))
+);
+const AdminPage = lazy(() =>
+  import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
 
 function getTurnSplash(state: RoomStateView): TurnSplashContent {
   if (state.meRole === 'spectator') {
@@ -1031,6 +1043,13 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     void emitWithAck('rematch:request');
   };
 
+  // Team battle runs on one device and must open without a connection, so it
+  // is fetched in the background once the page has settled.
+  useEffect(() => {
+    const timer = setTimeout(() => void loadTeamBattleMode().catch(() => {}), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
   const isMatchmakingActive = matchmaking !== null;
   const roomPhase = roomState?.phase ?? null;
   const roomGameMode = roomState?.settings.gameMode ?? null;
@@ -1080,10 +1099,12 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   if (teamBattleActive) {
     return (
-      <TeamBattleMode
-        onExit={() => setTeamBattleActive(false)}
-        {...audioProps}
-      />
+      <LazyPage>
+        <TeamBattleMode
+          onExit={() => setTeamBattleActive(false)}
+          {...audioProps}
+        />
+      </LazyPage>
     );
   }
 
@@ -1787,7 +1808,11 @@ export function App() {
   };
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-    return <AdminPage onBackToGame={() => navigate('/')} />;
+    return (
+      <LazyPage key="admin">
+        <AdminPage onBackToGame={() => navigate('/')} />
+      </LazyPage>
+    );
   }
 
   if (!teamWatchLookupDone) {
@@ -1802,16 +1827,18 @@ export function App() {
 
   if (teamWatchCode) {
     return (
-      <TeamBattleWatchPage
-        code={teamWatchCode}
-        tvMode={teamWatchTv}
-        onExit={() => {
-          window.history.replaceState(null, '', '/');
-          setTeamWatchCode('');
-          setTeamWatchLookupDone(true);
-          setPathname('/');
-        }}
-      />
+      <LazyPage key="watch">
+        <TeamBattleWatchPage
+          code={teamWatchCode}
+          tvMode={teamWatchTv}
+          onExit={() => {
+            window.history.replaceState(null, '', '/');
+            setTeamWatchCode('');
+            setTeamWatchLookupDone(true);
+            setPathname('/');
+          }}
+        />
+      </LazyPage>
     );
   }
 

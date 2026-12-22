@@ -42,6 +42,7 @@ import { AvatarEditorModal } from './AvatarEditorModal';
 import { LobbyChat } from './LobbyChat';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
 import { ShareQrCode } from './ShareQrCode';
+import { Presence } from './Presence';
 import { soundFX } from '../utils/sound';
 import { trackEvent } from '../utils/analytics';
 
@@ -83,6 +84,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copiedType, setCopiedType] = useState<'code' | 'link' | 'tv' | null>(null);
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
+  /** Only on phones: larger screens always show the packs */
+  const [showPacks, setShowPacks] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showGuestDetails, setShowGuestDetails] = useState(false);
   const [customDraft, setCustomDraft] = useState<string | null>(null);
@@ -232,11 +235,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   };
 
   return (
-    <div className="wide-short-page min-h-screen flex items-center justify-center p-4 py-8">
-      <div className="w-full max-w-2xl space-y-5">
+    <div className="wide-short-page min-h-screen flex items-center justify-center p-4 py-8 compact:py-4">
+      <div className="w-full min-w-0 max-w-2xl space-y-5 compact:space-y-3">
         {/* Top bar */}
         <div className="flex items-center justify-between gap-2">
-          <div className="font-display text-3xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)]">
+          <div className="font-display text-3xl max-[22rem]:text-xl font-bold text-white drop-shadow-[0_3px_0_var(--color-ink)]">
             Dibuja<span className="text-sun">Ya!</span>
           </div>
           <div className="flex items-center gap-2">
@@ -264,7 +267,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
 
-        <div className="lobby-top space-y-5">
+        <div className="lobby-top space-y-5 compact:space-y-3">
         {/* Invite Code Banner */}
         <div className="lobby-code arcade-card rounded-3xl p-6 text-center space-y-4 bg-gradient-to-b from-amber-50 to-white">
           <div className="text-xs font-extrabold uppercase tracking-widest text-indigo-900">
@@ -422,14 +425,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             </div>
 
                             {/* Spectators & Role Switch */}
-                            <div className="arcade-card-sm rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 bg-white/95">
+                            <div className="arcade-card-sm rounded-3xl p-4 sm:p-5 compact:px-3 compact:py-2 flex flex-wrap items-center justify-between gap-3 compact:gap-2 bg-white/95">
                               <div className="flex flex-wrap items-center gap-2 min-w-0">
                                 <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-indigo-950">
                                   <Eye className="w-4 h-4 text-brand" />
                                   Espectadores ({state.spectators.length})
                                 </span>
                                 {state.spectators.length === 0 ? (
-                                  <span className="text-xs font-bold text-slate-600">
+                                  <span className="text-xs font-bold text-slate-600 compact:hidden">
                                     Nadie observando aún
                                   </span>
                                 ) : (
@@ -522,7 +525,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             />
 
                             {/* Match Settings */}
-                            <div className="arcade-card rounded-3xl p-6 space-y-5">
+                            <div className="arcade-card rounded-3xl p-6 compact:p-4 space-y-5 compact:space-y-4">
                               <div className="flex items-center justify-between">
                                 <h2 className="font-display text-xl font-bold">
                                   Configuración de la partida
@@ -570,7 +573,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 <div className="text-xs font-extrabold uppercase text-slate-600">
                                   Modo de Juego
                                 </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                <div className="grid grid-cols-2 lg:grid-cols-3 compact:gap-1.5 gap-2">
                                   {GAME_MODES.map((m) => {
                                     const active = state.settings.gameMode === m.id;
                                     return (
@@ -582,7 +585,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           soundFX.playOptionSelect();
                                           onUpdateSettings({ gameMode: m.id });
                                         }}
-                                        className={`p-3 rounded-2xl border-[2.5px] border-ink text-left transition-colors cursor-pointer ${
+                                        aria-pressed={active}
+                                        className={`p-3 compact:px-2.5 compact:py-1.5 compact:min-h-11 rounded-2xl border-[2.5px] border-ink text-left transition-colors cursor-pointer ${
                                           active
                                             ? 'bg-sun text-ink'
                                             : 'bg-slate-50 text-slate-800 hover:bg-slate-100'
@@ -592,13 +596,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                           <span>{m.emoji}</span>
                                           <span>{m.label}</span>
                                         </div>
-                                        <div className="text-xs font-bold text-slate-700 mt-0.5">
+                                        <div className="text-xs font-bold text-slate-700 mt-0.5 compact:hidden">
                                           {m.desc}
                                         </div>
                                       </button>
                                     );
                                   })}
                                 </div>
+
+                                <p className="hidden compact:block text-xs font-bold text-slate-700">
+                                  {activeMode?.desc}
+                                </p>
 
                                 {state.settings.gameMode === 'collaborative' && (
                                   <div className="p-3 rounded-2xl bg-indigo-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2">
@@ -715,9 +723,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 compact:gap-3">
                                 {/* Rounds (or Telephone chain info) */}
-                                <div className="space-y-2">
+                                <div className="space-y-2 col-span-2 sm:col-span-1">
                                   <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
                                     <Repeat className="w-3.5 h-3.5" />{' '}
                                     {state.settings.gameMode === 'telephone'
@@ -979,9 +987,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         ? `Todas (${totalAvailableWords} palabras)`
                                         : `${state.settings.selectedCategories.length} cat. · ${selectedWordsCount} palabras`}
                                     </span>
+                                    <button
+                                      type="button"
+                                      aria-expanded={showPacks}
+                                      onClick={() => {
+                                        soundFX.playButtonClick();
+                                        setShowPacks((v) => !v);
+                                      }}
+                                      className="hidden compact:inline-flex min-h-11 px-3 items-center gap-1.5 rounded-xl border-2 border-ink bg-slate-50 text-xs font-extrabold cursor-pointer"
+                                    >
+                                      {showPacks ? 'Ocultar' : 'Elegir'}
+                                      <ChevronDown
+                                        className={`w-4 h-4 transition-transform ${showPacks ? 'rotate-180' : ''}`}
+                                      />
+                                    </button>
                                   </div>
 
-                                  <div className="flex flex-wrap gap-1.5">
+                                  <div
+                                    className={`flex-wrap gap-1.5 ${showPacks ? 'flex' : 'flex compact:hidden'}`}
+                                  >
                                     {visiblePacks.map((pack) => {
                                       const active = isPackActive(pack.categories);
                                       return (
@@ -1170,6 +1194,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   )}
                                 </div>
                             </div>
+                            <Presence>
                             {showAvatarEditor && meMember && (
                               <AvatarEditorModal
                                 nickname={meMember.nickname}
@@ -1179,6 +1204,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 onClose={() => setShowAvatarEditor(false)}
                               />
                             )}
+                            </Presence>
                           </div>
                           );
 };

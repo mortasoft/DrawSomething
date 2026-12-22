@@ -26,11 +26,11 @@ import {
   clearTeamBattleMatch,
   computeTeamTurnResult,
   loadTeamBattleMatch,
-  pickTeamWordChoices,
   sanitizeTeamBattleConfig,
   saveTeamBattleMatch,
   summarizeTeamBattle,
 } from '../utils/teamBattle';
+import { pickTeamWordChoices } from '../utils/teamBattleWords';
 import { AudioControls } from './AudioControls';
 import { ShareQrCode } from './ShareQrCode';
 import { TeamBattleSetup } from './TeamBattleSetup';

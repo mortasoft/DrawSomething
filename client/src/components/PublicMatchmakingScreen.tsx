@@ -11,6 +11,7 @@ import { PlayerAvatar } from '@drawsomething/shared';
 import { soundFX } from '../utils/sound';
 import { AvatarEditorModal } from './AvatarEditorModal';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
+import { Presence } from './Presence';
 
 interface PublicMatchmakingScreenProps {
   startedAt: number;
@@ -206,6 +207,7 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
         </button>
       </div>
 
+      <Presence>
       {showAvatarEditor && (
         <AvatarEditorModal
           nickname={nickname}
@@ -220,6 +222,7 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
           onClose={() => setShowAvatarEditor(false)}
         />
       )}
+      </Presence>
     </div>
   );
 };

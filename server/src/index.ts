@@ -1283,6 +1283,10 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   const clientDistDir = path.resolve(__dirname, '../../client/dist');
   if (fs.existsSync(clientDistDir)) {
     app.use(express.static(clientDistDir));
+    // A file from an older version must fail, not come back as the page's HTML
+    app.use('/assets', (_req, res) => {
+      res.status(404).end();
+    });
     app.get('*', (_req, res) => {
       res.sendFile(path.join(clientDistDir, 'index.html'));
     });

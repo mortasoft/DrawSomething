@@ -12,6 +12,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { PRESET_PALETTE, ToolType } from '@drawsomething/shared';
+import { colorName } from '../utils/colorNames';
 import { soundFX } from '../utils/sound';
 
 interface ToolPaletteProps {
@@ -231,7 +232,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
                 <button
                   key={c}
                   type="button"
-                  aria-label={`Color ${c}`}
+                  aria-label={`Color ${colorName(c)}`}
+                title={colorName(c)}
                   aria-pressed={active}
                   onClick={() => {
                     soundFX.playOptionSelect();
@@ -254,7 +256,8 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
               <button
                 key={c}
                 type="button"
-                aria-label={`Color ${c}`}
+                aria-label={`Color ${colorName(c)}`}
+                title={colorName(c)}
                 aria-pressed={active}
                 onClick={() => {
                   soundFX.playOptionSelect();

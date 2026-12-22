@@ -30,13 +30,13 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
   const visibleMessages = messages.slice(-20);
 
   return (
-    <div className="arcade-card rounded-3xl p-5 sm:p-6 space-y-3">
+    <div className="arcade-card rounded-3xl p-5 sm:p-6 compact:p-3 space-y-3 compact:space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-display text-xl font-bold flex items-center gap-2">
           <MessageCircle className="w-5 h-5 text-brand" />
           Chat rápido
         </h2>
-        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 compact:hidden">
           Mensajes predefinidos
         </span>
       </div>
@@ -46,7 +46,7 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
         className="max-h-36 overflow-y-auto space-y-1.5 rounded-2xl bg-indigo-50/70 border-2 border-ink p-2.5"
       >
         {visibleMessages.length === 0 ? (
-          <p className="text-xs font-bold text-slate-600 text-center py-2">
+          <p className="text-xs font-bold text-slate-600 text-center py-2 compact:py-0">
             Saluda a tus amigos antes de empezar 👋
           </p>
         ) : (
@@ -81,7 +81,7 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 compact:gap-1.5">
         {LOBBY_MESSAGES.map((message) => (
           <button
             key={message.id}
@@ -90,7 +90,7 @@ export const LobbyChat: React.FC<LobbyChatProps> = ({
               soundFX.playOptionSelect();
               onSendMessage(message.id);
             }}
-            className="min-h-[44px] px-3 py-2 rounded-xl border-2 border-ink bg-slate-50 hover:bg-amber-100 font-extrabold text-xs transition-colors cursor-pointer select-none touch-manipulation"
+            className="min-h-[44px] px-3 compact:px-2 py-2 rounded-xl border-2 border-ink bg-slate-50 hover:bg-amber-100 font-extrabold text-xs transition-colors cursor-pointer select-none touch-manipulation"
           >
             {message.text}
           </button>
