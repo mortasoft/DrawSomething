@@ -109,12 +109,13 @@ export const AVATAR_ICONS = [
 ] as const;
 
 export type AvatarIcon = (typeof AVATAR_ICONS)[number];
-export type AvatarMode = 'initial' | 'icon' | 'drawing';
+export type AvatarMode = 'initial' | 'icon' | 'drawing' | 'google';
 
 export interface PlayerAvatar {
   mode: AvatarMode;
   icon?: AvatarIcon | null;
   imageData?: string | null;
+  photoUrl?: string | null;
 }
 
 export interface CategorySummary {

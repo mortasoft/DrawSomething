@@ -15,9 +15,16 @@ import {
   ToolType,
 } from '@drawsomething/shared';
 import { emitWithAck, getPlayerToken, socket } from './socket';
+import { fetchAuthSession, logoutAccount, AuthUser } from './api/authApi';
 import { soundFX } from './utils/sound';
 import { musicEngine } from './utils/music';
-import { loadSavedAvatar, saveAvatar } from './utils/avatarStorage';
+import {
+  loadSavedAvatar,
+  loadUseGooglePhotoPreference,
+  makeGoogleAvatar,
+  saveAvatar,
+  saveUseGooglePhotoPreference,
+} from './utils/avatarStorage';
 import { HomeScreen } from './components/HomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { GameHeader } from './components/GameHeader';
@@ -54,6 +61,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authGoogleConfigured, setAuthGoogleConfigured] = useState(false);
+  const authUserRef = useRef<AuthUser | null>(null);
   const [muted, setMuted] = useState(() => soundFX.isMuted());
   const [musicEnabled, setMusicEnabled] = useState(() =>
     musicEngine.isEnabled()
@@ -134,6 +144,53 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     localStorage.getItem('drawsomething_color') ||
     '#FF4D6D';
 
+  const refreshAuthSession = async () => {
+    const session = await fetchAuthSession();
+    setAuthUser(session.user);
+    setAuthGoogleConfigured(session.googleConfigured);
+  };
+
+  const getActiveAvatar = () => {
+    const customAvatar = loadSavedAvatar();
+    const user = authUserRef.current;
+    if (user?.picture && loadUseGooglePhotoPreference()) {
+      return makeGoogleAvatar(user.picture);
+    }
+    return customAvatar;
+  };
+
+  useEffect(() => {
+    authUserRef.current = authUser;
+  }, [authUser]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('auth_error');
+    if (authError) {
+      params.delete('auth_error');
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${query ? `?${query}` : ''}`
+      );
+      setError('No se pudo iniciar sesión con Google. Inténtalo de nuevo.');
+    }
+    void refreshAuthSession();
+  }, []);
+
+  const handleGoogleLogin = () => {
+    window.location.href = '/api/auth/google';
+  };
+
+  const handleGoogleLogout = async () => {
+    await logoutAccount();
+    setAuthUser(null);
+    setError(null);
+    socket.disconnect();
+    socket.connect();
+  };
+
   const showToast = (msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -210,7 +267,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           '📺 Pantalla TV',
           getSavedAvatarColor(),
           true,
-          loadSavedAvatar()
+          getActiveAvatar()
         );
         return;
       }
@@ -222,7 +279,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           savedNick,
           getSavedAvatarColor(),
           initialUrlParams.isSpectator,
-          loadSavedAvatar()
+          getActiveAvatar()
         );
       }
       return;
@@ -308,6 +365,15 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             }
           }
         }
+      }
+
+      if (next.phase === 'game_over' && prevPhase !== 'game_over') {
+        window.setTimeout(() => {
+          void fetchAuthSession().then((session) => {
+            setAuthUser(session.user);
+            setAuthGoogleConfigured(session.googleConfigured);
+          });
+        }, 300);
       }
 
       const me =
@@ -560,6 +626,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     }
     if (update.avatar) {
       saveAvatar(update.avatar);
+      if (update.avatar.mode !== 'google') {
+        saveUseGooglePhotoPreference(false);
+      }
     }
     await emitWithAck('matchmaking:update', {
       ...(nextNickname && nextNickname.length >= 2
@@ -658,6 +727,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     }
     if (payload.avatar) {
       saveAvatar(payload.avatar);
+      if (payload.avatar.mode !== 'google') {
+        saveUseGooglePhotoPreference(false);
+      }
     }
     void emitWithAck('player:update_avatar', payload);
   };
@@ -866,6 +938,10 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         onJoinRoom={handleJoinRoom}
         onDismissInvite={handleDismissInvite}
         onOpenAdmin={onOpenAdmin}
+        authUser={authUser}
+        authGoogleConfigured={authGoogleConfigured}
+        onGoogleLogin={handleGoogleLogin}
+        onLogout={() => void handleGoogleLogout()}
         {...audioProps}
       />
     );

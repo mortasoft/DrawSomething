@@ -143,6 +143,17 @@ interface InternalRoom {
   lastActivityAt: number;
 }
 
+export interface FinishedMatchSummary {
+  roomCode: string;
+  isPublicMatch: boolean;
+  players: Array<{ token: string; score: number }>;
+  rounds: Array<{
+    drawerId: string;
+    coDrawerId: string | null;
+    guesses: Array<{ playerId: string; guessed: boolean }>;
+  }>;
+}
+
 export interface RoomManagerOptions {
   wordPickDurationMs?: number;
   roundAutoAdvanceMs?: number;
@@ -152,6 +163,7 @@ export interface RoomManagerOptions {
   roomCleanupGraceMs?: number;
   wordStore?: WordStore;
   onRoomUpdated?: (roomCode: string) => void;
+  onGameFinished?: (summary: FinishedMatchSummary) => void;
 }
 
 const COLLAB_COLORS = ['#3A86FF', '#FF4D6D', '#06D6A0', '#8338EC', '#FF9F1C'] as const;
@@ -178,6 +190,8 @@ export function sanitizeNickname(raw: string): string {
 
 const AVATAR_IMAGE_DATA_RE = /^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_AVATAR_IMAGE_DATA_LEN = 60_000;
+const GOOGLE_PHOTO_URL_RE = /^https:\/\/[^\s"'<>]+$/i;
+const MAX_GOOGLE_PHOTO_URL_LEN = 2048;
 
 export function sanitizeAvatar(raw: unknown): PlayerAvatar {
   if (!raw || typeof raw !== 'object') {
@@ -189,7 +203,12 @@ export function sanitizeAvatar(raw: unknown): PlayerAvatar {
     typeof obj.icon === 'string' &&
     AVATAR_ICONS.includes(obj.icon as AvatarIcon)
   ) {
-    return { mode: 'icon', icon: obj.icon as AvatarIcon, imageData: null };
+    return {
+      mode: 'icon',
+      icon: obj.icon as AvatarIcon,
+      imageData: null,
+      photoUrl: null,
+    };
   }
   if (
     obj.mode === 'drawing' &&
@@ -197,7 +216,25 @@ export function sanitizeAvatar(raw: unknown): PlayerAvatar {
     obj.imageData.length <= MAX_AVATAR_IMAGE_DATA_LEN &&
     AVATAR_IMAGE_DATA_RE.test(obj.imageData)
   ) {
-    return { mode: 'drawing', icon: null, imageData: obj.imageData };
+    return {
+      mode: 'drawing',
+      icon: null,
+      imageData: obj.imageData,
+      photoUrl: null,
+    };
+  }
+  if (
+    obj.mode === 'google' &&
+    typeof obj.photoUrl === 'string' &&
+    obj.photoUrl.length <= MAX_GOOGLE_PHOTO_URL_LEN &&
+    GOOGLE_PHOTO_URL_RE.test(obj.photoUrl)
+  ) {
+    return {
+      mode: 'google',
+      icon: null,
+      imageData: null,
+      photoUrl: obj.photoUrl,
+    };
   }
   return { mode: 'initial', icon: null, imageData: null };
 }
@@ -215,6 +252,7 @@ export class RoomManager {
   private readonly roomCleanupGraceMs: number;
   private readonly wordStore?: WordStore;
   private readonly onRoomUpdated?: (roomCode: string) => void;
+  private readonly onGameFinished?: (summary: FinishedMatchSummary) => void;
 
   constructor(options: RoomManagerOptions = {}) {
     this.wordPickDurationMs =
@@ -230,6 +268,27 @@ export class RoomManager {
     this.roomCleanupGraceMs = options.roomCleanupGraceMs ?? 10 * 60 * 1000;
     this.wordStore = options.wordStore;
     this.onRoomUpdated = options.onRoomUpdated;
+    this.onGameFinished = options.onGameFinished;
+  }
+
+  private notifyGameFinished(room: InternalRoom): void {
+    if (!this.onGameFinished) return;
+    this.onGameFinished({
+      roomCode: room.roomCode,
+      isPublicMatch: room.isPublicMatch,
+      players: room.players.map((player) => ({
+        token: player.token,
+        score: player.score,
+      })),
+      rounds: room.history.map((round) => ({
+        drawerId: round.drawerId,
+        coDrawerId: round.coDrawerId ?? null,
+        guesses: round.guesses.map((guess) => ({
+          playerId: guess.playerId,
+          guessed: guess.guessed,
+        })),
+      })),
+    });
   }
 
   private clearPhaseTimer(room: InternalRoom): void {
@@ -2036,6 +2095,7 @@ export class RoomManager {
       room.phaseEndsAt =
         this.rematchDelayMs > 0 ? Date.now() + this.rematchDelayMs : null;
       room.lastActivityAt = Date.now();
+      this.notifyGameFinished(room);
       return;
     }
 
@@ -2228,6 +2288,7 @@ export class RoomManager {
         this.rematchDelayMs > 0 ? Date.now() + this.rematchDelayMs : null;
       room.telephoneAlbum = { chainIndex: 0, visibleSteps: 1 };
       room.lastActivityAt = Date.now();
+      this.notifyGameFinished(room);
     } else {
       this.beginTelephoneStep(room);
     }

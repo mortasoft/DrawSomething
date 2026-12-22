@@ -24,6 +24,8 @@ import { RoomManager, RoomManagerOptions } from './roomManager.js';
 import { AdminAuth } from './adminAuth.js';
 import { createAdminRouter } from './adminRoutes.js';
 import { WordStore } from './wordStore.js';
+import { AuthStore } from './authStore.js';
+import { GoogleAuthService } from './googleAuth.js';
 
 interface SocketMeta {
   roomCode: string;
@@ -34,6 +36,12 @@ export interface CreateDrawServerOptions extends RoomManagerOptions {
   wordsFilePath?: string | null;
   adminPassword?: string;
   disableLoginRateLimit?: boolean;
+  databasePath?: string | null;
+  authStore?: AuthStore | null;
+  googleClientId?: string;
+  googleClientSecret?: string;
+  googleRedirectUri?: string;
+  authSessionSecret?: string;
 }
 
 export function createDrawServer(options: CreateDrawServerOptions = {}) {
@@ -50,12 +58,25 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     password: options.adminPassword,
     disableRateLimit: options.disableLoginRateLimit,
   });
+  const ownedAuthStore =
+    options.authStore === undefined && options.databasePath
+      ? new AuthStore(options.databasePath)
+      : null;
+  const authStore =
+    options.authStore !== undefined ? options.authStore : ownedAuthStore;
+  const googleAuth = new GoogleAuthService({
+    clientId: options.googleClientId,
+    clientSecret: options.googleClientSecret,
+    redirectUri: options.googleRedirectUri,
+    sessionSecret: options.authSessionSecret,
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
 
   app.use('/api/admin', createAdminRouter(wordStore, adminAuth));
+  app.use('/api/auth', googleAuth.createRouter(authStore));
   app.use('/api', (_req, res) => {
     res.status(404).json({ ok: false, error: 'Endpoint no encontrado.' });
   });
@@ -75,6 +96,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   const socketMetaById = new Map<string, SocketMeta>();
   const socketsByPlayerKey = new Map<string, Set<string>>();
+  const playerRoomUserIds = new Map<string, number>();
 
   // Lightweight relay for local Team Battle broadcasts to spectators / TV.
   interface TeamBattleBroadcastSession {
@@ -194,6 +216,10 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     teamBattleSessions.clear();
     teamBattleHostBySocket.clear();
     matchmakingQueue.length = 0;
+    playerRoomUserIds.clear();
+    if (ownedAuthStore) {
+      ownedAuthStore.close();
+    }
   });
 
   roomManager = new RoomManager({
@@ -201,6 +227,45 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     wordStore,
     onRoomUpdated: (roomCode) => {
       broadcastRoomState(roomCode);
+    },
+    onGameFinished: (summary) => {
+      if (!authStore || summary.players.length === 0) return;
+      const maxScore = Math.max(...summary.players.map((p) => p.score));
+      const topPlayers = summary.players.filter((p) => p.score === maxScore);
+      for (const player of summary.players) {
+        const userId = playerRoomUserIds.get(
+          playerKey(summary.roomCode, player.token)
+        );
+        if (!userId) continue;
+        const outcome: 'win' | 'draw' | 'loss' =
+          topPlayers.length === 1
+            ? player.score === maxScore
+              ? 'win'
+              : 'loss'
+            : player.score === maxScore
+              ? 'draw'
+              : 'loss';
+        let correctGuesses = 0;
+        let timesDrawing = 0;
+        for (const round of summary.rounds) {
+          if (
+            round.drawerId === player.token ||
+            round.coDrawerId === player.token
+          ) {
+            timesDrawing += 1;
+          }
+          for (const guess of round.guesses) {
+            if (guess.playerId === player.token && guess.guessed) {
+              correctGuesses += 1;
+            }
+          }
+        }
+        authStore.recordMatchForUser(userId, outcome, {
+          points: player.score,
+          correctGuesses,
+          timesDrawing,
+        });
+      }
     },
   });
 
@@ -221,6 +286,14 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     socketMetaById.set(socket.id, { roomCode, playerToken });
     socket.join(roomCode);
     const key = playerKey(roomCode, playerToken);
+    const authUserId = googleAuth.getUserIdFromCookieHeader(
+      socket.handshake.headers.cookie
+    );
+    if (authUserId) {
+      playerRoomUserIds.set(key, authUserId);
+    } else {
+      playerRoomUserIds.delete(key);
+    }
     let set = socketsByPlayerKey.get(key);
     if (!set) {
       set = new Set();
@@ -1080,7 +1153,16 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     });
   }
 
-  return { app, server, io, roomManager, wordStore, adminAuth };
+  return {
+    app,
+    server,
+    io,
+    roomManager,
+    wordStore,
+    adminAuth,
+    authStore,
+    googleAuth,
+  };
 }
 
 const isDirectExecution =
@@ -1098,10 +1180,21 @@ if (isDirectExecution) {
   }
 
   const port = Number(process.env.PORT ?? 3001);
-  const { server, adminAuth } = createDrawServer();
+  const rawDatabasePath = process.env.AUTH_DB_PATH?.trim() || './data/drawsomething.db';
+  const databasePath = path.isAbsolute(rawDatabasePath)
+    ? rawDatabasePath
+    : path.resolve(path.resolve(__dirname, '../..'), rawDatabasePath);
+  const { server, adminAuth, googleAuth } = createDrawServer({
+    databasePath,
+  });
   if (adminAuth.isDefaultPassword) {
     console.warn(
       '[Admin] Usando contraseña de administrador por defecto ("admin123"). Configura ADMIN_PASSWORD en producción.'
+    );
+  }
+  if (!googleAuth.isConfigured()) {
+    console.warn(
+      '[Auth] Google OAuth no configurado. Agrega GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en .env.'
     );
   }
   server.listen(port, () => {

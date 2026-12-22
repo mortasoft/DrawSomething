@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Brush, Eye, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
+import { Brush, Eye, LogIn, LogOut, Pencil, Search, ShieldCheck, Sparkles, Swords, Trophy, Tv, Users, X, Zap } from 'lucide-react';
 import { AVATAR_COLORS, PlayerAvatar } from '@drawsomething/shared';
+import { AuthUser } from '../api/authApi';
 import { AudioControls } from './AudioControls';
 import { AvatarEditorModal } from './AvatarEditorModal';
+import { AccountProfileModal } from './AccountProfileModal';
 import { PlayerAvatarBadge } from './PlayerAvatarBadge';
-import { loadSavedAvatar, saveAvatar } from '../utils/avatarStorage';
+import {
+  loadSavedAvatar,
+  loadUseGooglePhotoPreference,
+  makeGoogleAvatar,
+  saveAvatar,
+  saveUseGooglePhotoPreference,
+} from '../utils/avatarStorage';
 import { soundFX } from '../utils/sound';
 
 interface HomeScreenProps {
@@ -27,6 +35,10 @@ interface HomeScreenProps {
   ) => void;
   onDismissInvite?: () => void;
   onOpenAdmin?: () => void;
+  authUser?: AuthUser | null;
+  authGoogleConfigured?: boolean;
+  onGoogleLogin?: () => void;
+  onLogout?: () => void;
   musicEnabled: boolean;
   musicVolume: number;
   sfxMuted: boolean;
@@ -49,6 +61,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onJoinRoom,
   onDismissInvite,
   onOpenAdmin,
+  authUser = null,
+  authGoogleConfigured = false,
+  onGoogleLogin,
+  onLogout,
   musicEnabled,
   musicVolume,
   sfxMuted,
@@ -69,15 +85,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       localStorage.getItem('drawsomething_color') ||
       AVATAR_COLORS[0]
   );
-  const [avatar, setAvatar] = useState<PlayerAvatar>(() => loadSavedAvatar());
+  const [customAvatar, setCustomAvatar] = useState<PlayerAvatar>(() =>
+    loadSavedAvatar()
+  );
+  const [useGooglePhoto, setUseGooglePhoto] = useState(() =>
+    loadUseGooglePhotoPreference()
+  );
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const googlePhotoUrl = authUser?.picture?.trim() || '';
+  const effectiveAvatar: PlayerAvatar =
+    authUser && googlePhotoUrl && useGooglePhoto
+      ? makeGoogleAvatar(googlePhotoUrl)
+      : customAvatar;
+  const editorInitialAvatar =
+    effectiveAvatar.mode === 'google' ? customAvatar : effectiveAvatar;
 
   useEffect(() => {
     if (initialRoomCode) {
       setRoomCode(initialRoomCode.toUpperCase());
     }
   }, [initialRoomCode]);
+
+  useEffect(() => {
+    if (authUser && !nickname.trim()) {
+      setNickname(authUser.name.slice(0, 18));
+    }
+  }, [authUser, nickname]);
+
+  const handleToggleGooglePhoto = (enabled: boolean) => {
+    soundFX.playToggle(enabled);
+    setUseGooglePhoto(enabled);
+    saveUseGooglePhotoPreference(enabled);
+  };
 
   const validateNickname = (): string | null => {
     const clean = nickname.trim();
@@ -96,7 +137,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const clean = validateNickname();
     if (!clean) return;
     soundFX.playConfirm();
-    onCreateRoom(clean, avatarColor, avatar);
+    onCreateRoom(clean, avatarColor, effectiveAvatar);
   };
 
   const handleFindPublicMatch = () => {
@@ -104,7 +145,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const clean = validateNickname();
     if (!clean) return;
     soundFX.playConfirm();
-    onFindPublicMatch(clean, avatarColor, avatar);
+    onFindPublicMatch(clean, avatarColor, effectiveAvatar);
   };
 
   const handleJoin = (e: React.FormEvent, asSpectator = false) => {
@@ -118,7 +159,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       return;
     }
     soundFX.playConfirm();
-    onJoinRoom(code, clean, avatarColor, asSpectator, avatar);
+    onJoinRoom(code, clean, avatarColor, asSpectator, effectiveAvatar);
   };
 
   const handleInviteJoin = (e: React.FormEvent, asSpectator = inviteAsSpectator) => {
@@ -126,14 +167,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const clean = validateNickname();
     if (!clean || !inviteRoomCode) return;
     soundFX.playConfirm();
-    onJoinRoom(inviteRoomCode, clean, avatarColor, asSpectator, avatar);
+    onJoinRoom(inviteRoomCode, clean, avatarColor, asSpectator, effectiveAvatar);
   };
 
   const handleSpectateFallback = () => {
     if (!canSpectateRoomCode) return;
     const clean = nickname.trim().length >= 2 ? nickname.trim() : 'Espectador';
     soundFX.playConfirm();
-    onJoinRoom(canSpectateRoomCode, clean, avatarColor, true, avatar);
+    onJoinRoom(canSpectateRoomCode, clean, avatarColor, true, effectiveAvatar);
   };
 
   const shownError = localError || error;
@@ -189,7 +230,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <PlayerAvatarBadge
                     nickname={nickname}
                     avatarColor={avatarColor}
-                    avatar={avatar}
+                    avatar={effectiveAvatar}
                     size="lg"
                   />
                   <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
@@ -225,6 +266,79 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
           </div>
+
+          {(authUser || (authGoogleConfigured && onGoogleLogin)) && (
+            <div className="rounded-2xl border-2 border-[#1E1B4B] bg-indigo-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              {authUser ? (
+                <>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlayerAvatarBadge
+                      nickname={authUser.name}
+                      avatarColor={avatarColor}
+                      avatar={effectiveAvatar}
+                      size="md"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-sm text-[#1E1B4B] truncate">
+                        {authUser.name}
+                      </div>
+                      <div className="text-[11px] font-bold text-slate-500 truncate">
+                        {authUser.email}
+                      </div>
+                      <div className="text-[11px] font-extrabold text-indigo-950">
+                        {authUser.stats.wins} victorias · {authUser.stats.matchesPlayed} partidas · {authUser.stats.totalPoints} pts
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playButtonClick();
+                        setShowAccountModal(true);
+                      }}
+                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-xs cursor-pointer"
+                    >
+                      Mi perfil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playBack();
+                        onLogout?.();
+                      }}
+                      className="arcade-btn min-h-[40px] px-3 py-2 rounded-xl bg-rose-100 text-rose-800 font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Cerrar sesión
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <div className="font-display font-bold text-sm text-[#1E1B4B]">
+                      Guardar tu progreso
+                    </div>
+                    <div className="text-xs font-bold text-slate-600">
+                      Entra con Google para guardar tus estadísticas y usar tu foto de perfil.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.playConfirm();
+                      onGoogleLogin?.();
+                    }}
+                    className="arcade-btn min-h-[44px] px-4 py-2.5 rounded-xl bg-white text-[#1E1B4B] font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4" />
+                    Iniciar sesión con Google
+                  </button>
+                </>
+              )}
+            </div>
+          )}
 
           {shownError && (
             <div className="p-3 rounded-2xl bg-rose-100 border-[2.5px] border-rose-600 text-rose-800 font-extrabold text-sm text-center space-y-2">
@@ -483,7 +597,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <PlayerAvatarBadge
                     nickname={nickname}
                     avatarColor={avatarColor}
-                    avatar={avatar}
+                    avatar={effectiveAvatar}
                     size="lg"
                   />
                   <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#FFBE0B] border-2 border-[#1E1B4B] flex items-center justify-center">
@@ -557,13 +671,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <AvatarEditorModal
           nickname={nickname}
           initialColor={avatarColor}
-          initialAvatar={avatar}
+          initialAvatar={editorInitialAvatar}
           onSave={({ avatarColor: nextColor, avatar: nextAvatar }) => {
             setAvatarColor(nextColor);
-            setAvatar(nextAvatar);
+            setCustomAvatar(nextAvatar);
             saveAvatar(nextAvatar);
+            setUseGooglePhoto(false);
+            saveUseGooglePhotoPreference(false);
           }}
           onClose={() => setShowAvatarEditor(false)}
+        />
+      )}
+
+      {showAccountModal && authUser && (
+        <AccountProfileModal
+          user={authUser}
+          avatarColor={avatarColor}
+          avatar={effectiveAvatar}
+          useGooglePhoto={useGooglePhoto && Boolean(googlePhotoUrl)}
+          hasGooglePicture={Boolean(googlePhotoUrl)}
+          onToggleGooglePhoto={handleToggleGooglePhoto}
+          onLogout={() => {
+            setShowAccountModal(false);
+            onLogout?.();
+          }}
+          onClose={() => setShowAccountModal(false)}
         />
       )}
     </div>

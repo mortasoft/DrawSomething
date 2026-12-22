@@ -1,0 +1,208 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export interface AccountStats {
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  totalPoints: number;
+  correctGuesses: number;
+  timesDrawing: number;
+  currentStreak: number;
+  maxStreak: number;
+}
+
+export interface AuthUserRecord {
+  id: number;
+  googleSub: string;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
+  createdAt: number;
+  updatedAt: number;
+  stats: AccountStats;
+}
+
+export interface GoogleProfileInput {
+  sub: string;
+  email: string;
+  name: string;
+  picture?: string | null;
+}
+
+interface UserRow {
+  id: number;
+  google_sub: string;
+  email: string;
+  name: string;
+  picture_url: string | null;
+  created_at: number;
+  updated_at: number;
+  matches_played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  total_points: number;
+  correct_guesses: number;
+  times_drawing: number;
+  current_streak: number;
+  max_streak: number;
+}
+
+export interface MatchStatDelta {
+  points: number;
+  correctGuesses: number;
+  timesDrawing: number;
+}
+
+export class AuthStore {
+  private readonly db: DatabaseSync;
+
+  constructor(databasePath: string) {
+    if (databasePath !== ':memory:') {
+      fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+    }
+    this.db = new DatabaseSync(databasePath);
+    if (databasePath !== ':memory:') {
+      this.db.exec('PRAGMA journal_mode = WAL;');
+    }
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        google_sub TEXT NOT NULL UNIQUE,
+        email TEXT NOT NULL,
+        name TEXT NOT NULL,
+        picture_url TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        matches_played INTEGER NOT NULL DEFAULT 0,
+        wins INTEGER NOT NULL DEFAULT 0,
+        draws INTEGER NOT NULL DEFAULT 0,
+        losses INTEGER NOT NULL DEFAULT 0,
+        total_points INTEGER NOT NULL DEFAULT 0,
+        correct_guesses INTEGER NOT NULL DEFAULT 0,
+        times_drawing INTEGER NOT NULL DEFAULT 0,
+        current_streak INTEGER NOT NULL DEFAULT 0,
+        max_streak INTEGER NOT NULL DEFAULT 0
+      );
+    `);
+  }
+
+  private rowToUser(row: UserRow): AuthUserRecord {
+    return {
+      id: Number(row.id),
+      googleSub: row.google_sub,
+      email: row.email,
+      name: row.name,
+      pictureUrl: row.picture_url,
+      createdAt: Number(row.created_at),
+      updatedAt: Number(row.updated_at),
+      stats: {
+        matchesPlayed: Number(row.matches_played),
+        wins: Number(row.wins),
+        draws: Number(row.draws),
+        losses: Number(row.losses),
+        totalPoints: Number(row.total_points),
+        correctGuesses: Number(row.correct_guesses),
+        timesDrawing: Number(row.times_drawing),
+        currentStreak: Number(row.current_streak),
+        maxStreak: Number(row.max_streak),
+      },
+    };
+  }
+
+  public upsertGoogleUser(profile: GoogleProfileInput): AuthUserRecord {
+    const now = Date.now();
+    const existing = this.db
+      .prepare('SELECT id FROM users WHERE google_sub = ?')
+      .get(profile.sub) as { id: number } | undefined;
+
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE users
+           SET email = ?, name = ?, picture_url = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .run(
+          profile.email,
+          profile.name,
+          profile.picture ?? null,
+          now,
+          existing.id
+        );
+      return this.getUserById(Number(existing.id))!;
+    }
+
+    const result = this.db
+      .prepare(
+        `INSERT INTO users (
+          google_sub, email, name, picture_url, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        profile.sub,
+        profile.email,
+        profile.name,
+        profile.picture ?? null,
+        now,
+        now
+      );
+    return this.getUserById(Number(result.lastInsertRowid))!;
+  }
+
+  public getUserById(id: number): AuthUserRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM users WHERE id = ?')
+      .get(id) as UserRow | undefined;
+    return row ? this.rowToUser(row) : null;
+  }
+
+  public recordMatchForUser(
+    userId: number,
+    outcome: 'win' | 'draw' | 'loss',
+    delta: MatchStatDelta
+  ): void {
+    const user = this.getUserById(userId);
+    if (!user) return;
+
+    const stats = user.stats;
+    const nextCurrentStreak = outcome === 'win' ? stats.currentStreak + 1 : 0;
+    const nextMaxStreak = Math.max(stats.maxStreak, nextCurrentStreak);
+
+    this.db
+      .prepare(
+        `UPDATE users
+         SET matches_played = ?,
+             wins = ?,
+             draws = ?,
+             losses = ?,
+             total_points = ?,
+             correct_guesses = ?,
+             times_drawing = ?,
+             current_streak = ?,
+             max_streak = ?,
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        stats.matchesPlayed + 1,
+        stats.wins + (outcome === 'win' ? 1 : 0),
+        stats.draws + (outcome === 'draw' ? 1 : 0),
+        stats.losses + (outcome === 'loss' ? 1 : 0),
+        stats.totalPoints + Math.max(0, Math.round(delta.points)),
+        stats.correctGuesses + Math.max(0, Math.round(delta.correctGuesses)),
+        stats.timesDrawing + Math.max(0, Math.round(delta.timesDrawing)),
+        nextCurrentStreak,
+        nextMaxStreak,
+        Date.now(),
+        userId
+      );
+  }
+
+  public close(): void {
+    this.db.close();
+  }
+}

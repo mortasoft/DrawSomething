@@ -37,12 +37,16 @@ export const PlayerAvatarBadge: React.FC<PlayerAvatarBadgeProps> = ({
   const initial = (nickname.trim()[0] || '?').toUpperCase();
   const isDrawing =
     avatar?.mode === 'drawing' && Boolean(avatar.imageData);
+  const isGooglePhoto =
+    avatar?.mode === 'google' && Boolean(avatar.photoUrl);
   const isIcon = avatar?.mode === 'icon' && Boolean(avatar.icon);
 
   return (
     <div
       className={`${SIZE_CLASSES[size]} border-[#1E1B4B] flex items-center justify-center text-white font-display font-bold shrink-0 overflow-hidden select-none ${className}`}
-      style={{ backgroundColor: isDrawing ? '#FFFFFF' : avatarColor }}
+      style={{
+        backgroundColor: isDrawing || isGooglePhoto ? '#FFFFFF' : avatarColor,
+      }}
     >
       {isDrawing ? (
         <img
@@ -50,6 +54,14 @@ export const PlayerAvatarBadge: React.FC<PlayerAvatarBadgeProps> = ({
           alt={nickname}
           className="w-full h-full object-cover block"
           draggable={false}
+        />
+      ) : isGooglePhoto ? (
+        <img
+          src={avatar!.photoUrl!}
+          alt={nickname}
+          className="w-full h-full object-cover block"
+          draggable={false}
+          referrerPolicy="no-referrer"
         />
       ) : isIcon ? (
         <span className={`${ICON_SCALE[size]} leading-none`}>{avatar!.icon}</span>

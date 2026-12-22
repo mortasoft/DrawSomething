@@ -23,6 +23,13 @@ export function loadSavedAvatar(): PlayerAvatar {
     ) {
       return { mode: 'drawing', icon: null, imageData: parsed.imageData };
     }
+    if (
+      parsed.mode === 'google' &&
+      typeof parsed.photoUrl === 'string' &&
+      parsed.photoUrl.startsWith('https://')
+    ) {
+      return { mode: 'google', icon: null, imageData: null, photoUrl: parsed.photoUrl };
+    }
   } catch {
     // Ignore storage parse errors
   }
@@ -37,4 +44,31 @@ export function saveAvatar(avatar: PlayerAvatar): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+const USE_GOOGLE_PHOTO_KEY = 'drawsomething_use_google_photo';
+
+export function loadUseGooglePhotoPreference(): boolean {
+  try {
+    return localStorage.getItem(USE_GOOGLE_PHOTO_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveUseGooglePhotoPreference(useGooglePhoto: boolean): void {
+  try {
+    localStorage.setItem(USE_GOOGLE_PHOTO_KEY, useGooglePhoto ? '1' : '0');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function makeGoogleAvatar(photoUrl: string): PlayerAvatar {
+  return {
+    mode: 'google',
+    icon: null,
+    imageData: null,
+    photoUrl,
+  };
 }

@@ -20,7 +20,9 @@ import {
   normalizeWord,
   validateWordInput,
 } from '@drawsomething/shared';
-import { RoomManager } from './roomManager.js';
+import { RoomManager, sanitizeAvatar } from './roomManager.js';
+import { AuthStore } from './authStore.js';
+import { GoogleAuthService, parseCookieHeader } from './googleAuth.js';
 import { createDrawServer } from './index.js';
 import { WordSelector, createRoomWordDeck } from './wordSelector.js';
 
@@ -2477,6 +2479,89 @@ test('Public matchmaking pairs two random players into a classic match with no s
     roomManager.dispose();
     await new Promise<void>((resolve) => io.close(() => resolve()));
   }
+});
+
+test('AuthStore persists Google users and accumulates match statistics', () => {
+  const store = new AuthStore(':memory:');
+  try {
+    const created = store.upsertGoogleUser({
+      sub: 'google-sub-1',
+      email: 'ana@example.com',
+      name: 'Ana',
+      picture: 'https://lh3.googleusercontent.com/a/photo',
+    });
+    assert.equal(created.email, 'ana@example.com');
+    assert.equal(created.stats.matchesPlayed, 0);
+
+    const updated = store.upsertGoogleUser({
+      sub: 'google-sub-1',
+      email: 'ana2@example.com',
+      name: 'Ana Actualizada',
+      picture: null,
+    });
+    assert.equal(updated.id, created.id);
+    assert.equal(updated.name, 'Ana Actualizada');
+    assert.equal(updated.pictureUrl, null);
+
+    store.recordMatchForUser(created.id, 'win', {
+      points: 420,
+      correctGuesses: 3,
+      timesDrawing: 2,
+    });
+    store.recordMatchForUser(created.id, 'win', {
+      points: 300,
+      correctGuesses: 1,
+      timesDrawing: 1,
+    });
+    store.recordMatchForUser(created.id, 'loss', {
+      points: 100,
+      correctGuesses: 0,
+      timesDrawing: 2,
+    });
+
+    const stats = store.getUserById(created.id)!.stats;
+    assert.equal(stats.matchesPlayed, 3);
+    assert.equal(stats.wins, 2);
+    assert.equal(stats.losses, 1);
+    assert.equal(stats.draws, 0);
+    assert.equal(stats.totalPoints, 820);
+    assert.equal(stats.correctGuesses, 4);
+    assert.equal(stats.timesDrawing, 5);
+    assert.equal(stats.currentStreak, 0);
+    assert.equal(stats.maxStreak, 2);
+  } finally {
+    store.close();
+  }
+});
+
+test('GoogleAuthService validates signed session cookies and Google avatars', () => {
+  const service = new GoogleAuthService({
+    clientId: 'client-id',
+    clientSecret: 'client-secret',
+    redirectUri: 'http://localhost:8088/api/auth/google/callback',
+    sessionSecret: 'test-session-secret',
+  });
+  assert.equal(service.isConfigured(), true);
+  assert.equal(service.getUserIdFromCookieHeader(undefined), null);
+  assert.deepEqual(parseCookieHeader('a=1; b=hola%20mundo'), {
+    a: '1',
+    b: 'hola mundo',
+  });
+
+  const googleAvatar = sanitizeAvatar({
+    mode: 'google',
+    photoUrl: 'https://lh3.googleusercontent.com/a/photo',
+  });
+  assert.equal(googleAvatar.mode, 'google');
+  assert.equal(
+    googleAvatar.photoUrl,
+    'https://lh3.googleusercontent.com/a/photo'
+  );
+  const badAvatar = sanitizeAvatar({
+    mode: 'google',
+    photoUrl: 'javascript:alert(1)',
+  });
+  assert.equal(badAvatar.mode, 'initial');
 });
 
 test('RoomManager uses host custom words, hides list from non-hosts, and sanitizes input', () => {

@@ -210,7 +210,7 @@ export const PublicMatchmakingScreen: React.FC<PublicMatchmakingScreenProps> = (
         <AvatarEditorModal
           nickname={nickname}
           initialColor={avatarColor}
-          initialAvatar={avatar}
+          initialAvatar={avatar?.mode === 'google' ? undefined : avatar}
           onSave={(result) => {
             onUpdateProfile({
               avatarColor: result.avatarColor,
