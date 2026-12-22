@@ -7,17 +7,15 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "tsx --test src/roomManager.test.ts src/admin.test.ts src/security.test.ts",
+    "test": "tsx --test src/roomManager.test.ts src/admin.test.ts src/security.test.ts src/httpSecurity.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@drawsomething/shared": "*",
-    "cors": "^2.8.5",
     "express": "^4.21.2",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.10",
     "socket.io-client": "^4.8.1",

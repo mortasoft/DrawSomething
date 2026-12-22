@@ -25,14 +25,16 @@ COPY shared/package.json ./shared/package.json
 COPY server/package.json ./server/package.json
 COPY client/package.json ./client/package.json
 
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev \
+  && apk add --no-cache su-exec
 
 COPY --from=builder /app/shared/dist ./shared/dist
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=builder /app/client/dist ./client/dist
 
-RUN mkdir -p /app/data
+COPY docker-entrypoint.sh ./docker-entrypoint.sh
 
 EXPOSE 3001
 
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
 CMD ["node", "server/dist/index.js"]

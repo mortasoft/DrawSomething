@@ -7,6 +7,12 @@ const OAUTH_STATE_COOKIE = 'drawsomething_oauth_state';
 const OAUTH_REDIRECT_COOKIE = 'drawsomething_oauth_redirect';
 const DEFAULT_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const OAUTH_STATE_TTL_SEC = 10 * 60;
+/** Exact matches only: browsers read variants such as `/\evil.com` as a host. */
+const LOGIN_REDIRECTS: readonly string[] = ['/', '/admin'];
+
+function safeLoginRedirect(raw: unknown): string {
+  return typeof raw === 'string' && LOGIN_REDIRECTS.includes(raw) ? raw : '/';
+}
 
 export interface GoogleAuthOptions {
   clientId?: string;
@@ -15,6 +21,7 @@ export interface GoogleAuthOptions {
   sessionSecret?: string;
   sessionTtlMs?: number;
   adminEmail?: string;
+  authStore?: AuthStore | null;
   fetchImpl?: typeof fetch;
 }
 
@@ -22,6 +29,8 @@ interface SessionTokenPayload {
   uid: number;
   exp: number;
   nonce: string;
+  /** User's session version at login. Absent in older tokens, meaning 0. */
+  ver?: number;
 }
 
 function toBase64Url(input: string | Buffer): string {
@@ -130,6 +139,7 @@ export class GoogleAuthService {
   private readonly sessionSecret: string;
   private readonly sessionTtlMs: number;
   private readonly adminEmail: string;
+  private readonly authStore: AuthStore | null;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: GoogleAuthOptions = {}) {
@@ -156,6 +166,7 @@ export class GoogleAuthService {
     )
       .trim()
       .toLowerCase();
+    this.authStore = options.authStore ?? null;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -187,6 +198,7 @@ export class GoogleAuthService {
       uid: userId,
       exp: Date.now() + this.sessionTtlMs,
       nonce: crypto.randomBytes(8).toString('hex'),
+      ver: this.authStore?.getSessionVersion(userId) ?? 0,
     };
     const encoded = toBase64Url(JSON.stringify(payload));
     return `${encoded}.${this.signSession(encoded)}`;
@@ -210,6 +222,12 @@ export class GoogleAuthService {
         return null;
       }
       if (Date.now() > parsed.exp) return null;
+      if (
+        this.authStore &&
+        this.authStore.getSessionVersion(parsed.uid) !== (parsed.ver ?? 0)
+      ) {
+        return null;
+      }
       return parsed.uid;
     } catch {
       return null;
@@ -223,7 +241,8 @@ export class GoogleAuthService {
     return this.verifySessionToken(token);
   }
 
-  public createRouter(authStore: AuthStore | null): express.Router {
+  public createRouter(): express.Router {
+    const authStore = this.authStore;
     const router = express.Router();
 
     router.get('/me', (req: Request, res: Response) => {
@@ -256,12 +275,7 @@ export class GoogleAuthService {
       }
       const state = crypto.randomBytes(24).toString('hex');
       const redirectUri = this.redirectUriFor(req);
-      const requestedRedirect =
-        typeof req.query.redirect === 'string' &&
-        req.query.redirect.startsWith('/') &&
-        !req.query.redirect.startsWith('//')
-          ? req.query.redirect.slice(0, 300)
-          : '/';
+      const requestedRedirect = safeLoginRedirect(req.query.redirect);
       const cookies = [
         `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; ${cookieAttributes(
           req,
@@ -286,11 +300,9 @@ export class GoogleAuthService {
 
     router.get('/google/callback', async (req: Request, res: Response) => {
       const cookiesBefore = parseCookieHeader(req.headers.cookie);
-      const requestedRedirect =
-        cookiesBefore[OAUTH_REDIRECT_COOKIE]?.startsWith('/') &&
-        !cookiesBefore[OAUTH_REDIRECT_COOKIE].startsWith('//')
-          ? cookiesBefore[OAUTH_REDIRECT_COOKIE]
-          : '/';
+      const requestedRedirect = safeLoginRedirect(
+        cookiesBefore[OAUTH_REDIRECT_COOKIE]
+      );
       const clearOAuthCookies = [
         `${OAUTH_STATE_COOKIE}=; ${cookieAttributes(req, 0)}`,
         `${OAUTH_REDIRECT_COOKIE}=; ${cookieAttributes(req, 0)}`,
@@ -355,6 +367,8 @@ export class GoogleAuthService {
     });
 
     router.post('/logout', (req: Request, res: Response) => {
+      const userId = this.getUserIdFromCookieHeader(req.headers.cookie);
+      if (userId) authStore?.revokeSessions(userId);
       res.setHeader('Set-Cookie', `${AUTH_COOKIE_NAME}=; ${cookieAttributes(req, 0)}`);
       res.json({ ok: true });
     });

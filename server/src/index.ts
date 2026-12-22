@@ -4,7 +4,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import cors from 'cors';
 import { Server, Socket } from 'socket.io';
 import {
   AckResult,
@@ -25,6 +24,12 @@ import { createAdminRouter } from './adminRoutes.js';
 import { WordStore } from './wordStore.js';
 import { AuthStore } from './authStore.js';
 import { GoogleAuthService } from './googleAuth.js';
+import {
+  handleHttpError,
+  isSameOrigin,
+  requireSameOrigin,
+  setSecurityHeaders,
+} from './httpGuard.js';
 import {
   TokenBucket,
   WindowLimiter,
@@ -78,7 +83,9 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   if (trustProxy) {
     app.set('trust proxy', 1);
   }
-  app.use(cors());
+  app.disable('x-powered-by');
+  app.use(setSecurityHeaders);
+  app.use('/api', requireSameOrigin);
   app.use(express.json());
 
   const wordStore =
@@ -96,6 +103,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     redirectUri: options.googleRedirectUri,
     sessionSecret: options.authSessionSecret,
     adminEmail,
+    authStore,
     fetchImpl: options.googleFetchImpl,
   });
   const adminAuth = new AdminAuth({
@@ -109,17 +117,15 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   });
 
   app.use('/api/admin', createAdminRouter(wordStore, adminAuth));
-  app.use('/api/auth', googleAuth.createRouter(authStore));
+  app.use('/api/auth', googleAuth.createRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ ok: false, error: 'Endpoint no encontrado.' });
   });
 
   const server = http.createServer(app);
   const io = new Server(server, {
-    cors: {
-      origin: '*',
-      methods: ['GET', 'POST'],
-    },
+    // CORS does not apply to WebSockets, so the origin is checked explicitly.
+    allowRequest: (req, callback) => callback(null, isSameOrigin(req)),
     maxHttpBufferSize: MAX_MESSAGE_BYTES,
     connectionStateRecovery: {
       maxDisconnectionDuration: 2 * 60 * 1000,
@@ -1268,6 +1274,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       res.sendFile(path.join(clientDistDir, 'index.html'));
     });
   }
+  app.use(handleHttpError);
 
   return {
     app,

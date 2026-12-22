@@ -20,11 +20,12 @@ export default defineConfig({
       '/socket.io': {
         target: 'http://localhost:3001',
         ws: true,
-        changeOrigin: true,
+        // Keep the browser's Host: the server compares it with Origin.
+        changeOrigin: false,
       },
       '/api': {
         target: 'http://localhost:3001',
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

@@ -85,9 +85,38 @@ export class AuthStore {
         correct_guesses INTEGER NOT NULL DEFAULT 0,
         times_drawing INTEGER NOT NULL DEFAULT 0,
         current_streak INTEGER NOT NULL DEFAULT 0,
-        max_streak INTEGER NOT NULL DEFAULT 0
+        max_streak INTEGER NOT NULL DEFAULT 0,
+        session_version INTEGER NOT NULL DEFAULT 0
       );
     `);
+    this.addSessionVersionColumn();
+  }
+
+  /** Upgrades databases created before sessions could be revoked. */
+  private addSessionVersionColumn(): void {
+    const columns = this.db.prepare('PRAGMA table_info(users)').all() as Array<{
+      name: string;
+    }>;
+    if (columns.some((column) => column.name === 'session_version')) return;
+    this.db.exec(
+      'ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0'
+    );
+  }
+
+  public getSessionVersion(userId: number): number | null {
+    const row = this.db
+      .prepare('SELECT session_version FROM users WHERE id = ?')
+      .get(userId) as { session_version: number } | undefined;
+    return row ? Number(row.session_version) : null;
+  }
+
+  /** Invalidates every session issued to the user so far, on all devices. */
+  public revokeSessions(userId: number): void {
+    this.db
+      .prepare(
+        'UPDATE users SET session_version = session_version + 1 WHERE id = ?'
+      )
+      .run(userId);
   }
 
   private rowToUser(row: UserRow): AuthUserRecord {
