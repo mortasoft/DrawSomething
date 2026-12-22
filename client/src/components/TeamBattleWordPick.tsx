@@ -57,7 +57,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
     : `Ronda ${turn.round}/${config.totalRounds}`;
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 short:p-2 sm:p-6 flex flex-col gap-3 short:gap-2 sm:gap-4">
+    <div className="min-h-[100dvh] w-full max-w-5xl mx-auto p-3 short:p-2 roomy:p-6 flex flex-col gap-3 short:gap-2 roomy:gap-4">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
@@ -85,7 +85,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
       </div>
 
       {/* Compact score strip */}
-      <div className="grid short:hidden grid-cols-2 gap-2 sm:gap-3">
+      <div className="grid short:hidden grid-cols-2 gap-2 roomy:gap-3">
         {([config.teams[0], config.teams[1]] as const).map((teamItem) => {
           const teamUi = TEAM_UI[teamItem.id];
           const summary = summaries[teamItem.id];
@@ -100,11 +100,11 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 >
                   {teamItem.id}
                 </span>
-                <span className="font-display font-bold text-sm sm:text-base truncate text-ink">
+                <span className="font-display font-bold text-sm roomy:text-base truncate text-ink">
                   {teamItem.name}
                 </span>
               </div>
-              <span className="font-display font-bold text-base sm:text-xl text-ink shrink-0">
+              <span className="font-display font-bold text-base roomy:text-xl text-ink shrink-0">
                 {summary.totalPoints}
                 <span className="text-xs font-extrabold text-slate-600 ml-1">
                   pts
@@ -116,10 +116,10 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
       </div>
 
       {!revealed ? (
-        <div className="flex-1 flex items-center justify-center sm:py-4">
-          <div className="arcade-card rounded-3xl p-5 short:p-4 sm:p-10 max-w-lg w-full text-center space-y-5 short:space-y-3 animate-pop-in">
+        <div className="flex-1 flex items-center justify-center roomy:py-4">
+          <div className="arcade-card rounded-3xl p-5 short:p-4 roomy:p-10 max-w-lg w-full text-center space-y-5 short:space-y-3 animate-pop-in">
             <div
-              className={`w-20 h-20 short:w-14 short:h-14 short:rounded-2xl mx-auto rounded-3xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow ${ui.solidBg}`}
+              className={`[@media(height<30rem)]:hidden w-20 h-20 short:w-14 short:h-14 short:rounded-2xl mx-auto rounded-3xl border-[3px] border-ink shadow-hard-4 flex items-center justify-center animate-float-slow ${ui.solidBg}`}
             >
               <Hand className="w-10 h-10 short:w-7 short:h-7 text-white" />
             </div>
@@ -135,7 +135,7 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 <Swords className="w-3.5 h-3.5" />
                 {team.name}
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink">
+              <h2 className="font-display text-2xl roomy:text-3xl font-bold text-ink">
                 Pasa el dispositivo a {turn.playerName}
               </h2>
               <p className="text-sm short:text-xs font-bold text-slate-600">
@@ -160,8 +160,8 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center sm:py-2">
-          <div className="arcade-card rounded-3xl p-4 short:p-2.5 sm:p-8 max-w-2xl w-full space-y-3 short:space-y-2 sm:space-y-5 animate-pop-in">
+        <div className="flex-1 flex items-center justify-center roomy:py-2">
+          <div className="arcade-card rounded-3xl p-4 short:p-2.5 roomy:p-8 max-w-2xl w-full space-y-3 short:space-y-2 roomy:space-y-5 animate-pop-in">
             <div className="text-center space-y-1.5">
               <div
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-ink text-xs font-extrabold uppercase tracking-wider ${ui.badge}`}
@@ -169,16 +169,16 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                 <Sparkles className="w-3.5 h-3.5" />
                 Turno de {turn.playerName} · {team.name}
               </div>
-              <h2 className="font-display text-xl sm:text-3xl font-bold text-ink">
+              <h2 className="font-display text-xl roomy:text-3xl font-bold text-ink">
                 Elige una palabra para dibujar
               </h2>
-              <p className="hidden sm:block text-sm font-bold text-slate-600">
+              <p className="hidden roomy:block text-sm font-bold text-slate-600">
                 Solo {turn.playerName} debe ver esta pantalla. Al elegir, la
                 palabra quedará oculta para que su equipo adivine en voz alta.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 sm:gap-4">
+            <div className="word-choices grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 roomy:gap-4">
               {choices.map((entry) => (
                 <WordChoiceCard
                   key={entry.normalized}
@@ -202,13 +202,13 @@ export const TeamBattleWordPick: React.FC<TeamBattleWordPickProps> = ({
                   ? 'Cambio de palabras usado'
                   : 'Cambiar palabras (1 por turno)'}
               </button>
-              <p className="hidden sm:block text-center text-xs font-bold text-slate-500">
+              <p className="hidden roomy:block text-center text-xs font-bold text-slate-500">
                 Puedes cambiar las 2 palabras una sola vez antes de elegir en
                 este turno.
               </p>
             </div>
 
-            <p className="hidden sm:block text-center text-xs font-bold text-slate-500">
+            <p className="hidden roomy:block text-center text-xs font-bold text-slate-500">
               Puntuación base: Fácil 100 pts · Difícil 200 pts · Bonus por
               velocidad hasta +100 pts · Bonus por detalle hasta +80 pts
             </p>

@@ -159,7 +159,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
             <span className="short:sr-only">{stylusOnly ? 'Solo lápiz' : 'Táctil + Lápiz'}</span>
           </button>
 
-          <div className="flex items-center gap-1.5 short:gap-1">
+          <div className="palette-history flex items-center gap-1.5 short:gap-1">
             <button
               type="button"
               disabled={!effectiveCanUndo}
@@ -279,7 +279,7 @@ export const ToolPalette: React.FC<ToolPaletteProps> = ({
           </div>
         ) : (
         <div className="flex items-center justify-between sm:justify-end gap-2">
-          <div className="flex items-center gap-1.5 short:gap-1 shrink-0">
+          <div className="palette-sizes flex items-center gap-1.5 short:gap-1 shrink-0">
             {QUICK_SIZES.map((s) => (
               <button
                 key={s}

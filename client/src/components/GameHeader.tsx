@@ -375,7 +375,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                 />
                 <div className="leading-tight min-w-0 flex-1 short:flex short:items-center short:justify-between short:gap-1.5">
                   <div className="flex items-center gap-1 text-xs font-extrabold min-w-0">
-                    <span className="truncate">{p.nickname}</span>
+                    <span className="game-header-name truncate">{p.nickname}</span>
                     {isDrawer && (
                       <Palette className="w-3.5 h-3.5 text-coral shrink-0" aria-label="Dibujante" />
                     )}
@@ -390,7 +390,7 @@ export const GameHeader: React.FC<GameHeaderProps> = ({
                     )}
                   </div>
                   <div className="font-display font-bold text-xs text-indigo-950 shrink-0">
-                    {p.score} pts
+                    {p.score}<span className="game-header-unit"> pts</span>
                   </div>
                 </div>
               </div>

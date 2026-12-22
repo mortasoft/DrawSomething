@@ -1106,8 +1106,8 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
 
   return (
     <div
-      className={`h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto max-w-7xl ${
-        fitsViewport ? 'game-screen lg:h-[100dvh]' : ''
+      className={`game-screen h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto max-w-7xl ${
+        fitsViewport ? 'lg:h-[100dvh]' : ''
       }`}
     >
       {confettiKey > 0 && (
@@ -1294,7 +1294,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
           {/* Canvas fits the remaining vertical space on mobile, always at 3:2 */}
           <div className={`play-area ${isSpectator ? '' : 'play-area--side'}`}>
           <div
-            className={`canvas-stage flex-1 min-h-[200px] sm:flex-none lg:flex-1 w-full mx-auto lg:max-w-none ${
+            className={`canvas-stage flex-1 min-h-[135px] sm:flex-none lg:flex-1 w-full mx-auto lg:max-w-none ${
               isSpectator && tvMode ? 'max-w-[1160px]' : 'max-w-[880px]'
             }`}
           >

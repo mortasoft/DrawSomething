@@ -302,7 +302,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
           </div>
 
           <div className="play-area play-area--side">
-          <div className="canvas-stage flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
+          <div className="canvas-stage flex-1 min-h-[135px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
             <div className="canvas-fit">
               <DrawingCanvas
                 roundKey={stepKey}
@@ -342,7 +342,7 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
         </div>
       ) : (
         <div className="side-layout flex-1 min-h-0 flex flex-col gap-3 max-w-3xl w-full mx-auto">
-          <div className="canvas-stage flex-1 min-h-[200px] sm:flex-none lg:flex-1 w-full">
+          <div className="canvas-stage flex-1 min-h-[135px] sm:flex-none lg:flex-1 w-full">
           <div className="canvas-fit rounded-3xl border-[3px] border-ink shadow-hard-6 overflow-hidden bg-white aspect-[6/5]">
             <canvas
               ref={guessCanvasRef}

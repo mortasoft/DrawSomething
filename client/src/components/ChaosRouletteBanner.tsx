@@ -62,7 +62,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
 
   if (compact) {
     return (
-      <div className="w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
+      <div className="chaos-hud w-full max-w-[880px] mx-auto px-3 py-1.5 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-amber-50 to-sky-50 border-2 border-ink flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shrink-0">
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded-full bg-grape text-white border border-ink font-display text-xs uppercase">
             🎲 Caos
@@ -91,7 +91,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border-[3px] border-ink p-2.5 short:p-1.5 sm:p-4 text-center space-y-1 short:space-y-0 sm:space-y-2 transition-colors ${
+      className={`chaos-roulette rounded-2xl border-[3px] border-ink p-2.5 short:p-1.5 roomy:p-4 text-center space-y-1 short:space-y-0 roomy:space-y-2 transition-colors ${
         settled
           ? 'bg-gradient-to-r from-amber-100 via-fuchsia-50 to-sky-100 animate-pop-in'
           : 'bg-indigo-50'
@@ -102,7 +102,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
       </div>
       <div className="flex items-center justify-center gap-2.5">
         <span className="text-3xl leading-none">{current.emoji}</span>
-        <span className="font-display font-bold text-xl sm:text-2xl text-ink">
+        <span className="font-display font-bold text-xl roomy:text-2xl text-ink">
           {current.label}
         </span>
         {settled &&
@@ -115,7 +115,7 @@ export const ChaosRouletteBanner: React.FC<ChaosRouletteBannerProps> = ({
             />
           ))}
       </div>
-      <p className="text-xs sm:text-sm font-bold text-slate-700">
+      <p className="text-xs roomy:text-sm font-bold text-slate-700">
         {settled ? current.shortRule : 'Preparando regla sorpresa...'}
       </p>
     </div>

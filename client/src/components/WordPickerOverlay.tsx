@@ -29,7 +29,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
 
   if (!isPrimaryDrawer) {
     return (
-      <div className="arcade-card rounded-3xl p-6 short:p-4 sm:p-12 max-w-lg w-full mx-auto text-center space-y-5 short:space-y-3 animate-pop-in">
+      <div className="arcade-card rounded-3xl p-6 short:p-4 roomy:p-12 max-w-lg w-full mx-auto text-center space-y-5 short:space-y-3 animate-pop-in">
         {showChaosBanner && state.chaosModifier && (
           <ChaosRouletteBanner
             roundKey={roundKey}
@@ -41,7 +41,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
           <Brush className="w-10 h-10 short:w-7 short:h-7 text-ink" />
         </div>
         <div className="space-y-2">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold">
+          <h2 className="font-display text-2xl roomy:text-3xl font-bold">
             {isCoDrawer
               ? '¡Te toca dibujar en equipo!'
               : isSpectator
@@ -73,15 +73,15 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
   const usingExtraReroll = state.rerollUsed && extraRerollsRemaining > 0;
 
   return (
-    <div className="arcade-card rounded-3xl p-4 short:p-2.5 sm:p-8 max-w-2xl w-full mx-auto space-y-3 short:space-y-2 sm:space-y-6 animate-pop-in">
+    <div className="word-picker arcade-card rounded-3xl p-4 short:p-2.5 roomy:p-8 max-w-2xl w-full mx-auto space-y-3 short:space-y-2 roomy:space-y-6 animate-pop-in">
       <div className="text-center space-y-1.5">
         <div className="inline-flex short:hidden items-center gap-1.5 px-3 py-1 rounded-full bg-coral text-ink border-2 border-ink text-xs font-extrabold uppercase tracking-wider">
           <Sparkles className="w-3.5 h-3.5" /> Tu turno de dibujar
         </div>
-        <h2 className="font-display text-xl sm:text-3xl font-bold">
+        <h2 className="font-display text-xl roomy:text-3xl font-bold">
           Elige una palabra para dibujar
         </h2>
-        <p className="hidden sm:block text-sm font-bold text-slate-600">
+        <p className="hidden roomy:block text-sm font-bold text-slate-600">
           Las palabras difíciles otorgan el doble de puntos base.
         </p>
       </div>
@@ -94,7 +94,7 @@ export const WordPickerOverlay: React.FC<WordPickerOverlayProps> = ({
         />
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 sm:gap-4">
+      <div className="word-choices grid grid-cols-1 sm:grid-cols-2 gap-3 short:gap-2 roomy:gap-4">
         {choices.map((entry) => (
           <WordChoiceCard
             key={entry.normalized}

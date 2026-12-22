@@ -105,7 +105,7 @@ export const GameQuickInteractions: React.FC<GameQuickInteractionsProps> = ({
       {/* Reactions + quick chat trigger */}
       <div
         ref={menuRef}
-        className="absolute top-2 right-2 z-30 flex flex-col items-end gap-2 pointer-events-none"
+        className="reaction-menu absolute top-2 right-2 z-30 flex flex-col items-end gap-2 pointer-events-none"
       >
         <button
           type="button"

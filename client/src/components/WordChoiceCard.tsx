@@ -18,7 +18,7 @@ export const WordChoiceCard: React.FC<WordChoiceCardProps> = ({
     <button
       type="button"
       onClick={onPick}
-      className={`arcade-btn w-full rounded-2xl sm:rounded-3xl px-3 py-2.5 short:py-1.5 sm:p-5 text-left flex flex-col justify-between gap-1 short:gap-0 sm:gap-4 cursor-pointer ${
+      className={`arcade-btn w-full rounded-2xl roomy:rounded-3xl px-3 py-2.5 short:py-1.5 roomy:p-5 text-left flex flex-col justify-between gap-1 short:gap-0 roomy:gap-4 cursor-pointer ${
         isEasy
           ? 'bg-gradient-to-b from-emerald-50 to-white'
           : 'bg-gradient-to-b from-amber-50 to-white'
@@ -38,14 +38,14 @@ export const WordChoiceCard: React.FC<WordChoiceCardProps> = ({
         </span>
       </div>
 
-      <div className="w-full sm:py-2 text-center">
+      <div className="w-full roomy:py-2 text-center">
         <FitWord word={entry.word} />
-        <div className="text-xs font-extrabold text-slate-600 sm:mt-1 uppercase tracking-wider">
+        <div className="text-xs font-extrabold text-slate-600 roomy:mt-1 uppercase tracking-wider">
           {entry.category} · {entry.normalized.length} letras
         </div>
       </div>
 
-      <div className="hidden sm:block w-full py-2 rounded-xl bg-ink text-white font-display font-bold text-center text-sm">
+      <div className="hidden roomy:block w-full py-2 rounded-xl bg-ink text-white font-display font-bold text-center text-sm">
         Dibujar esta palabra
       </div>
     </button>
