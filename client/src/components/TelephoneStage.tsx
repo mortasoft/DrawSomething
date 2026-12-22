@@ -158,9 +158,20 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
   const totalPlayers = state.players.length;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3 w-full max-w-4xl mx-auto">
+    <div className={`flex-1 min-h-0 flex flex-col gap-3 w-full mx-auto ${
+        !isSpectator && !task.submitted && task.kind === 'draw'
+          ? 'max-w-4xl lg:max-w-none'
+          : 'max-w-4xl'
+      }`}>
       {/* Step Header + Player Readiness */}
-      <div className="arcade-card-sm rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 bg-white/95">
+      <div
+        className={`arcade-card-sm rounded-2xl p-3 sm:p-4 flex-wrap items-center justify-between gap-2 bg-white/95 ${
+          // On mobile the header already shows the step; leave the room to the canvas
+          !isSpectator && !task.submitted && task.kind === 'draw'
+            ? 'hidden sm:flex'
+            : 'flex'
+        }`}
+      >
         <div className="flex items-center gap-2 flex-wrap">
           <span className="px-3 py-1 rounded-full bg-[#8338EC] text-white border-2 border-[#1E1B4B] font-display font-bold text-xs uppercase">
             📞 Paso {task.stepIndex + 1} de {task.totalSteps}
@@ -287,20 +298,23 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
             </button>
           </div>
 
-          <div className="relative flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] mx-auto flex">
-            <DrawingCanvas
-              roundKey={stepKey}
-              isDrawer
-              localOnly
-              tool={tool}
-              color={color}
-              size={size}
-              stylusOnly={stylusOnly}
-              onStylusDetected={onStylusDetected}
-              operations={localOps}
-              onStrokeCommit={commitLocalOp}
-              onFill={commitLocalOp}
-            />
+          <div className="play-area play-area--side">
+          <div className="canvas-stage flex-1 min-h-[200px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
+            <div className="canvas-fit">
+              <DrawingCanvas
+                roundKey={stepKey}
+                isDrawer
+                localOnly
+                tool={tool}
+                color={color}
+                size={size}
+                stylusOnly={stylusOnly}
+                onStylusDetected={onStylusDetected}
+                operations={localOps}
+                onStrokeCommit={commitLocalOp}
+                onFill={commitLocalOp}
+              />
+            </div>
           </div>
 
           <div className="w-full max-w-[880px] mx-auto shrink-0">
@@ -321,9 +335,10 @@ export const TelephoneStage: React.FC<TelephoneStageProps> = ({
               onClear={() => commitLocalOp(createClearOp())}
             />
           </div>
+          </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col gap-3 max-w-3xl w-full mx-auto">
+        <div className="flex-1 min-h-0 flex flex-col gap-3 max-w-3xl lg:max-w-[min(48rem,calc((100dvh-20rem)*1.5))] w-full mx-auto">
           <div className="rounded-3xl border-[3px] border-[#1E1B4B] shadow-[0_6px_0_#1E1B4B] overflow-hidden bg-white aspect-[3/2]">
             <canvas
               ref={guessCanvasRef}

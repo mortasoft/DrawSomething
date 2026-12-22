@@ -331,7 +331,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
   const isInteracting = isPaused || confirmAction !== null || externalPaused;
 
   return (
-    <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] w-full max-w-6xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
+    <div className="h-[100dvh] sm:h-auto sm:min-h-[100dvh] lg:h-[100dvh] w-full max-w-7xl mx-auto p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
         <div className="flex items-center gap-2">
@@ -516,22 +516,25 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
       </div>
 
       {/* Canvas */}
-      <div className="relative flex-1 min-h-[160px] sm:flex-none w-full max-w-[880px] mx-auto flex">
-        <DrawingCanvas
-          roundKey={`team-battle-${turn.index}-${turn.playerName}`}
-          isDrawer={!isInteracting}
-          locked={isInteracting}
-          localOnly
-          tool={tool}
-          color={color}
-          size={size}
-          stylusOnly={stylusOnly}
-          onStylusDetected={onStylusDetected}
-          operations={operations}
-          onStrokeCommit={commitLocalOp}
-          onFill={commitLocalOp}
-          onLocalLiveStroke={onLiveStrokeChange}
-        />
+      <div className="play-area play-area--side">
+      <div className="canvas-stage flex-1 min-h-[240px] sm:flex-none w-full max-w-[880px] lg:max-w-none mx-auto">
+        <div className="canvas-fit">
+          <DrawingCanvas
+            roundKey={`team-battle-${turn.index}-${turn.playerName}`}
+            isDrawer={!isInteracting}
+            locked={isInteracting}
+            localOnly
+            tool={tool}
+            color={color}
+            size={size}
+            stylusOnly={stylusOnly}
+            onStylusDetected={onStylusDetected}
+            operations={operations}
+            onStrokeCommit={commitLocalOp}
+            onFill={commitLocalOp}
+            onLocalLiveStroke={onLiveStrokeChange}
+          />
+        </div>
       </div>
 
       {/* Tool palette */}
@@ -552,6 +555,7 @@ export const TeamBattleDrawStage: React.FC<TeamBattleDrawStageProps> = ({
           onRedo={handleRedo}
           onClear={() => commitLocalOp(createClearOp())}
         />
+      </div>
       </div>
 
       {/* Pause / privacy screen */}

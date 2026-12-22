@@ -32,16 +32,88 @@
   display: none;
 }
 
-.arcade-card {
-  background: #ffffff;
-  border: 3px solid #1e1b4b;
-  box-shadow: 0 6px 0 #1e1b4b;
+/* In the components layer so Tailwind utilities (bg-*, border-*) can override them */
+@layer components {
+  .arcade-card {
+    background: #ffffff;
+    border: 3px solid #1e1b4b;
+    box-shadow: 0 6px 0 #1e1b4b;
+  }
+
+  .arcade-card-sm {
+    background: #ffffff;
+    border: 3px solid #1e1b4b;
+    box-shadow: 0 4px 0 #1e1b4b;
+  }
 }
 
-.arcade-card-sm {
-  background: #ffffff;
-  border: 3px solid #1e1b4b;
-  box-shadow: 0 4px 0 #1e1b4b;
+/*
+ * Drawing stage: on mobile it takes the leftover height and the canvas fits
+ * inside it at a fixed 3:2 ratio, so drawings look the same on every device.
+ */
+.canvas-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.canvas-fit {
+  position: relative;
+  width: 100%;
+}
+
+@media (width < 40rem) {
+  .canvas-stage {
+    container-type: size;
+    /* Keeps the reactions menu above the controls below the canvas */
+    position: relative;
+    z-index: 10;
+  }
+
+  .canvas-fit {
+    width: min(100cqw, calc(150cqh - 9px));
+  }
+}
+
+/* Canvas + controls: stacked by default, side by side on wide screens */
+.play-area {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (width >= 40rem) {
+  .play-area {
+    gap: 0.75rem;
+  }
+}
+
+@media (width >= 64rem) {
+  .play-area--side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
+    grid-template-rows: minmax(20rem, 1fr);
+    align-items: start;
+  }
+
+  /* Line the canvas up with the header when height is the limit */
+  .play-area--side .canvas-stage {
+    justify-content: flex-start;
+  }
+
+  /* The canvas takes the height that is left so the round fits on screen */
+  .canvas-stage {
+    container-type: size;
+    align-items: flex-start;
+    height: 100%;
+    min-height: 20rem;
+  }
+
+  .canvas-fit {
+    width: min(100cqw, calc(150cqh - 9px));
+  }
 }
 
 .arcade-btn {
@@ -114,7 +186,7 @@
 }
 
 .animate-pop-in {
-  animation: popIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: popIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .animate-shake-x {
@@ -321,5 +393,10 @@ textarea:focus-visible,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Reactions carry information: keep them visible, with the gentler keyframes */
+  .reaction-float {
+    animation-duration: 2.2s !important;
   }
 }

@@ -218,7 +218,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto lg:w-full lg:grid lg:grid-cols-2">
           <button
             type="button"
             disabled={!canUseBomb}
@@ -237,7 +237,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             onClick={handleShuffleTiles}
             title="Mezclar orden de las letras (Espacio)"
             aria-label="Mezclar letras"
-            className="arcade-btn min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-indigo-100 text-indigo-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            className="arcade-btn justify-center min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-indigo-100 text-indigo-950 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
             <Shuffle className="w-4 h-4" />
             <span className="hidden sm:inline">Mezclar</span>
@@ -247,7 +247,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
             onClick={clearSlots}
             title="Limpiar letras (Esc)"
             aria-label="Limpiar letras colocadas"
-            className="arcade-btn min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
+            className="arcade-btn justify-center min-h-[44px] px-3 sm:px-2.5 py-2 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-xs flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span className="hidden sm:inline">Limpiar</span>
@@ -264,7 +264,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
         </div>
       </div>
 
-      <div className="hidden sm:flex items-center justify-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-400">
+      <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
         <span>Teclado:</span>
         <span>Letras para colocar</span>
         <span>·</span>
@@ -280,7 +280,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
         role="group"
         aria-label={`Palabra de ${wordLength} letras`}
         aria-live="polite"
-        className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2.5 py-0.5 sm:py-1 ${wrongFlash ? 'animate-shake-x' : ''
+        className={`flex flex-wrap items-center justify-center gap-1 sm:gap-2.5 lg:gap-1.5 py-0.5 sm:py-1 ${wrongFlash ? 'animate-shake-x' : ''
           }`}
       >
         {placedTileIds.map((tileId, idx) => {
@@ -296,7 +296,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
                   ? `Quitar letra ${tile.letter} de la posición ${idx + 1}`
                   : `Posición ${idx + 1} vacía`
               }
-              className={`w-10 h-12 sm:w-12 sm:h-14 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl font-bold transition-all ${wrongFlash
+              className={`w-10 h-12 sm:w-12 sm:h-14 lg:w-10 lg:h-12 rounded-xl flex items-center justify-center font-display text-xl sm:text-3xl lg:text-2xl font-bold transition-all ${wrongFlash
                   ? 'bg-rose-400 text-white border-[3px] border-[#1E1B4B]'
                   : tile
                     ? 'scrabble-tile cursor-pointer animate-pop-in'
@@ -321,7 +321,7 @@ export const ScrabbleRack: React.FC<ScrabbleRackProps> = ({
       {/* 12 Scrambled Scrabble Tiles */}
           <div
             key={`rack-${shuffleCount}`}
-            className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 sm:gap-2 max-w-3xl mx-auto"
+            className="grid grid-cols-6 sm:grid-cols-12 lg:grid-cols-6 gap-1.5 sm:gap-2 max-w-3xl mx-auto"
           >
             {orderedTiles.map((tile) => {
               const isPlaced = usedSet.has(tile.id);

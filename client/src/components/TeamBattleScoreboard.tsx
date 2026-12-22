@@ -252,7 +252,7 @@ export const TeamBattleScoreboard: React.FC<TeamBattleScoreboardProps> = ({
             <div
               key={teamItem.id}
               className={`arcade-card rounded-3xl p-4 sm:p-5 space-y-3 ${teamUi.softBg} ${
-                isNext ? 'ring-4 ring-[#FFBE0B]' : ''
+                isNext ? 'ring-4 ring-[#FFBE0B] shadow-[0_6px_0_#1E1B4B]' : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2">

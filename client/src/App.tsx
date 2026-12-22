@@ -1084,10 +1084,17 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
     ? roomState.players.find((p) => p.id === roomState.drawerIds[1])
     : null;
 
+  // Phases with a drawing canvas are sized to the viewport on wide screens
+  const fitsViewport = isTelephonePhase
+    ? !isSpectator &&
+      roomState.telephoneTask?.kind === 'draw' &&
+      !roomState.telephoneTask.submitted
+    : roomState.phase !== 'choosing_word';
+
   return (
     <div
-      className={`h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto ${
-        isSpectator && tvMode ? 'max-w-[1280px]' : 'max-w-6xl'
+      className={`h-[100dvh] sm:h-auto sm:min-h-[100dvh] p-1.5 sm:p-4 flex flex-col gap-2 sm:gap-3 mx-auto max-w-7xl ${
+        fitsViewport ? 'lg:h-[100dvh]' : ''
       }`}
     >
       {confettiKey > 0 && (
@@ -1271,46 +1278,49 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
             </div>
           )}
 
-          {/* Canvas expands to fill all remaining vertical space on mobile */}
+          {/* Canvas fits the remaining vertical space on mobile, always at 3:2 */}
+          <div className={`play-area ${isSpectator ? '' : 'play-area--side'}`}>
           <div
-            className={`relative flex-1 min-h-[200px] sm:flex-none w-full mx-auto flex ${
+            className={`canvas-stage flex-1 min-h-[200px] sm:flex-none lg:flex-1 w-full mx-auto lg:max-w-none ${
               isSpectator && tvMode ? 'max-w-[1160px]' : 'max-w-[880px]'
             }`}
           >
-            <DrawingCanvas
-              roundKey={roundKey}
-              isDrawer={canDrawNow}
-              tool={tool}
-              color={forcedColor ?? color}
-              size={size}
-              stylusOnly={stylusOnly}
-              locked={canvasLocked}
-              lockMessage={canvasLockMessage}
-              forcedColor={forcedColor}
-              forcedSize={isChaosGiantBrush ? CHAOS_GIANT_BRUSH_SIZE : null}
-              mirrorHorizontal={isDrawer && isChaosMirror}
-              rotateView180={!isDrawer && isChaosUpsideDown}
-              hideCommitted={isDrawer && isChaosBlindInk}
-              maxInkRemaining={isLimitedInk ? Math.max(0, inkBudget - roomState.inkUsed) : null}
-              maxInkRefund={isLimitedInk ? roomState.inkUsed : null}
-              onLiveInkChange={isLimitedInk ? setLiveStrokeInk : undefined}
-              onStylusDetected={handleStylusDetected}
-              operations={roomState.operations}
-              onStrokeCommit={(op: StrokeOperation) => {
-                void commitDrawOp('draw:stroke_commit', op);
-              }}
-              onFill={(op: FillOperation) => {
-                void commitDrawOp('draw:fill', op);
-              }}
-            />
-            <GameQuickInteractions
-              onSendReaction={(emoji) =>
-                void emitWithAck('reaction:send', { emoji })
-              }
-              onSendMessage={(messageId) =>
-                void emitWithAck('chat:send', { messageId })
-              }
-            />
+            <div className="canvas-fit">
+              <DrawingCanvas
+                roundKey={roundKey}
+                isDrawer={canDrawNow}
+                tool={tool}
+                color={forcedColor ?? color}
+                size={size}
+                stylusOnly={stylusOnly}
+                locked={canvasLocked}
+                lockMessage={canvasLockMessage}
+                forcedColor={forcedColor}
+                forcedSize={isChaosGiantBrush ? CHAOS_GIANT_BRUSH_SIZE : null}
+                mirrorHorizontal={isDrawer && isChaosMirror}
+                rotateView180={!isDrawer && isChaosUpsideDown}
+                hideCommitted={isDrawer && isChaosBlindInk}
+                maxInkRemaining={isLimitedInk ? Math.max(0, inkBudget - roomState.inkUsed) : null}
+                maxInkRefund={isLimitedInk ? roomState.inkUsed : null}
+                onLiveInkChange={isLimitedInk ? setLiveStrokeInk : undefined}
+                onStylusDetected={handleStylusDetected}
+                operations={roomState.operations}
+                onStrokeCommit={(op: StrokeOperation) => {
+                  void commitDrawOp('draw:stroke_commit', op);
+                }}
+                onFill={(op: FillOperation) => {
+                  void commitDrawOp('draw:fill', op);
+                }}
+              />
+              <GameQuickInteractions
+                onSendReaction={(emoji) =>
+                  void emitWithAck('reaction:send', { emoji })
+                }
+                onSendMessage={(messageId) =>
+                  void emitWithAck('chat:send', { messageId })
+                }
+              />
+            </div>
           </div>
 
           {/* Bottom Controls: ToolPalette (Drawer), Spectator/TV Bar, or ScrabbleRack (Guesser) */}
@@ -1455,6 +1465,7 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
                 onGiveUp={() => void emitWithAck('guess:give_up')}
               />
             )}
+          </div>
           </div>
         </div>
       )}

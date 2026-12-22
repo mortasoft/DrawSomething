@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Clock,
   Copy,
   Crown,
@@ -77,6 +78,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const [copiedType, setCopiedType] = useState<'code' | 'link' | 'tv' | null>(null);
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showGuestDetails, setShowGuestDetails] = useState(false);
   const [customDraft, setCustomDraft] = useState<string | null>(null);
   const isSpectator = state.meRole === 'spectator';
   const mePlayer = state.players.find((p) => p.id === state.meId);
@@ -133,6 +136,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     },
   ];
 
+  const activeMode = GAME_MODES.find((m) => m.id === state.settings.gameMode);
+
   const copyText = async (text: string, type: 'code' | 'link' | 'tv') => {
     soundFX.playCopy();
     try {
@@ -161,6 +166,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     : state.availableCategories
         .filter((c) => selectedSet.has(c.name))
         .reduce((sum, c) => sum + c.total, 0);
+
+  const settingsSummary = [
+    `${activeMode?.emoji ?? ''} ${activeMode?.label ?? ''}`,
+    state.settings.gameMode === 'telephone'
+      ? `${state.players.length >= 4 ? 5 : 3} pasos`
+      : `${state.settings.totalRounds} rondas`,
+    `${state.settings.turnDurationSec}s por turno`,
+    state.settings.language === 'es' ? 'Español' : 'English',
+    state.settings.customWordsCount >= 2
+      ? `${state.settings.customWordsCount} palabras propias`
+      : isAllCategories
+        ? 'Todas las categorías'
+        : `${selectedSet.size} categorías`,
+  ];
 
   const visiblePacks = THEME_PACKS[state.settings.language].filter(
     (pack) =>
@@ -230,10 +249,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 soundFX.playBack();
                 onLeave();
               }}
-              className="arcade-btn px-4 py-2 rounded-xl bg-white text-sm font-extrabold flex items-center gap-2 cursor-pointer"
+              aria-label="Salir de la sala"
+              className="arcade-btn min-w-[44px] min-h-[44px] justify-center px-2.5 sm:px-4 py-2 rounded-xl bg-white text-sm font-extrabold flex items-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              Salir
+              <span className="hidden sm:inline">Salir</span>
             </button>
           </div>
         </div>
@@ -312,7 +332,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                               return (
                                 <div
                                   key={slotIdx}
-                                  className={`arcade-card-sm rounded-3xl p-5 border-dashed flex items-center gap-4 ${isOptional ? 'bg-white/60' : 'bg-white/80'
+                                  className={`arcade-card-sm rounded-3xl p-5 border-dashed flex items-center gap-4 ${isOptional ? 'bg-slate-100' : 'bg-white'
                                     }`}
                                 >
                                   <div
@@ -505,6 +525,37 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                 )}
                               </div>
 
+                              {!isHost && (
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {settingsSummary.map((item) => (
+                                      <span
+                                        key={item}
+                                        className="px-3 py-1.5 rounded-xl bg-indigo-50 border-2 border-[#1E1B4B] text-xs font-extrabold text-indigo-950"
+                                      >
+                                        {item}
+                                      </span>
+                                    ))}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    aria-expanded={showGuestDetails}
+                                    onClick={() => {
+                                      soundFX.playButtonClick();
+                                      setShowGuestDetails((v) => !v);
+                                    }}
+                                    className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-900 cursor-pointer"
+                                  >
+                                    <ChevronDown
+                                      className={`w-4 h-4 transition-transform ${showGuestDetails ? 'rotate-180' : ''}`}
+                                    />
+                                    {showGuestDetails ? 'Ocultar detalles' : 'Ver todos los ajustes'}
+                                  </button>
+                                </div>
+                              )}
+
+                              {(isHost || showGuestDetails) && (
+                              <>
                               {/* Game Mode Selector */}
                               <div className="space-y-2.5">
                                 <div className="text-xs font-extrabold uppercase text-slate-600">
@@ -751,7 +802,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                   </div>
                                 </div>
 
-                                {state.settings.gameMode !== 'telephone' && (
+                                {showAdvanced && state.settings.gameMode !== 'telephone' && (
                                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t-2 border-slate-100">
                                     <div className="space-y-2">
                                       <div className="text-xs font-extrabold uppercase text-slate-600">
@@ -988,7 +1039,32 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     )}
                                 </div>
 
+                                <button
+                                  type="button"
+                                  aria-expanded={showAdvanced}
+                                  onClick={() => {
+                                    soundFX.playButtonClick();
+                                    setShowAdvanced((v) => !v);
+                                  }}
+                                  className="w-full min-h-[44px] px-4 py-2 rounded-2xl border-2 border-[#1E1B4B] bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3 cursor-pointer"
+                                >
+                                  <span>
+                                    <span className="block font-display font-bold text-sm">
+                                      Más ajustes
+                                    </span>
+                                    <span className="block text-xs font-bold text-slate-600">
+                                      {state.settings.gameMode === 'telephone'
+                                        ? 'Palabras personalizadas'
+                                        : 'Avance de ronda, cambios extra, bonus y palabras propias'}
+                                    </span>
+                                  </span>
+                                  <ChevronDown
+                                    className={`w-5 h-5 shrink-0 transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
+                                  />
+                                </button>
+
                                 {/* Custom words */}
+                                {showAdvanced && (
                                 <div className="space-y-2 pt-2 border-t-2 border-slate-100">
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="text-xs font-extrabold uppercase text-slate-600 flex items-center gap-1.5">
@@ -1054,8 +1130,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                     )
                                   )}
                                 </div>
+                                )}
+                              </>
+                              )}
+                              </div>
 
-                                <div className="pt-2">
+                              {/* Start action: always reachable at the bottom of the screen */}
+                                <div className="sticky bottom-3 z-30 arcade-card-sm rounded-3xl p-2">
                                   {isHost ? (
                                     <button
                                       type="button"
@@ -1064,7 +1145,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                                         soundFX.playConfirm();
                                         onStartGame();
                                       }}
-                                      className="arcade-btn w-full py-4 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
+                                      className="arcade-btn w-full min-h-[52px] px-3 py-3 rounded-2xl bg-[#06D6A0] text-[#1E1B4B] font-display font-bold text-lg sm:text-xl flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                       <Play className="w-6 h-6 fill-current" />
                                       {readyToStart
@@ -1074,12 +1155,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     : 'Esperando al menos 2 jugadores...'}
                                     </button>
                                   ) : (
-                                    <div className="w-full py-3.5 rounded-2xl bg-indigo-50 border-[2.5px] border-[#1E1B4B] text-center font-extrabold text-indigo-950">
+                                    <div className="w-full px-3 py-3 rounded-2xl bg-indigo-50 text-center text-sm sm:text-base font-extrabold text-indigo-950">
                                       Esperando a que {state.players[0]?.nickname} inicie la partida...
                                     </div>
                                   )}
                                 </div>
-                              </div>
                             </div>
                             {showAvatarEditor && meMember && (
                               <AvatarEditorModal
