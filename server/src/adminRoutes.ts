@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Language, WordDifficulty, WordInput } from '@drawsomething/shared';
 import { AdminAuth, AdminRequest } from './adminAuth.js';
+import type { AuthStore } from './authStore.js';
 import { WordStore } from './wordStore.js';
 
 function parseLanguage(raw: unknown): Language | undefined {
@@ -16,7 +17,8 @@ function parseDifficulty(raw: unknown): WordDifficulty | undefined {
  */
 export function createAdminRouter(
   wordStore: WordStore,
-  adminAuth: AdminAuth
+  adminAuth: AdminAuth,
+  authStore: AuthStore | null = null
 ): express.Router {
   const router = express.Router();
 
@@ -36,6 +38,13 @@ export function createAdminRouter(
           }
         : null,
     });
+  });
+
+  router.get('/matchmaking-logs', (req, res) => {
+    const rawLimit =
+      typeof req.query.limit === 'string' ? Number(req.query.limit) : 200;
+    const logs = authStore ? authStore.listMatchmakingLogs(rawLimit) : [];
+    res.json({ ok: true, logs });
   });
 
   router.get('/words', (req, res) => {

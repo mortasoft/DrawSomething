@@ -57,6 +57,13 @@ export interface MatchStatDelta {
   timesDrawing: number;
 }
 
+export interface MatchmakingLogEntry {
+  id: number;
+  timestamp: number;
+  nickname: string;
+  matched: boolean;
+}
+
 export class AuthStore {
   private readonly db: DatabaseSync;
 
@@ -88,6 +95,15 @@ export class AuthStore {
         max_streak INTEGER NOT NULL DEFAULT 0,
         session_version INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS matchmaking_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at INTEGER NOT NULL,
+        nickname TEXT NOT NULL,
+        matched INTEGER NOT NULL DEFAULT 0,
+        matched_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS idx_matchmaking_logs_created_at
+        ON matchmaking_logs (created_at DESC, id DESC);
     `);
     this.addSessionVersionColumn();
   }
@@ -229,6 +245,55 @@ export class AuthStore {
         Date.now(),
         userId
       );
+  }
+
+  public createMatchmakingLog(
+    nickname: string,
+    timestamp = Date.now()
+  ): number {
+    const result = this.db
+      .prepare(
+        `INSERT INTO matchmaking_logs (created_at, nickname, matched)
+         VALUES (?, ?, 0)`
+      )
+      .run(timestamp, nickname);
+    return Number(result.lastInsertRowid);
+  }
+
+  public markMatchmakingLogMatched(id: number): void {
+    this.db
+      .prepare(
+        `UPDATE matchmaking_logs
+         SET matched = 1, matched_at = ?
+         WHERE id = ? AND matched = 0`
+      )
+      .run(Date.now(), id);
+  }
+
+  public listMatchmakingLogs(limit = 200): MatchmakingLogEntry[] {
+    const safeLimit = Math.max(
+      1,
+      Math.min(1000, Number.isFinite(limit) ? Math.floor(limit) : 200)
+    );
+    const rows = this.db
+      .prepare(
+        `SELECT id, created_at, nickname, matched
+         FROM matchmaking_logs
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`
+      )
+      .all(safeLimit) as Array<{
+      id: number;
+      created_at: number;
+      nickname: string;
+      matched: number;
+    }>;
+    return rows.map((row) => ({
+      id: Number(row.id),
+      timestamp: Number(row.created_at),
+      nickname: row.nickname,
+      matched: Boolean(row.matched),
+    }));
   }
 
   public close(): void {

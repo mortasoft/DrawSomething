@@ -129,7 +129,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     res.json({ ok: true, gaMeasurementId });
   });
 
-  app.use('/api/admin', createAdminRouter(wordStore, adminAuth));
+  app.use('/api/admin', createAdminRouter(wordStore, adminAuth, authStore));
   app.use('/api/auth', googleAuth.createRouter());
   app.use('/api', (_req, res) => {
     res.status(404).json({ ok: false, error: 'Endpoint no encontrado.' });
@@ -223,6 +223,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     nickname: string;
     avatarColor?: string;
     avatar?: PlayerAvatar;
+    logId?: number | null;
   }
   const matchmakingQueue: MatchmakingEntry[] = [];
   const removeFromMatchmakingQueue = (socketId: string): boolean => {
@@ -593,6 +594,12 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           return;
         }
 
+        const nickname =
+          asText(payload.nickname, 'Jugador').trim().slice(0, 18) || 'Jugador';
+        const logId = authStore
+          ? authStore.createMatchmakingLog(nickname)
+          : null;
+
         // Remove stale entries, previous searches from this socket/token, and
         // never match a player against themselves.
         for (let i = matchmakingQueue.length - 1; i >= 0; i--) {
@@ -619,9 +626,10 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           matchmakingQueue.push({
             socketId: socket.id,
             playerId,
-            nickname: asText(payload.nickname, 'Jugador'),
+            nickname,
             avatarColor: asText(payload.avatarColor),
             avatar: sanitizeAvatar(payload.avatar),
+            logId,
           });
           ack?.({
             ok: true,
@@ -635,9 +643,10 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           matchmakingQueue.push({
             socketId: socket.id,
             playerId,
-            nickname: asText(payload.nickname, 'Jugador'),
+            nickname,
             avatarColor: asText(payload.avatarColor),
             avatar: sanitizeAvatar(payload.avatar),
+            logId,
           });
           ack?.({
             ok: true,
@@ -663,7 +672,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         const joinRes = roomManager.joinRoom(
           roomCode,
           playerId,
-          asText(payload.nickname, 'Jugador'),
+          nickname,
           asText(payload.avatarColor),
           { avatar: sanitizeAvatar(payload.avatar), allowPublicMatch: true }
         );
@@ -686,6 +695,13 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           roomManager.leaveRoom(roomCode, playerId);
           ack?.({ ok: false, error: startRes.error });
           return;
+        }
+
+        if (authStore) {
+          if (logId !== null) authStore.markMatchmakingLogMatched(logId);
+          if (opponent.logId !== null && opponent.logId !== undefined) {
+            authStore.markMatchmakingLogMatched(opponent.logId);
+          }
         }
 
         opponentSocket.emit('matchmaking:matched', { roomCode });

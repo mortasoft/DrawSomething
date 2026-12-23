@@ -2368,7 +2368,8 @@ test('Team Battle relay broadcasts state, live strokes, watcher counts and ends 
 });
 
 test('Public matchmaking pairs two random players into a classic match with no spectators', async () => {
-  const { server, io, roomManager } = createDrawServer({});
+  const logStore = new AuthStore(':memory:');
+  const { server, io, roomManager } = createDrawServer({ authStore: logStore });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const port = (server.address() as AddressInfo).port;
   const url = `http://localhost:${port}`;
@@ -2419,6 +2420,10 @@ test('Public matchmaking pairs two random players into a classic match with no s
     });
     assert.equal(first.ok, true);
     assert.equal(first.data?.status, 'waiting');
+    const firstLogs = logStore.listMatchmakingLogs();
+    assert.equal(firstLogs.length, 1);
+    assert.equal(firstLogs[0].nickname, 'Ana');
+    assert.equal(firstLogs[0].matched, false);
 
     const updated = await emitAck(p1, 'matchmaking:update', {
       nickname: 'Ana Actualizada',
@@ -2437,6 +2442,13 @@ test('Public matchmaking pairs two random players into a classic match with no s
     assert.equal(second.data?.status, 'matched');
     const roomCode = second.data!.roomCode!;
     assert.ok(roomCode);
+    const matchedLogs = logStore.listMatchmakingLogs();
+    assert.equal(matchedLogs.length, 2);
+    assert.equal(matchedLogs.every((entry) => entry.matched), true);
+    assert.deepEqual(
+      matchedLogs.map((entry) => entry.nickname).sort(),
+      ['Ana', 'Luis']
+    );
 
     await waitFor(
       () =>
@@ -2477,11 +2489,16 @@ test('Public matchmaking pairs two random players into a classic match with no s
     assert.equal(waiting3.ok, true);
     assert.equal(waiting3.data?.status, 'waiting');
     assert.equal((await emitAck(p3, 'matchmaking:cancel')).ok, true);
+    const cancelledLogs = logStore.listMatchmakingLogs();
+    assert.equal(cancelledLogs.length, 3);
+    const sofiLog = cancelledLogs.find((entry) => entry.nickname === 'Sofi');
+    assert.equal(sofiLog?.matched, false);
   } finally {
     p1.disconnect();
     p2.disconnect();
     p3.disconnect();
     roomManager.dispose();
+    logStore.close();
     await new Promise<void>((resolve) => io.close(() => resolve()));
   }
 });
@@ -2646,6 +2663,18 @@ test('AuthStore persists Google users and accumulates match statistics', () => {
     assert.equal(stats.timesDrawing, 5);
     assert.equal(stats.currentStreak, 0);
     assert.equal(stats.maxStreak, 2);
+
+    const logA = store.createMatchmakingLog('Ana', 1000);
+    const logB = store.createMatchmakingLog('Luis', 2000);
+    store.markMatchmakingLogMatched(logB);
+    const logs = store.listMatchmakingLogs();
+    assert.equal(logs.length, 2);
+    assert.equal(logs[0].nickname, 'Luis');
+    assert.equal(logs[0].matched, true);
+    assert.equal(logs[1].nickname, 'Ana');
+    assert.equal(logs[1].matched, false);
+    assert.equal(store.listMatchmakingLogs(1).length, 1);
+    assert.ok(logA > 0);
   } finally {
     store.close();
   }

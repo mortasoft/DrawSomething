@@ -10,6 +10,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -32,10 +33,12 @@ import { logoutAccount } from '../api/authApi';
 import {
   AdminUnauthorizedError,
   BulkCreateResult,
+  MatchmakingLogEntry,
   adminBulkCreateWords,
   adminCheckSession,
   adminCreateWord,
   adminDeleteWord,
+  adminListMatchmakingLogs,
   adminListWords,
   adminResetWords,
   adminUpdateWord,
@@ -64,10 +67,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
   const [adminEmail, setAdminEmail] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
+  // Active admin tab
+  const [activeTab, setActiveTab] = useState<'words' | 'matchmaking'>('words');
+
   // Word bank state
   const [words, setWords] = useState<ManagedWord[]>([]);
   const [stats, setStats] = useState<WordBankStats>(EMPTY_STATS);
   const [loadingWords, setLoadingWords] = useState(false);
+
+  // Matchmaking log state
+  const [matchmakingLogs, setMatchmakingLogs] = useState<
+    MatchmakingLogEntry[]
+  >([]);
+  const [loadingMatchmakingLogs, setLoadingMatchmakingLogs] = useState(false);
 
   // Filters
   const [filterLanguage, setFilterLanguage] = useState<Language | ''>('');
@@ -207,6 +219,37 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
   useEffect(() => {
     void fetchWords();
   }, [fetchWords]);
+
+  const fetchMatchmakingLogs = useCallback(async () => {
+    if (!authenticated) return;
+    setLoadingMatchmakingLogs(true);
+    try {
+      const res = await adminListMatchmakingLogs(200);
+      setMatchmakingLogs(res.logs);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleUnauthorized();
+      } else {
+        showToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar el registro de búsquedas.'
+        );
+      }
+    } finally {
+      setLoadingMatchmakingLogs(false);
+    }
+  }, [authenticated, handleUnauthorized, showToast]);
+
+  useEffect(() => {
+    if (!authenticated || activeTab !== 'matchmaking') return;
+    void fetchMatchmakingLogs();
+    const timer = setInterval(() => {
+      void fetchMatchmakingLogs();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [authenticated, activeTab, fetchMatchmakingLogs]);
 
   const availableCategories = useMemo(() => {
     if (filterLanguage === 'es') return stats.categories.es;
@@ -510,10 +553,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
           </div>
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
-              Panel de Palabras
+              Panel de Administración
             </h1>
             <p className="text-xs sm:text-sm font-bold text-slate-600">
-              DibujaYa! · Gestión en vivo del banco de palabras
+              DibujaYa! · Palabras y actividad de partidas públicas
               {adminEmail ? ` · ${adminEmail}` : ''}
             </p>
           </div>
@@ -559,6 +602,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         </div>
       )}
 
+      {/* Admin tabs */}
+      <nav
+        aria-label="Secciones de administración"
+        className="inline-flex flex-wrap rounded-2xl border-[3px] border-ink bg-indigo-50 p-1 gap-1"
+      >
+        <button
+          type="button"
+          aria-pressed={activeTab === 'words'}
+          onClick={() => setActiveTab('words')}
+          className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+            activeTab === 'words'
+              ? 'bg-sun text-ink border-2 border-ink'
+              : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          Palabras
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === 'matchmaking'}
+          onClick={() => setActiveTab('matchmaking')}
+          className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+            activeTab === 'matchmaking'
+              ? 'bg-sun text-ink border-2 border-ink'
+              : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
+          }`}
+        >
+          <Search className="w-4 h-4" />
+          Búsquedas de partida
+        </button>
+      </nav>
+
+      {activeTab === 'words' && (
+        <>
       {/* Stats Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="arcade-card-sm rounded-2xl p-4 bg-white">
@@ -906,6 +984,126 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
           </>
         )}
       </section>
+        </>
+      )}
+
+      {activeTab === 'matchmaking' && (
+        <section className="arcade-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-xl font-bold text-ink">
+                Registro de búsquedas de partida
+              </h2>
+              <p className="text-xs font-bold text-slate-600">
+                Últimos 200 clics en «Buscar partida», con fecha, usuario y si se
+                concretó un emparejamiento.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={loadingMatchmakingLogs}
+              onClick={() => void fetchMatchmakingLogs()}
+              className="arcade-btn px-4 py-2 rounded-2xl bg-white text-ink font-display font-bold text-sm flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${
+                  loadingMatchmakingLogs ? 'animate-spin' : ''
+                }`}
+              />
+              Actualizar
+            </button>
+          </div>
+
+          {matchmakingLogs.length === 0 ? (
+            <div className="rounded-2xl border-[2.5px] border-dashed border-slate-300 p-8 text-center space-y-2">
+              <p className="font-display font-bold text-lg text-slate-700">
+                {loadingMatchmakingLogs
+                  ? 'Cargando registro...'
+                  : 'Todavía no hay búsquedas registradas'}
+              </p>
+              {!loadingMatchmakingLogs && (
+                <p className="text-sm font-bold text-slate-600">
+                  Las búsquedas aparecerán aquí cuando alguien pulse «Buscar
+                  partida».
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="hidden md:block overflow-x-auto rounded-2xl border-[2.5px] border-ink">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-indigo-50 border-b-[2.5px] border-ink text-xs font-extrabold uppercase text-indigo-950">
+                      <th className="py-3 px-4">Fecha y hora</th>
+                      <th className="py-3 px-4">Usuario</th>
+                      <th className="py-3 px-4">Match</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-indigo-100 bg-white">
+                    {matchmakingLogs.map((entry) => (
+                      <tr
+                        key={entry.id}
+                        className="hover:bg-amber-50/40 transition-colors"
+                      >
+                        <td className="py-3 px-4 font-bold text-sm text-ink whitespace-nowrap">
+                          {new Date(entry.timestamp).toLocaleString('es-ES', {
+                            dateStyle: 'short',
+                            timeStyle: 'medium',
+                          })}
+                        </td>
+                        <td className="py-3 px-4 font-display font-bold text-base text-ink">
+                          {entry.nickname}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex px-2.5 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold ${
+                              entry.matched
+                                ? 'bg-mint text-ink'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {entry.matched ? 'Sí' : 'No'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 md:hidden">
+                {matchmakingLogs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-2xl border-[2.5px] border-ink p-3.5 bg-white flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display font-bold text-base text-ink truncate">
+                        {entry.nickname}
+                      </div>
+                      <div className="text-xs font-bold text-slate-600">
+                        {new Date(entry.timestamp).toLocaleString('es-ES', {
+                          dateStyle: 'short',
+                          timeStyle: 'medium',
+                        })}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex px-2.5 py-0.5 rounded-full border-2 border-ink text-xs font-extrabold shrink-0 ${
+                        entry.matched
+                          ? 'bg-mint text-ink'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {entry.matched ? 'Sí' : 'No'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       {/* Create / Edit Modal */}
       {wordModalOpen && (

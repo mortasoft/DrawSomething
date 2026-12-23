@@ -362,6 +362,26 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
     });
     assert.equal(sessionRes.status, 200);
 
+    // 5b. Matchmaking log endpoint returns entries for the admin panel
+    const logId = authStore.createMatchmakingLog('Ana', 123456789);
+    authStore.markMatchmakingLogMatched(logId);
+    const logsRes = await fetch(`${baseUrl}/api/admin/matchmaking-logs`, {
+      headers: { Cookie: adminLogin.Cookie },
+    });
+    assert.equal(logsRes.status, 200);
+    const logsData = (await logsRes.json()) as {
+      ok: boolean;
+      logs: Array<{
+        timestamp: number;
+        nickname: string;
+        matched: boolean;
+      }>;
+    };
+    assert.equal(logsData.ok, true);
+    assert.equal(logsData.logs[0].nickname, 'Ana');
+    assert.equal(logsData.logs[0].timestamp, 123456789);
+    assert.equal(logsData.logs[0].matched, true);
+
     // 6. Create word via HTTP
     const createRes = await fetch(`${baseUrl}/api/admin/words`, {
       method: 'POST',

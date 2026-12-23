@@ -70,6 +70,20 @@ export async function adminCheckSession(): Promise<AdminSessionResponse> {
   return adminFetch('/session', { method: 'GET' });
 }
 
+export interface MatchmakingLogEntry {
+  id: number;
+  timestamp: number;
+  nickname: string;
+  matched: boolean;
+}
+
+export async function adminListMatchmakingLogs(
+  limit = 200
+): Promise<{ logs: MatchmakingLogEntry[] }> {
+  const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
+  return adminFetch(`/matchmaking-logs?limit=${safeLimit}`, { method: 'GET' });
+}
+
 export interface WordFiltersQuery {
   language?: Language | '';
   difficulty?: WordDifficulty | '';
