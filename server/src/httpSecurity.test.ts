@@ -224,7 +224,13 @@ test('Runtime /api/config exposes normalized GA4 ID and updates CSP only when va
     const res = await fetch(`${url}/api/config`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await res.json(), { ok: true, gaMeasurementId: null });
+    assert.deepEqual(await res.json(), {
+      ok: true,
+      gaMeasurementId: null,
+      publicMatchmakingEnabled: true,
+      maintenanceMessage: '',
+      activeSeasonLabel: '',
+    });
     const csp = res.headers.get('content-security-policy') ?? '';
     assert.match(csp, /script-src 'self';/);
   });
@@ -236,6 +242,9 @@ test('Runtime /api/config exposes normalized GA4 ID and updates CSP only when va
       assert.deepEqual(await res.json(), {
         ok: true,
         gaMeasurementId: 'G-ABC1234567',
+        publicMatchmakingEnabled: true,
+        maintenanceMessage: '',
+        activeSeasonLabel: '',
       });
       const csp = res.headers.get('content-security-policy') ?? '';
       assert.match(
@@ -258,7 +267,13 @@ test('Runtime /api/config exposes normalized GA4 ID and updates CSP only when va
     async ({ url }) => {
       const res = await fetch(`${url}/api/config`);
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { ok: true, gaMeasurementId: null });
+      assert.deepEqual(await res.json(), {
+        ok: true,
+        gaMeasurementId: null,
+        publicMatchmakingEnabled: true,
+        maintenanceMessage: '',
+        activeSeasonLabel: '',
+      });
       const csp = res.headers.get('content-security-policy') ?? '';
       assert.match(csp, /script-src 'self';/);
     },

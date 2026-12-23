@@ -251,7 +251,8 @@ export class GoogleAuthService {
         return;
       }
       const userId = this.getUserIdFromCookieHeader(req.headers.cookie);
-      const user = userId ? authStore.getUserById(userId) : null;
+      const foundUser = userId ? authStore.getUserById(userId) : null;
+      const user = foundUser && !foundUser.blocked ? foundUser : null;
       res.json({
         ok: true,
         googleConfigured: this.isConfigured(),
@@ -349,6 +350,11 @@ export class GoogleAuthService {
         }
         const profile = decodeGoogleIdToken(tokenJson.id_token, this.clientId);
         const user = authStore.upsertGoogleUser(profile);
+        if (user.blocked) {
+          res.setHeader('Set-Cookie', clearOAuthCookies);
+          res.redirect('/?auth_error=blocked');
+          return;
+        }
         const sessionToken = this.issueSessionToken(user.id);
         const maxAgeSec = Math.floor(this.sessionTtlMs / 1000);
         res.setHeader('Set-Cookie', [

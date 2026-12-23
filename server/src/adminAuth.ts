@@ -43,7 +43,7 @@ export class AdminAuth {
     const userId = this.googleAuth.getUserIdFromCookieHeader(req.headers.cookie);
     if (!userId) return null;
     const user = this.authStore.getUserById(userId);
-    if (!user || !this.isAdminEmail(user.email)) return null;
+    if (!user || user.blocked || !this.isAdminEmail(user.email)) return null;
     return user;
   }
 
@@ -73,6 +73,13 @@ export class AdminAuth {
       res.status(401).json({
         ok: false,
         error: 'Inicia sesión con Google para acceder al panel.',
+      });
+      return;
+    }
+    if (user.blocked) {
+      res.status(403).json({
+        ok: false,
+        error: 'Esta cuenta está bloqueada.',
       });
       return;
     }

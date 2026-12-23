@@ -170,6 +170,11 @@ export interface RoomManagerOptions {
   onRoomUpdated?: (roomCode: string) => void;
   onRoomDeleted?: (roomCode: string) => void;
   onGameFinished?: (summary: FinishedMatchSummary) => void;
+  getDefaultRoomSettings?: () => Pick<
+    RoomSettings,
+    'totalRounds' | 'turnDurationSec'
+  >;
+  getMaxSpectators?: () => number;
 }
 
 const COLLAB_COLORS = ['#3A86FF', '#FF4D6D', '#06D6A0', '#8338EC', '#FF9F1C'] as const;
@@ -293,6 +298,11 @@ export class RoomManager {
   private readonly onRoomUpdated?: (roomCode: string) => void;
   private readonly onRoomDeleted?: (roomCode: string) => void;
   private readonly onGameFinished?: (summary: FinishedMatchSummary) => void;
+  private readonly getDefaultRoomSettings?: () => Pick<
+    RoomSettings,
+    'totalRounds' | 'turnDurationSec'
+  >;
+  private readonly getMaxSpectators?: () => number;
 
   constructor(options: RoomManagerOptions = {}) {
     this.wordPickDurationMs =
@@ -312,6 +322,16 @@ export class RoomManager {
     this.onRoomUpdated = options.onRoomUpdated;
     this.onRoomDeleted = options.onRoomDeleted;
     this.onGameFinished = options.onGameFinished;
+    this.getDefaultRoomSettings = options.getDefaultRoomSettings;
+    this.getMaxSpectators = options.getMaxSpectators;
+  }
+
+  private maxSpectatorsAllowed(): number {
+    const configured = this.getMaxSpectators?.();
+    if (typeof configured !== 'number' || !Number.isFinite(configured)) {
+      return MAX_SPECTATORS;
+    }
+    return Math.max(0, Math.min(MAX_SPECTATORS, Math.floor(configured)));
   }
 
   private notifyGameFinished(room: InternalRoom): void {
@@ -454,8 +474,10 @@ export class RoomManager {
       isPublicMatch,
       phase: 'lobby',
       settings: {
-        totalRounds: 6,
-        turnDurationSec: 90,
+        totalRounds:
+          this.getDefaultRoomSettings?.().totalRounds ?? 6,
+        turnDurationSec:
+          this.getDefaultRoomSettings?.().turnDurationSec ?? 90,
         language: 'es',
         selectedCategories: [],
         customWords: [],
@@ -578,10 +600,14 @@ export class RoomManager {
     }
 
     if (options?.asSpectator) {
-      if (room.spectators.length >= MAX_SPECTATORS) {
+      const maxSpectators = this.maxSpectatorsAllowed();
+      if (room.spectators.length >= maxSpectators) {
         return {
           ok: false,
-          error: `La sala ya alcanzó el máximo de ${MAX_SPECTATORS} espectadores.`,
+          error:
+            maxSpectators === 0
+              ? 'Los espectadores están deshabilitados en este momento.'
+              : `La sala ya alcanzó el máximo de ${maxSpectators} espectadores.`,
         };
       }
       const chosenColor =
@@ -702,10 +728,14 @@ export class RoomManager {
         error: 'Debe quedar al menos 1 jugador en la sala.',
       };
     }
-    if (room.spectators.length >= MAX_SPECTATORS) {
+    const maxSpectators = this.maxSpectatorsAllowed();
+    if (room.spectators.length >= maxSpectators) {
       return {
         ok: false,
-        error: `La sala ya alcanzó el máximo de ${MAX_SPECTATORS} espectadores.`,
+        error:
+          maxSpectators === 0
+            ? 'Los espectadores están deshabilitados en este momento.'
+            : `La sala ya alcanzó el máximo de ${maxSpectators} espectadores.`,
       };
     }
 

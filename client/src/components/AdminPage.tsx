@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
+  Download,
   FileUp,
   Layers,
   LogIn,
@@ -13,8 +15,10 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Settings,
   ShieldCheck,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 
@@ -35,6 +39,7 @@ import {
   BulkCreateResult,
   MatchmakingLogEntry,
   adminBulkCreateWords,
+  adminBulkDeleteWords,
   adminCheckSession,
   adminCreateWord,
   adminDeleteWord,
@@ -43,6 +48,11 @@ import {
   adminResetWords,
   adminUpdateWord,
 } from '../api/adminApi';
+import {
+  AdminDashboardPanel,
+  AdminSettingsPanel,
+  AdminUsersPanel,
+} from './AdminPanels';
 
 interface AdminPageProps {
   onBackToGame: () => void;
@@ -68,7 +78,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Active admin tab
-  const [activeTab, setActiveTab] = useState<'words' | 'matchmaking'>('words');
+  const [activeTab, setActiveTab] = useState<
+    'words' | 'matchmaking' | 'stats' | 'users' | 'settings' | 'health'
+  >('words');
 
   // Word bank state
   const [words, setWords] = useState<ManagedWord[]>([]);
@@ -99,6 +111,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
   const [formCategory, setFormCategory] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [savingWord, setSavingWord] = useState(false);
+  const [selectedWordIds, setSelectedWordIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [exportingWords, setExportingWords] = useState(false);
 
   // Bulk import modal state
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
@@ -194,6 +212,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
       });
       setWords(res.words);
       setStats(res.stats);
+      setSelectedWordIds(new Set());
     } catch (err) {
       if (err instanceof AdminUnauthorizedError) {
         handleUnauthorized();
@@ -434,6 +453,83 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
     }
   };
 
+  const toggleWordSelected = (id: string) => {
+    setSelectedWordIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllWords = () => {
+    setSelectedWordIds((prev) => {
+      if (words.length > 0 && words.every((word) => prev.has(word.id))) {
+        return new Set();
+      }
+      return new Set(words.map((word) => word.id));
+    });
+  };
+
+  const handleExportWords = async () => {
+    setExportingWords(true);
+    try {
+      const res = await adminListWords({});
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        words: res.words,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'drawsomething-words.json';
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast('success', `Exportadas ${res.words.length} palabras.`);
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        handleUnauthorized();
+      } else {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'No se pudo exportar el banco de palabras.'
+        );
+      }
+    } finally {
+      setExportingWords(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedWordIds);
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await adminBulkDeleteWords(ids);
+      setStats(res.stats);
+      setSelectedWordIds(new Set());
+      setBulkDeleteOpen(false);
+      showToast('success', `Eliminadas ${res.deleted.length} palabras.`);
+      await fetchWords();
+    } catch (err) {
+      if (err instanceof AdminUnauthorizedError) {
+        setBulkDeleteOpen(false);
+        handleUnauthorized();
+      } else {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'No se pudieron eliminar las palabras.'
+        );
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   const handleResetDefaults = async () => {
     setResetting(true);
     try {
@@ -607,32 +703,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
         aria-label="Secciones de administración"
         className="inline-flex flex-wrap rounded-2xl border-[3px] border-ink bg-indigo-50 p-1 gap-1"
       >
-        <button
-          type="button"
-          aria-pressed={activeTab === 'words'}
-          onClick={() => setActiveTab('words')}
-          className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer ${
-            activeTab === 'words'
-              ? 'bg-sun text-ink border-2 border-ink'
-              : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          Palabras
-        </button>
-        <button
-          type="button"
-          aria-pressed={activeTab === 'matchmaking'}
-          onClick={() => setActiveTab('matchmaking')}
-          className={`px-4 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer ${
-            activeTab === 'matchmaking'
-              ? 'bg-sun text-ink border-2 border-ink'
-              : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
-          }`}
-        >
-          <Search className="w-4 h-4" />
-          Búsquedas de partida
-        </button>
+        {(
+          [
+            { id: 'words', label: 'Palabras', icon: BookOpen },
+            { id: 'matchmaking', label: 'Búsquedas', icon: Search },
+            { id: 'stats', label: 'Estadísticas', icon: Activity },
+            { id: 'users', label: 'Usuarios', icon: Users },
+            { id: 'settings', label: 'Configuración', icon: Settings },
+            { id: 'health', label: 'Salud', icon: ShieldCheck },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3.5 py-2 rounded-xl font-display font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                activeTab === tab.id
+                  ? 'bg-sun text-ink border-2 border-ink'
+                  : 'text-slate-700 hover:bg-white/70 border-2 border-transparent'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          );
+        })}
       </nav>
 
       {activeTab === 'words' && (
@@ -727,6 +825,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
 
           {/* Action buttons */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exportingWords}
+              onClick={() => void handleExportWords()}
+              className="arcade-btn px-3.5 py-2 rounded-2xl bg-white text-ink font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              {exportingWords ? 'Exportando...' : 'Exportar JSON'}
+            </button>
+            <button
+              type="button"
+              disabled={selectedWordIds.size === 0}
+              onClick={() => setBulkDeleteOpen(true)}
+              className="arcade-btn px-3.5 py-2 rounded-2xl bg-rose-100 text-rose-900 font-display font-bold text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" />
+              Eliminar seleccionadas ({selectedWordIds.size})
+            </button>
             <button
               type="button"
               onClick={openCreateModal}
@@ -830,6 +946,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-indigo-50 border-b-[2.5px] border-ink text-xs font-extrabold uppercase text-indigo-950">
+                    <th className="py-3 px-3 w-10">
+                      <input
+                        type="checkbox"
+                        aria-label="Seleccionar todas las palabras visibles"
+                        checked={
+                          words.length > 0 &&
+                          words.every((word) => selectedWordIds.has(word.id))
+                        }
+                        onChange={toggleSelectAllWords}
+                        className="w-4 h-4 accent-coral cursor-pointer"
+                      />
+                    </th>
                     <th className="py-3 px-4">Palabra</th>
                     <th className="py-3 px-4">Categoría</th>
                     <th className="py-3 px-4">Idioma</th>
@@ -843,6 +971,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                       key={item.id}
                       className="hover:bg-amber-50/40 transition-colors"
                     >
+                      <td className="py-3 px-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Seleccionar ${item.word}`}
+                          checked={selectedWordIds.has(item.id)}
+                          onChange={() => toggleWordSelected(item.id)}
+                          className="w-4 h-4 accent-coral cursor-pointer"
+                        />
+                      </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-display font-bold text-base tracking-wide text-ink">
@@ -922,7 +1059,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
                   key={item.id}
                   className="rounded-2xl border-[2.5px] border-ink p-3.5 bg-white flex items-center justify-between gap-3"
                 >
-                  <div className="space-y-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`Seleccionar ${item.word}`}
+                    checked={selectedWordIds.has(item.id)}
+                    onChange={() => toggleWordSelected(item.id)}
+                    className="w-4 h-4 accent-coral cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-display font-bold text-lg text-ink">
                         {item.word}
@@ -1103,6 +1247,57 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToGame }) => {
             </>
           )}
         </section>
+      )}
+
+      {activeTab === 'stats' && (
+        <AdminDashboardPanel mode="stats" onUnauthorized={handleUnauthorized} />
+      )}
+      {activeTab === 'users' && (
+        <AdminUsersPanel onUnauthorized={handleUnauthorized} />
+      )}
+      {activeTab === 'settings' && (
+        <AdminSettingsPanel onUnauthorized={handleUnauthorized} />
+      )}
+      {activeTab === 'health' && (
+        <AdminDashboardPanel mode="health" onUnauthorized={handleUnauthorized} />
+      )}
+
+      {/* Bulk delete confirmation modal */}
+      {bulkDeleteOpen && (
+        <div className="fixed inset-0 z-50 bg-indigo-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="arcade-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4 bg-white animate-pop-in">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 border-[3px] border-ink flex items-center justify-center">
+              <Trash2 className="w-7 h-7 text-rose-700" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-bold text-ink">
+                ¿Eliminar {selectedWordIds.size} palabras?
+              </h2>
+              <p className="text-sm font-bold text-slate-600">
+                Esta acción no se puede deshacer. Debe quedar al menos una
+                palabra en cada idioma y dificultad.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={bulkDeleting}
+                onClick={() => setBulkDeleteOpen(false)}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-white text-ink font-display font-bold text-sm cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={bulkDeleting}
+                onClick={() => void handleBulkDelete()}
+                className="arcade-btn min-h-[48px] px-4 py-3 rounded-2xl bg-coral text-white font-display font-bold text-sm cursor-pointer"
+              >
+                {bulkDeleting ? 'Eliminando...' : 'Eliminar'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Create / Edit Modal */}

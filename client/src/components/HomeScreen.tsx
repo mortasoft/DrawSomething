@@ -28,6 +28,9 @@ interface HomeScreenProps {
   error: string | null;
   onCreateRoom: (nickname: string, avatarColor: string, avatar: PlayerAvatar) => void;
   onFindPublicMatch?: (nickname: string, avatarColor: string, avatar: PlayerAvatar) => void;
+  publicMatchmakingEnabled?: boolean;
+  maintenanceMessage?: string;
+  activeSeasonLabel?: string;
   publicWins?: number;
   onOpenTeamBattle?: () => void;
   onJoinRoom: (
@@ -60,6 +63,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   error,
   onCreateRoom,
   onFindPublicMatch,
+  publicMatchmakingEnabled = true,
+  maintenanceMessage = '',
+  activeSeasonLabel = '',
   publicWins = 0,
   onOpenTeamBattle,
   onJoinRoom,
@@ -172,7 +178,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   const handleFindPublicMatch = () => {
-    if (!onFindPublicMatch) return;
+    if (!onFindPublicMatch || !publicMatchmakingEnabled) return;
     const clean = validateNickname();
     if (!clean) return;
     soundFX.playConfirm();
@@ -219,6 +225,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <div className="wide-short-page min-h-screen flex flex-col items-center justify-center p-4 py-6">
       <div className="w-full max-w-xl wide:max-w-5xl space-y-5 flat:space-y-2">
+        {(maintenanceMessage || activeSeasonLabel) && (
+          <div className="space-y-2">
+            {activeSeasonLabel && (
+              <div className="arcade-card-sm rounded-2xl px-4 py-2.5 bg-sun text-ink font-display font-bold text-sm text-center">
+                🎉 {activeSeasonLabel}
+              </div>
+            )}
+            {maintenanceMessage && (
+              <div
+                role="status"
+                className="arcade-card-sm rounded-2xl px-4 py-3 bg-amber-100 text-amber-950 font-extrabold text-sm text-center"
+              >
+                {maintenanceMessage}
+              </div>
+            )}
+          </div>
+        )}
         {/* Account and audio */}
         <div className="flex flex-wrap items-center gap-2">
           {authUser ? (
@@ -408,12 +431,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || !publicMatchmakingEnabled}
               onClick={handleFindPublicMatch}
-              className="arcade-btn w-full min-h-[60px] flat:min-h-[48px] py-3 flat:py-2 px-4 rounded-2xl bg-sun text-ink font-display font-bold text-xl flex items-center justify-center gap-2 cursor-pointer"
+              className={`arcade-btn w-full min-h-[60px] flat:min-h-[48px] py-3 flat:py-2 px-4 rounded-2xl font-display font-bold text-xl flex items-center justify-center gap-2 ${
+                publicMatchmakingEnabled
+                  ? 'bg-sun text-ink cursor-pointer'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              }`}
             >
               <Search className="w-6 h-6" />
-              {loading ? 'Conectando...' : 'Buscar partida'}
+              {!publicMatchmakingEnabled
+                ? 'Partidas públicas pausadas'
+                : loading
+                  ? 'Conectando...'
+                  : 'Buscar partida'}
             </button>
           </div>
         )}

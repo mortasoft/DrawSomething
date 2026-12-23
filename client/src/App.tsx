@@ -17,6 +17,11 @@ import {
 } from '@drawsomething/shared';
 import { emitWithAck, getPlayerToken, socket } from './socket';
 import { fetchAuthSession, logoutAccount, AuthUser } from './api/authApi';
+import {
+  DEFAULT_PUBLIC_APP_CONFIG,
+  fetchPublicAppConfig,
+  PublicAppConfig,
+} from './api/configApi';
 import { soundFX } from './utils/sound';
 import { musicEngine } from './utils/music';
 import {
@@ -107,6 +112,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authGoogleConfigured, setAuthGoogleConfigured] = useState(false);
   const authUserRef = useRef<AuthUser | null>(null);
+  const [publicConfig, setPublicConfig] = useState<PublicAppConfig>(
+    DEFAULT_PUBLIC_APP_CONFIG
+  );
   const [muted, setMuted] = useState(() => soundFX.isMuted());
   const [musicEnabled, setMusicEnabled] = useState(() =>
     musicEngine.isEnabled()
@@ -207,6 +215,20 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
   useEffect(() => {
     authUserRef.current = authUser;
   }, [authUser]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshConfig = async () => {
+      const config = await fetchPublicAppConfig();
+      if (active) setPublicConfig(config);
+    };
+    void refreshConfig();
+    const timer = setInterval(() => void refreshConfig(), 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1132,6 +1154,9 @@ function GameApp({ onOpenAdmin }: GameAppProps) {
         error={error}
         onCreateRoom={handleCreateRoom}
         onFindPublicMatch={handleFindPublicMatch}
+        publicMatchmakingEnabled={publicConfig.publicMatchmakingEnabled}
+        maintenanceMessage={publicConfig.maintenanceMessage}
+        activeSeasonLabel={publicConfig.activeSeasonLabel}
         publicWins={publicWins}
         onOpenTeamBattle={() => {
           setError(null);

@@ -1,5 +1,6 @@
 import type {
   Language,
+  LiveSettings,
   ManagedWord,
   WordBankStats,
   WordDifficulty,
@@ -82,6 +83,112 @@ export async function adminListMatchmakingLogs(
 ): Promise<{ logs: MatchmakingLogEntry[] }> {
   const safeLimit = Math.max(1, Math.min(1000, Math.floor(limit)));
   return adminFetch(`/matchmaking-logs?limit=${safeLimit}`, { method: 'GET' });
+}
+
+export interface AdminDashboardData {
+  stats: {
+    matchmaking: {
+      totalSearches: number;
+      matchedSearches: number;
+      unmatchedSearches: number;
+      matchRate: number;
+      averageWaitMs: number;
+      waitingNow: number;
+      publicMatchesStarted: number;
+      publicMatchesFinished: number;
+    };
+    users: {
+      total: number;
+      blocked: number;
+    };
+    words: {
+      total: number;
+    };
+  };
+  health: {
+    uptimeMs: number;
+    connectedSockets: number;
+    activeRooms: number;
+    waitingInQueue: number;
+    databaseSizeBytes: number;
+    memoryUsageBytes: number;
+    nodeVersion: string;
+    googleConfigured: boolean;
+    adminConfigured: boolean;
+    publicMatchmakingEnabled: boolean;
+  };
+}
+
+export async function adminGetDashboard(): Promise<AdminDashboardData> {
+  return adminFetch('/dashboard', { method: 'GET' });
+}
+
+export interface AdminUserRow {
+  id: number;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
+  createdAt: number;
+  updatedAt: number;
+  blocked: boolean;
+  stats: {
+    matchesPlayed: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    totalPoints: number;
+    correctGuesses: number;
+    timesDrawing: number;
+    currentStreak: number;
+    maxStreak: number;
+  };
+}
+
+export async function adminListUsers(
+  search = ''
+): Promise<{ users: AdminUserRow[] }> {
+  const params = new URLSearchParams();
+  if (search.trim()) params.set('search', search.trim());
+  const qs = params.toString();
+  return adminFetch(`/users${qs ? `?${qs}` : ''}`, { method: 'GET' });
+}
+
+export async function adminSetUserBlocked(
+  userId: number,
+  blocked: boolean
+): Promise<{ user: AdminUserRow }> {
+  return adminFetch(`/users/${userId}/block`, {
+    method: 'POST',
+    body: JSON.stringify({ blocked }),
+  });
+}
+
+export async function adminRevokeUserSessions(userId: number): Promise<void> {
+  await adminFetch(`/users/${userId}/revoke-sessions`, { method: 'POST' });
+}
+
+export async function adminGetLiveSettings(): Promise<{
+  settings: LiveSettings;
+}> {
+  return adminFetch('/settings', { method: 'GET' });
+}
+
+export async function adminUpdateLiveSettings(
+  patch: Partial<LiveSettings>
+): Promise<{ settings: LiveSettings }> {
+  return adminFetch('/settings', {
+    method: 'PUT',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function adminBulkDeleteWords(
+  ids: string[]
+): Promise<{ deleted: ManagedWord[]; stats: WordBankStats }> {
+  return adminFetch('/words/bulk-delete', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  });
 }
 
 export interface WordFiltersQuery {

@@ -6,6 +6,18 @@ export const SCRABBLE_RACK_SIZE = 12;
 export const WORD_PICK_DURATION_SEC = 15;
 export const ROUND_RESULT_AUTO_ADVANCE_SEC = 6;
 export const REMATCH_DELAY_SEC = 15;
+
+export const LIVE_TOTAL_ROUNDS_OPTIONS = [4, 6, 8, 10, 12] as const;
+export const LIVE_TURN_DURATION_OPTIONS = [60, 90, 120] as const;
+
+export interface LiveSettings {
+  defaultTotalRounds: (typeof LIVE_TOTAL_ROUNDS_OPTIONS)[number];
+  defaultTurnDurationSec: (typeof LIVE_TURN_DURATION_OPTIONS)[number];
+  maxSpectators: number;
+  publicMatchmakingEnabled: boolean;
+  maintenanceMessage: string;
+  activeSeasonLabel: string;
+}
 export const COLLABORATIVE_RELAY_TURN_SEC = 5;
 export const TELEPHONE_TEXT_DURATION_SEC = 35;
 export const CHAOS_GIANT_BRUSH_SIZE = 32;

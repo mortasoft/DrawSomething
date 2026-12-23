@@ -20,7 +20,8 @@ import {
   sanitizeAvatar,
 } from './roomManager.js';
 import { AdminAuth } from './adminAuth.js';
-import { createAdminRouter } from './adminRoutes.js';
+import { AdminDashboardData, createAdminRouter } from './adminRoutes.js';
+import { LiveSettingsStore } from './liveSettings.js';
 import { WordStore } from './wordStore.js';
 import { AuthStore } from './authStore.js';
 import { GoogleAuthService } from './googleAuth.js';
@@ -119,6 +120,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     authStore,
     googleAuth,
   });
+  const liveSettingsStore = new LiveSettingsStore(authStore);
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -126,14 +128,17 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   app.get('/api/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, gaMeasurementId });
+    const settings = liveSettingsStore.get();
+    res.json({
+      ok: true,
+      gaMeasurementId,
+      publicMatchmakingEnabled: settings.publicMatchmakingEnabled,
+      maintenanceMessage: settings.maintenanceMessage,
+      activeSeasonLabel: settings.activeSeasonLabel,
+    });
   });
 
-  app.use('/api/admin', createAdminRouter(wordStore, adminAuth, authStore));
   app.use('/api/auth', googleAuth.createRouter());
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ ok: false, error: 'Endpoint no encontrado.' });
-  });
 
   const server = http.createServer(app);
   const io = new Server(server, {
@@ -226,6 +231,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     logId?: number | null;
   }
   const matchmakingQueue: MatchmakingEntry[] = [];
+  const publicMatchCounters = { started: 0, finished: 0 };
   const removeFromMatchmakingQueue = (socketId: string): boolean => {
     const idx = matchmakingQueue.findIndex((entry) => entry.socketId === socketId);
     if (idx === -1) return false;
@@ -307,6 +313,11 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
   roomManager = new RoomManager({
     ...options,
     wordStore,
+    getDefaultRoomSettings: () => ({
+      totalRounds: liveSettingsStore.get().defaultTotalRounds,
+      turnDurationSec: liveSettingsStore.get().defaultTurnDurationSec,
+    }),
+    getMaxSpectators: () => liveSettingsStore.get().maxSpectators,
     onRoomUpdated: (roomCode) => {
       broadcastRoomState(roomCode);
     },
@@ -319,6 +330,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
       }
     },
     onGameFinished: (summary) => {
+      if (summary.isPublicMatch) publicMatchCounters.finished += 1;
       if (!authStore || summary.players.length === 0) return;
       const maxScore = Math.max(...summary.players.map((p) => p.score));
       const topPlayers = summary.players.filter((p) => p.score === maxScore);
@@ -357,6 +369,61 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
         });
       }
     },
+  });
+
+  const getDashboard = (): AdminDashboardData => {
+    const matchmaking = authStore?.getMatchmakingStats() ?? {
+      totalSearches: 0,
+      matchedSearches: 0,
+      unmatchedSearches: 0,
+      averageWaitMs: 0,
+    };
+    const users = authStore?.getUserCounts() ?? { total: 0, blocked: 0 };
+    const settings = liveSettingsStore.get();
+    return {
+      stats: {
+        matchmaking: {
+          ...matchmaking,
+          matchRate:
+            matchmaking.totalSearches > 0
+              ? Math.round(
+                  (matchmaking.matchedSearches / matchmaking.totalSearches) *
+                    1000
+                ) / 10
+              : 0,
+          waitingNow: matchmakingQueue.length,
+          publicMatchesStarted: publicMatchCounters.started,
+          publicMatchesFinished: publicMatchCounters.finished,
+        },
+        users,
+        words: { total: wordStore.getStats().total },
+      },
+      health: {
+        uptimeMs: Math.round(process.uptime() * 1000),
+        connectedSockets: io.engine.clientsCount ?? 0,
+        activeRooms: roomManager.getRoomCount(),
+        waitingInQueue: matchmakingQueue.length,
+        databaseSizeBytes: authStore?.getDatabaseSizeBytes() ?? 0,
+        memoryUsageBytes: process.memoryUsage().rss,
+        nodeVersion: process.version,
+        googleConfigured: googleAuth.isConfigured(),
+        adminConfigured: adminAuth.isConfigured(),
+        publicMatchmakingEnabled: settings.publicMatchmakingEnabled,
+      },
+    };
+  };
+
+  app.use(
+    '/api/admin',
+    createAdminRouter(wordStore, adminAuth, {
+      authStore,
+      getLiveSettings: () => liveSettingsStore.get(),
+      updateLiveSettings: (patch) => liveSettingsStore.update(patch),
+      getDashboard,
+    })
+  );
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ ok: false, error: 'Endpoint no encontrado.' });
   });
 
   const unbindSocket = (socket: Socket) => {
@@ -412,7 +479,9 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
     const authUserId = googleAuth.getUserIdFromCookieHeader(
       socket.handshake.headers.cookie
     );
-    if (authUserId) {
+    const authUser =
+      authUserId && authStore ? authStore.getUserById(authUserId) : null;
+    if (authUser && !authUser.blocked && authUserId) {
       playerRoomUserIds.set(key, authUserId);
     } else {
       playerRoomUserIds.delete(key);
@@ -593,6 +662,13 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           ack?.({ ok: false, error: 'Ya estás en una sala.' });
           return;
         }
+        if (!liveSettingsStore.get().publicMatchmakingEnabled) {
+          ack?.({
+            ok: false,
+            error: 'Las partidas públicas están deshabilitadas temporalmente.',
+          });
+          return;
+        }
 
         const nickname =
           asText(payload.nickname, 'Jugador').trim().slice(0, 18) || 'Jugador';
@@ -697,6 +773,7 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           return;
         }
 
+        publicMatchCounters.started += 1;
         if (authStore) {
           if (logId !== null) authStore.markMatchmakingLogMatched(logId);
           if (opponent.logId !== null && opponent.logId !== undefined) {

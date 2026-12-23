@@ -402,6 +402,53 @@ export class WordStore {
     return { ok: true, deleted: { ...deleted } };
   }
 
+  public bulkDelete(
+    ids: string[]
+  ):
+    | { ok: true; deleted: ManagedWord[]; missing: string[] }
+    | { ok: false; status: 400; error: string } {
+    const uniqueIds = Array.from(
+      new Set(ids.filter((id): id is string => typeof id === 'string' && id.trim() !== ''))
+    );
+    if (uniqueIds.length === 0) {
+      return { ok: false, status: 400, error: 'Selecciona al menos una palabra.' };
+    }
+
+    const idSet = new Set(uniqueIds);
+    const deleted = this.words.filter((w) => idSet.has(w.id));
+    if (deleted.length === 0) {
+      return { ok: false, status: 400, error: 'No se encontraron palabras para eliminar.' };
+    }
+
+    const remaining = this.words.filter((w) => !idSet.has(w.id));
+    for (const language of ['es', 'en'] as const) {
+      for (const difficulty of ['easy', 'hard'] as const) {
+        if (
+          !remaining.some(
+            (w) => w.language === language && w.difficulty === difficulty
+          )
+        ) {
+          return {
+            ok: false,
+            status: 400,
+            error:
+              'Debe quedar al menos 1 palabra en cada idioma y dificultad para poder jugar.',
+          };
+        }
+      }
+    }
+
+    const foundIds = new Set(deleted.map((w) => w.id));
+    const missing = uniqueIds.filter((id) => !foundIds.has(id));
+    this.words = remaining;
+    this.persist();
+    return {
+      ok: true,
+      deleted: deleted.map((word) => ({ ...word })),
+      missing,
+    };
+  }
+
   public bulkCreate(
     inputs: Partial<WordInput>[]
   ):

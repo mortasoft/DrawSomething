@@ -22,6 +22,7 @@ export interface AuthUserRecord {
   pictureUrl: string | null;
   createdAt: number;
   updatedAt: number;
+  blocked: boolean;
   stats: AccountStats;
 }
 
@@ -49,6 +50,14 @@ interface UserRow {
   times_drawing: number;
   current_streak: number;
   max_streak: number;
+  is_blocked: number;
+}
+
+export interface MatchmakingStatsSummary {
+  totalSearches: number;
+  matchedSearches: number;
+  unmatchedSearches: number;
+  averageWaitMs: number;
 }
 
 export interface MatchStatDelta {
@@ -66,8 +75,10 @@ export interface MatchmakingLogEntry {
 
 export class AuthStore {
   private readonly db: DatabaseSync;
+  private readonly databasePath: string;
 
   constructor(databasePath: string) {
+    this.databasePath = databasePath;
     if (databasePath !== ':memory:') {
       fs.mkdirSync(path.dirname(databasePath), { recursive: true });
     }
@@ -93,7 +104,8 @@ export class AuthStore {
         times_drawing INTEGER NOT NULL DEFAULT 0,
         current_streak INTEGER NOT NULL DEFAULT 0,
         max_streak INTEGER NOT NULL DEFAULT 0,
-        session_version INTEGER NOT NULL DEFAULT 0
+        session_version INTEGER NOT NULL DEFAULT 0,
+        is_blocked INTEGER NOT NULL DEFAULT 0
       );
       CREATE TABLE IF NOT EXISTS matchmaking_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,8 +116,14 @@ export class AuthStore {
       );
       CREATE INDEX IF NOT EXISTS idx_matchmaking_logs_created_at
         ON matchmaking_logs (created_at DESC, id DESC);
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
     `);
     this.addSessionVersionColumn();
+    this.addBlockedColumn();
   }
 
   /** Upgrades databases created before sessions could be revoked. */
@@ -116,6 +134,17 @@ export class AuthStore {
     if (columns.some((column) => column.name === 'session_version')) return;
     this.db.exec(
       'ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0'
+    );
+  }
+
+  /** Upgrades databases created before admin user blocking existed. */
+  private addBlockedColumn(): void {
+    const columns = this.db.prepare('PRAGMA table_info(users)').all() as Array<{
+      name: string;
+    }>;
+    if (columns.some((column) => column.name === 'is_blocked')) return;
+    this.db.exec(
+      'ALTER TABLE users ADD COLUMN is_blocked INTEGER NOT NULL DEFAULT 0'
     );
   }
 
@@ -144,6 +173,7 @@ export class AuthStore {
       pictureUrl: row.picture_url,
       createdAt: Number(row.created_at),
       updatedAt: Number(row.updated_at),
+      blocked: Boolean(row.is_blocked),
       stats: {
         matchesPlayed: Number(row.matches_played),
         wins: Number(row.wins),
@@ -268,6 +298,131 @@ export class AuthStore {
          WHERE id = ? AND matched = 0`
       )
       .run(Date.now(), id);
+  }
+
+  public getMatchmakingStats(): MatchmakingStatsSummary {
+    const row = this.db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN matched = 1 THEN 1 ELSE 0 END), 0) AS matched,
+           COALESCE(
+             AVG(
+               CASE
+                 WHEN matched = 1 AND matched_at IS NOT NULL
+                 THEN CASE WHEN matched_at >= created_at THEN matched_at - created_at ELSE 0 END
+               END
+             ),
+             0
+           ) AS avg_wait
+         FROM matchmaking_logs`
+      )
+      .get() as {
+      total: number;
+      matched: number;
+      avg_wait: number;
+    };
+    const totalSearches = Number(row?.total ?? 0);
+    const matchedSearches = Number(row?.matched ?? 0);
+    return {
+      totalSearches,
+      matchedSearches,
+      unmatchedSearches: Math.max(0, totalSearches - matchedSearches),
+      averageWaitMs: Math.round(Number(row?.avg_wait ?? 0)),
+    };
+  }
+
+  public listUsers(
+    search = '',
+    limit = 200
+  ): Array<Omit<AuthUserRecord, 'googleSub'>> {
+    const safeLimit = Math.max(
+      1,
+      Math.min(1000, Number.isFinite(limit) ? Math.floor(limit) : 200)
+    );
+    const term = `%${search.trim()}%`;
+    const rows = search.trim()
+      ? (this.db
+          .prepare(
+            `SELECT * FROM users
+             WHERE name LIKE ? COLLATE NOCASE OR email LIKE ? COLLATE NOCASE
+             ORDER BY updated_at DESC, id DESC
+             LIMIT ?`
+          )
+          .all(term, term, safeLimit) as unknown as UserRow[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM users
+             ORDER BY updated_at DESC, id DESC
+             LIMIT ?`
+          )
+          .all(safeLimit) as unknown as UserRow[]);
+    return rows.map((row) => {
+      const { googleSub: _sub, ...rest } = this.rowToUser(row);
+      return rest;
+    });
+  }
+
+  public getUserCounts(): { total: number; blocked: number } {
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN is_blocked = 1 THEN 1 ELSE 0 END), 0) AS blocked
+         FROM users`
+      )
+      .get() as { total: number; blocked: number };
+    return {
+      total: Number(row?.total ?? 0),
+      blocked: Number(row?.blocked ?? 0),
+    };
+  }
+
+  public setUserBlocked(
+    userId: number,
+    blocked: boolean
+  ): Omit<AuthUserRecord, 'googleSub'> | null {
+    this.db
+      .prepare(
+        `UPDATE users
+         SET is_blocked = ?, updated_at = ?,
+             session_version = session_version + ?
+         WHERE id = ?`
+      )
+      .run(blocked ? 1 : 0, Date.now(), blocked ? 1 : 0, userId);
+    const user = this.getUserById(userId);
+    if (!user) return null;
+    const { googleSub: _sub, ...rest } = user;
+    return rest;
+  }
+
+  public getAppSetting(key: string): string | null {
+    const row = this.db
+      .prepare('SELECT value FROM app_settings WHERE key = ?')
+      .get(key) as { value: string } | undefined;
+    return row ? row.value : null;
+  }
+
+  public setAppSetting(key: string, value: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO app_settings (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+      )
+      .run(key, value, Date.now());
+  }
+
+  public getDatabaseSizeBytes(): number {
+    if (this.databasePath === ':memory:') return 0;
+    try {
+      let total = 0;
+      for (const file of [this.databasePath, `${this.databasePath}-wal`]) {
+        if (fs.existsSync(file)) total += fs.statSync(file).size;
+      }
+      return total;
+    } catch {
+      return 0;
+    }
   }
 
   public listMatchmakingLogs(limit = 200): MatchmakingLogEntry[] {

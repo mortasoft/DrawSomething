@@ -176,6 +176,23 @@ test('WordStore persists words, normalizes accents/Ñ, enforces uniqueness and b
   }
 });
 
+test('WordStore bulkDelete removes selected words and protects word buckets', () => {
+  const store = new WordStore({ filePath: null });
+  const all = store.list();
+  const toDelete = all.slice(0, 2).map((word) => word.id);
+  const result = store.bulkDelete(toDelete);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.deleted.length, 2);
+  assert.equal(result.missing.length, 0);
+  assert.equal(store.getById(toDelete[0]), undefined);
+
+  const allRemainingIds = store.list().map((word) => word.id);
+  const deleteEverything = store.bulkDelete(allRemainingIds);
+  assert.equal(deleteEverything.ok, false);
+  if (!deleteEverything.ok) assert.equal(deleteEverything.status, 400);
+});
+
 test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses live updates', async () => {
   const tmpDir = makeTempDir();
   const filePath = path.join(tmpDir, 'api-words.json');
@@ -382,6 +399,60 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
     assert.equal(logsData.logs[0].timestamp, 123456789);
     assert.equal(logsData.logs[0].matched, true);
 
+    // 5c. Dashboard returns matchmaking stats and server health
+    const dashboardRes = await fetch(`${baseUrl}/api/admin/dashboard`, {
+      headers: { Cookie: adminLogin.Cookie },
+    });
+    assert.equal(dashboardRes.status, 200);
+    const dashboardData = (await dashboardRes.json()) as {
+      ok: boolean;
+      stats: {
+        matchmaking: { totalSearches: number; matchedSearches: number };
+      };
+      health: { activeRooms: number; nodeVersion: string };
+    };
+    assert.equal(dashboardData.ok, true);
+    assert.equal(dashboardData.stats.matchmaking.totalSearches, 1);
+    assert.equal(dashboardData.stats.matchmaking.matchedSearches, 1);
+    assert.equal(typeof dashboardData.health.activeRooms, 'number');
+    assert.ok(dashboardData.health.nodeVersion);
+
+    // 5d. User management lists, blocks, and revokes sessions
+    const managedUser = authStore.upsertGoogleUser({
+      sub: 'managed-sub',
+      email: 'managed@example.com',
+      name: 'Managed User',
+    });
+    const usersRes = await fetch(
+      `${baseUrl}/api/admin/users?search=managed`,
+      { headers: { Cookie: adminLogin.Cookie } }
+    );
+    assert.equal(usersRes.status, 200);
+    const usersData = (await usersRes.json()) as {
+      users: Array<{ id: number; email: string; blocked: boolean }>;
+    };
+    assert.equal(usersData.users.length, 1);
+    assert.equal(usersData.users[0].email, 'managed@example.com');
+
+    const blockRes = await fetch(
+      `${baseUrl}/api/admin/users/${managedUser.id}/block`,
+      {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({ blocked: true }),
+      }
+    );
+    assert.equal(blockRes.status, 200);
+    const blockData = (await blockRes.json()) as {
+      user: { blocked: boolean };
+    };
+    assert.equal(blockData.user.blocked, true);
+    const revokeRes = await fetch(
+      `${baseUrl}/api/admin/users/${managedUser.id}/revoke-sessions`,
+      { method: 'POST', headers: { Cookie: adminLogin.Cookie } }
+    );
+    assert.equal(revokeRes.status, 200);
+
     // 6. Create word via HTTP
     const createRes = await fetch(`${baseUrl}/api/admin/words`, {
       method: 'POST',
@@ -487,6 +558,72 @@ test('Admin REST API enforces auth, executes full CRUD, and RoomManager uses liv
         WORD_BANK.en.easy.length +
         WORD_BANK.en.hard.length
     );
+
+    // 12. Live settings update defaults and disable spectators/public matchmaking
+    const settingsRes = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: { Cookie: adminLogin.Cookie },
+    });
+    assert.equal(settingsRes.status, 200);
+    const settingsData = (await settingsRes.json()) as {
+      settings: { defaultTotalRounds: number };
+    };
+    assert.equal(settingsData.settings.defaultTotalRounds, 6);
+
+    const updateSettingsRes = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        defaultTotalRounds: 4,
+        defaultTurnDurationSec: 60,
+        maxSpectators: 0,
+        publicMatchmakingEnabled: false,
+        maintenanceMessage: 'Mantenimiento de prueba',
+        activeSeasonLabel: 'Temporada de prueba',
+      }),
+    });
+    assert.equal(updateSettingsRes.status, 200);
+    const updatedSettings = (await updateSettingsRes.json()) as {
+      settings: {
+        defaultTotalRounds: number;
+        defaultTurnDurationSec: number;
+        maxSpectators: number;
+        publicMatchmakingEnabled: boolean;
+        maintenanceMessage: string;
+        activeSeasonLabel: string;
+      };
+    };
+    assert.equal(updatedSettings.settings.defaultTotalRounds, 4);
+    assert.equal(updatedSettings.settings.defaultTurnDurationSec, 60);
+    assert.equal(updatedSettings.settings.maxSpectators, 0);
+    assert.equal(updatedSettings.settings.publicMatchmakingEnabled, false);
+    assert.equal(
+      updatedSettings.settings.maintenanceMessage,
+      'Mantenimiento de prueba'
+    );
+    assert.equal(updatedSettings.settings.activeSeasonLabel, 'Temporada de prueba');
+
+    const configuredRoom = roomManager.createRoom('cfg1', 'Config').roomCode;
+    const configuredView = roomManager.getStateView(configuredRoom, 'cfg1')!;
+    assert.equal(configuredView.settings.totalRounds, 4);
+    assert.equal(configuredView.settings.turnDurationSec, 60);
+    const spectatorJoin = roomManager.joinRoom(
+      configuredRoom,
+      'cfg-spec',
+      'Espectador',
+      undefined,
+      { asSpectator: true }
+    );
+    assert.equal(spectatorJoin.ok, false);
+
+    const publicConfigRes = await fetch(`${baseUrl}/api/config`);
+    const publicConfig = (await publicConfigRes.json()) as {
+      publicMatchmakingEnabled: boolean;
+      maintenanceMessage: string;
+      activeSeasonLabel: string;
+    };
+    assert.equal(publicConfig.publicMatchmakingEnabled, false);
+    assert.equal(publicConfig.maintenanceMessage, 'Mantenimiento de prueba');
+    assert.equal(publicConfig.activeSeasonLabel, 'Temporada de prueba');
   } finally {
     roomManager.dispose();
     await new Promise<void>((resolve) => io.close(() => resolve()));
