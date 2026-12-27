@@ -496,9 +496,11 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
 
   io.on('connection', (socket) => {
     const clientIp = clientIpOf(socket);
+    console.log(`[Socket] Conectado ${socket.id} (${clientIp})`);
     const openConnections = (connectionsByIp.get(clientIp) ?? 0) + 1;
     connectionsByIp.set(clientIp, openConnections);
-    socket.once('disconnect', () => {
+    socket.once('disconnect', (reason) => {
+      console.log(`[Socket] Desconectado ${socket.id} (${reason})`);
       const remaining = (connectionsByIp.get(clientIp) ?? 1) - 1;
       if (remaining > 0) connectionsByIp.set(clientIp, remaining);
       else connectionsByIp.delete(clientIp);
@@ -534,6 +536,18 @@ export function createDrawServer(options: CreateDrawServerOptions = {}) {
           return;
         }
         try {
+          if (
+            event !== 'draw:move' &&
+            event !== 'draw:stroke_start' &&
+            event !== 'draw:stroke_end' &&
+            event !== 'teambattle:sync'
+          ) {
+            const roomTag =
+              typeof args[0] === 'object' && args[0] !== null && 'roomCode' in args[0]
+                ? ` room=${String((args[0] as Record<string, unknown>).roomCode)}`
+                : '';
+            console.log(`[Socket] ${socket.id} -> ${event}${roomTag}`);
+          }
           handler(isPlainObject(args[0]) ? args[0] : {}, ack);
         } catch (error) {
           console.error(`[Socket] Error al procesar "${event}":`, error);

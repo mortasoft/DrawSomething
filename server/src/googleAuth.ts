@@ -342,7 +342,10 @@ export class GoogleAuthService {
           }
         );
         if (!tokenResponse.ok) {
-          throw new Error(`Google token exchange failed (${tokenResponse.status})`);
+          const errBody = await tokenResponse.text().catch(() => '');
+          throw new Error(
+            `Google token exchange failed (${tokenResponse.status}): ${errBody.slice(0, 300)}`
+          );
         }
         const tokenJson = (await tokenResponse.json()) as { id_token?: string };
         if (!tokenJson.id_token) {
@@ -356,6 +359,7 @@ export class GoogleAuthService {
           return;
         }
         const sessionToken = this.issueSessionToken(user.id);
+        console.log(`[Auth] Sesión iniciada con Google: ${user.email} (id=${user.id})`);
         const maxAgeSec = Math.floor(this.sessionTtlMs / 1000);
         res.setHeader('Set-Cookie', [
           ...clearOAuthCookies,
